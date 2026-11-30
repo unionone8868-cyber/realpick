@@ -905,6 +905,8 @@ footer{background:var(--sunk);border-top:0}
 </style>
 
 <script>window.sentryOnLoad=function(){Sentry.init({sendDefaultPii:false,environment:/github\.io$/.test(location.hostname)?'test':'production',release:'realpick-2026.11.30',ignoreErrors:['ResizeObserver loop','Non-Error promise rejection','Load failed','Failed to fetch','NetworkError'],beforeSend:function(e){try{if(e.request&&e.request.url)e.request.url=e.request.url.split('?')[0];if(e.user){delete e.user.email;delete e.user.username;delete e.user.ip_address}}catch(x){}return e}});Sentry.setTag('page','realpick');Sentry.setTag('mode',document.documentElement.classList.contains('app-ui')?'app':'web')};</script>
+<script async src="https://www.googletagmanager.com/gtag/js?id=G-ZJNFCQR1CN"></script>
+<script>window.dataLayer=window.dataLayer||[];function gtag(){dataLayer.push(arguments)}gtag('js',new Date());gtag('config','G-ZJNFCQR1CN',{send_page_view:false,allow_google_signals:false,allow_ad_personalization_signals:false});</script>
 <script src="https://js.sentry-cdn.com/8ac7257ba6364d4a90b5dd9aa2fa233e.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
@@ -3300,6 +3302,7 @@ function viewPrivacy(){return legalPage('개인정보처리방침',`
   <div class="tablewrap"><table class="mtable" style="min-width:560px"><thead><tr><th>받는 곳 (국가)</th><th>맡기는 일</th><th>전송 항목</th><th>보유 기간</th></tr></thead><tbody>
     <tr><td>Supabase Inc. (미국, 데이터는 서울 리전 저장)</td><td>회원 정보 저장, 로그인 처리, 게시물·사진 저장</td><td>회원가입·이용 정보 전체</td><td>회원 탈퇴 또는 위탁 계약 종료 시까지</td></tr>
     <tr><td>Anthropic, PBC (미국)</td><td>AI 상담 답변 생성, 스토어핏 배치 분석</td><td>AI 상담 질문 내용, 스토어핏에 올린 이미지 (이메일·닉네임 등 회원 정보는 보내지 않음)</td><td>업체 정책에 따라 일정 기간 후 삭제</td></tr>
+    <tr><td>Google LLC (구글 애널리틱스, 미국)</td><td>서비스 이용 통계</td><td>방문한 화면, 기기·브라우저 종류, 대략적인 지역, 쿠키 식별값 (이름·이메일 등 회원 정보는 보내지 않음)</td><td>보관 기간 설정(최대 14개월)에 따라 자동 삭제</td></tr>
     <tr><td>Functional Software, Inc. (Sentry, 미국)</td><td>서비스 오류 기록·분석</td><td>오류가 난 화면 주소, 오류 내용, 브라우저·기기 종류 (이름·이메일·IP 등 회원 정보는 보내지 않음)</td><td>업체 보관 정책에 따라 일정 기간 후 삭제</td></tr>
     <tr><td>GitHub, Inc. (미국)</td><td>사이트 화면 제공 (GitHub Pages)</td><td>접속 기록 (회원 정보는 저장하지 않음)</td><td>업체 정책에 따름</td></tr>
     <tr><td>㈜카카오 (대한민국)</td><td>지도 표시, 주소 검색</td><td>지도를 볼 때의 접속 정보 (회원 정보는 보내지 않음)</td><td>업체 정책에 따름</td></tr>
@@ -4001,6 +4004,10 @@ function appMenuHtml(){
 }
 document.addEventListener('submit',e=>{if(e.target.id!=='appSearch')return;e.preventDefault();const v=e.target.q.value.trim();if(!v)return;if(needsConsent&&needsConsent()){location.hash='#join';return}openChat(v)});
 document.addEventListener('click',e=>{if(e.target.closest('#appTheme')){document.getElementById('themeBtn')?.click();render()}});
+/* 이용 통계: # 주소를 화면 종류별 경로로 바꿔 구글 애널리틱스에 보냄 (개인정보·검색어 제외) */
+let RP_LASTPV='';
+function rpTrack(r){try{if(!window.gtag||/^(localhost|127\.)/.test(location.hostname))return;const base=r.split('?')[0]||'home',kind=(base.match(/^([a-z]+)-/)||[])[1],path='/'+(kind?kind+'/'+base.slice(kind.length+1):base);if(path===RP_LASTPV)return;RP_LASTPV=path;
+ gtag('event','page_view',{page_location:location.origin+'/realpick'+path,page_path:'/realpick'+path,page_title:(document.title||'리얼픽'),app_mode:document.documentElement.classList.contains('app-ui')?'app':'web'})}catch(e){}}
 function route(){return (location.hash||'#home').slice(1)||'home'}
 let PAINTED=null;   // 마지막으로 그린 페이지: 같은 페이지를 데이터 때문에 다시 그릴 땐 깜빡임 효과를 넣지 않는다
 function render(){
@@ -4042,6 +4049,7 @@ function render(){
   const run=AFTER; AFTER=[]; run.forEach(fn=>{try{fn()}catch(e){console.error(e)}});
   document.querySelectorAll('[data-nav]').forEach(a=>{a.dataset.nav===nav?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
   if(APP_UI) paintAppTop(r);
+  rpTrack(r);
   paintArt(); if(r==='listings') paintMap();
   if(document.body.classList.contains('dock')&&window.__quotaUid!==uid()){window.__quotaUid=uid();refreshQuota()}
 }
