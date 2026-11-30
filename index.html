@@ -453,6 +453,36 @@ html.app-ui[data-rt="listings"] .lcard:not(.arow){border:0;border-radius:16px;bo
 html.app-ui[data-rt="community"] .post .cat,html.app-ui[data-rt="community"] .cpost .cat{display:inline-block;justify-self:start;background:#eaf0ff;color:#2457e0;border-radius:6px;padding:2px 8px;font-size:12px}
 html.app-ui[data-rt="my"] .am-row span svg{color:#2457e0}
 html.app-ui[data-rt="my"] #app .block>.panel:first-child,html.app-ui[data-rt="my"] .empty{margin-left:-14px;margin-right:-14px;border:0;border-radius:0;box-shadow:none}
+
+/* ===== 앱 지도: 지도 꽉 차게 + 아래에서 올라오는 목록 ===== */
+html.app-ui .apptab a:focus:not(:focus-visible),html.app-ui .apptop .at-ic:focus:not(:focus-visible){outline:0}
+html.app-ui[data-rt="listings"] body{overflow:hidden}
+html.app-ui[data-rt="listings"] #app>.view>.block,html.app-ui[data-rt="listings"] .block:has(#kmap){margin:0 -14px!important;padding:0}
+html.app-ui[data-rt="listings"] .block:has(#kmap)>.sec-head,html.app-ui[data-rt="listings"] .block:has(#kmap)>p.note{display:none}
+html.app-ui .mbar{display:block;margin:0;padding:10px 0 0;background:var(--surface)}
+html.app-ui .mbar .tabs{padding:0 16px;gap:6px}
+html.app-ui .mbar .tabs button,html.app-ui .mcats button{border:0;background:var(--tile);font-size:13.5px;font-weight:500;color:var(--sub);padding:7px 12px;border-radius:99px}
+html.app-ui .mbar .tabs button[aria-pressed="true"],html.app-ui .mcats button[aria-pressed="true"]{background:#2457e0;color:#fff}
+html.app-ui .msearch{min-width:0;margin:10px 16px 0;background:var(--tile);border-radius:14px;padding:4px 4px 4px 14px;gap:4px;align-items:center}
+html.app-ui .msearch input{max-width:none;background:none;padding:8px 0;font-size:15px}
+html.app-ui .msearch select{background:none;padding:8px 4px;font-size:14px;flex:none}
+html.app-ui .msearch .btn{height:38px;padding:0 14px;border-radius:10px}
+html.app-ui .mcats{margin:0;padding:10px 16px 12px;background:var(--surface);gap:6px;border-bottom:1px solid var(--hair)}
+html.app-ui .mcats button[data-mcheap]{margin-left:0!important}
+html.app-ui .mwrap{display:block;position:relative;height:60vh;min-height:0;gap:0}
+html.app-ui .mmap{position:absolute;inset:0;border:0;border-radius:0}
+html.app-ui .mlist{position:absolute;left:0;right:0;bottom:0;height:42%;border:0;border-radius:22px 22px 0 0;padding:0 8px 8px;box-shadow:0 -6px 24px rgb(15 27 61/.16);transition:height .28s ease;z-index:5}
+html.app-ui .mlist.full{height:calc(100% - 24px)}
+html.app-ui .mlist-h{top:0;margin:0 -8px;padding:22px 20px 10px;font-size:15px;cursor:pointer;border-radius:22px 22px 0 0;border-bottom:1px solid var(--hair)}
+html.app-ui .mlist-h::before{content:"";position:absolute;left:50%;top:8px;width:40px;height:5px;border-radius:3px;background:#d1d6de;transform:translateX(-50%)}
+html.app-ui .mlist-h::after{content:"목록 크게 보기";position:absolute;right:20px;top:22px;font-size:13px;color:var(--sub)}
+html.app-ui .mlist.full .mlist-h::after{content:"지도 크게 보기"}
+html.app-ui .mitem{border-radius:0;padding:14px 12px;border-top:1px solid var(--hair)}
+html.app-ui .mitem.sel{box-shadow:none;background:#eef3ff;border-radius:12px}
+html.app-ui .mitem .mt{font-size:15.5px;font-weight:700}
+html.app-ui .mbadge.auc{background:#eaf0ff!important;color:#2457e0!important}
+html[data-theme="dark"].app-ui .mbadge.auc{background:#1f2b52!important;color:#9db6ff!important}
+html.app-ui .mitem .dday{background:#fdebe5;color:#e5532a;border:0}
 /* 앱 홈 */
 .ahome{display:grid;gap:14px;padding:14px 0 8px}
 .ah-hello p{margin:0;color:var(--muted);font-size:14px;font-weight:600}.ah-hello h1{margin:2px 0 0;font-size:24px;font-weight:900;letter-spacing:-.03em}.ah-hello b{color:var(--accent)}
@@ -4084,7 +4114,17 @@ function drawLayerInner(){
     m.setMap(KMAP.map); KMAP.layer.push(m);
   }
 }
+function sizeAppMap(){
+  if(!document.documentElement.classList.contains('app-ui'))return;
+  const w=document.querySelector('.mwrap');if(!w)return;
+  const tab=document.querySelector('.apptab'), tb=tab?tab.getBoundingClientRect().height:70;
+  const top=w.getBoundingClientRect().top+window.scrollY;
+  w.style.height=Math.max(320,window.innerHeight-top-tb)+'px';
+}
+window.addEventListener('resize',()=>{sizeAppMap();try{KMAP.map&&KMAP.map.relayout()}catch(e){}});
+document.addEventListener('click',e=>{const h=e.target.closest('.mlist-h');if(!h||!document.documentElement.classList.contains('app-ui'))return;if(e.target.closest('a,button'))return;h.closest('.mlist')?.classList.toggle('full')});
 async function initMap(){
+  sizeAppMap();
   const gen=KMAP.gen=(KMAP.gen||0)+1;
   if(!$('#kmap')) return;
   if(!KMAP.map&&!(await ensureKakao())){ if((CFG.kakaoJsKey||'').trim()&&$('#kmap')) $('#kmap').innerHTML='<div class="mnokey"><b>지도를 불러오지 못했어요</b><span class="note">카카오 개발자 콘솔에서 이 사이트 주소(도메인)가 등록됐는지, 카카오맵 사용 설정이 켜졌는지 확인해 주세요.</span></div>'; return }
