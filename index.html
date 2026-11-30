@@ -627,6 +627,21 @@ html.app-ui[data-rt="support"] .search select{width:100%;min-width:0;height:38px
 html.app-ui[data-rt="support"] .status{flex-wrap:nowrap;overflow-x:auto}
 html.app-ui[data-rt="support"] .status button{flex:none}
 html.app-ui .aitog{border-radius:10px;padding:6px 9px;font-size:12.5px;white-space:nowrap}
+
+/* 분석 정보가 없을 때 안내 */
+.rpt-tiles.few{grid-template-columns:repeat(auto-fit,minmax(160px,1fr))}
+.rpt-miss{margin:12px 18px 0;padding:12px 14px;border-radius:12px;background:var(--sunk);font-size:13.5px;color:var(--muted);line-height:1.6}
+.rpt-miss p{margin:0}.rpt-miss p+p{margin-top:6px}.rpt-miss b{color:var(--fg);font-weight:700}
+html.app-ui .rpt-miss{margin:6px 20px 0}
+/* 사진 없는 카드 (웹) */
+.athumb.noph[data-k="apt"]{background:#eef3ff}.athumb.noph[data-k="apt"] .aph-ph{color:#2f6bff}
+.athumb.noph[data-k="land"]{background:#eaf7ef}.athumb.noph[data-k="land"] .aph-ph{color:#12a150}
+.athumb.noph[data-k="biz"]{background:#fff3ea}.athumb.noph[data-k="biz"] .aph-ph{color:#e0622a}
+.athumb.noph[data-k="fac"]{background:#f0f2f5}.athumb.noph[data-k="fac"] .aph-ph{color:#5b6478}
+html[data-theme="dark"] .athumb.noph{background:#1c2438}
+.athumb.noph .aph-ph{opacity:1}
+.athumb.noph .aph-ph em{font-size:12.5px;font-weight:600;opacity:.85}
+.rpt-score small{white-space:nowrap}.rpt-score.g-x i{display:none}
 /* 앱 홈 */
 .ahome{display:grid;gap:14px;padding:14px 0 8px}
 .ah-hello p{margin:0;color:var(--muted);font-size:14px;font-weight:600}.ah-hello h1{margin:2px 0 0;font-size:24px;font-weight:900;letter-spacing:-.03em}.ah-hello b{color:var(--accent)}
@@ -2678,7 +2693,7 @@ function aucCard(it){
   const end=(it.bidEnd||'').slice(5).replace('-','.');
   if(document.documentElement.classList.contains('app-ui')) return aucCardApp(it,ph);
   return `<a class="lcard acard" href="#auc-${esc(it.id)}">
-    <div class="athumb${ph?'':' noph'}">${ph?`<img src="${esc(ph)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noph');this.remove()">`:''}<span class="aph-ph">${aucIcon(it)}<em>사진 준비 중</em></span>
+    <div class="athumb${ph?'':' noph'}" data-k="${aucKind(it)}">${ph?`<img src="${esc(ph)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noph');this.remove()">`:''}<span class="aph-ph">${aucIcon(it)}<em>${esc((it.usage||'').split(' > ').pop()||'사진 없음')}</em></span>
       <span class="dday ${dc}">${dl}</span>${AUTH.session&&sb?`<span class="aheart">${heartBtn('auction',it.id,it.title)}</span>`:''}
       ${it.fails?`<span class="afail num">유찰 ${it.fails}회</span>`:''}</div>
     <div class="lbody">
@@ -2725,17 +2740,17 @@ function aucPhotosHtml(id){
   const x=AUCX[id]?.loading?null:AUCX[id];
   if(!x){ // 상세 정보를 받는 동안: 목록에서 이미 알고 있는 대표 사진을 먼저 보여준다
     const it=AUC.items.find(i=>i.id===id);
-    if(it?.ph&&it.phk==='p') return `<div class="aphotos one"><div class="aph-main"><img src="${esc(it.ph)}" alt="물건 사진" fetchpriority="high" onerror="if(document.documentElement.classList.contains('app-ui')){const b=this.closest('#aucPhotos');if(b)b.innerHTML=''}"></div></div><p class="note" style="margin:6px 0 0">사진: 한국자산관리공사 온비드 · 나머지 사진을 불러오는 중…</p>`;
+    if(it?.ph&&it.phk==='p') return `<div class="aphotos one"><div class="aph-main"><img src="${esc(it.ph)}" alt="물건 사진" fetchpriority="high" onerror="const b=this.closest('#aucPhotos');if(b)b.innerHTML=''"></div></div><p class="note" style="margin:6px 0 0">사진: 한국자산관리공사 온비드 · 나머지 사진을 불러오는 중…</p>`;
     return `<div class="aphotos loading"><div class="aph-main skel"></div></div>`;
   }
   if(!x.photos?.length){ // 상세 조회가 안 됐어도 목록에서 받아 둔 대표 사진은 보여준다
     const it=AUC.items.find(i=>i.id===id);
-    return it?.ph?`<div class="aphotos one"><div class="aph-main"><img src="${esc(it.ph)}" alt="물건 사진" onerror="if(document.documentElement.classList.contains('app-ui')){const b=this.closest('#aucPhotos');if(b)b.innerHTML=''}"></div></div><p class="note" style="margin:6px 0 0">사진: 한국자산관리공사 온비드 · 나머지 사진은 온비드 원문에서 볼 수 있어요</p>`:'';
+    return it?.ph?`<div class="aphotos one"><div class="aph-main"><img src="${esc(it.ph)}" alt="물건 사진" onerror="const b=this.closest('#aucPhotos');if(b)b.innerHTML=''"></div></div><p class="note" style="margin:6px 0 0">사진: 한국자산관리공사 온비드 · 나머지 사진은 온비드 원문에서 볼 수 있어요</p>`:'';
   }
   const p=x.photos, n=p.length, i=Math.min(APH[id]||0,n-1);
   const thumbs=n>1?`<div class="aph-thumbs">${p.slice(0,4).map((u,k)=>{const last=k===3&&n>4;return `<button type="button" class="${k===i?'on':''}" data-aphsel="${k}" data-aphid="${esc(id)}" aria-label="사진 ${k+1} 보기"><img src="${esc(u)}" alt="" loading="lazy">${last?`<span data-aphopen="3" data-aphid="${esc(id)}">+${n-4}</span>`:''}</button>`}).join('')}</div>`:'';
   return `<div class="aphotos${n===1?' one':''}"><div class="aph-main" data-aphswipe="${esc(id)}">
-      <button type="button" class="aph-img" data-aphopen="${i}" data-aphid="${esc(id)}" aria-label="사진 크게 보기"><img src="${esc(p[i])}" alt="물건 사진 ${i+1}"></button>
+      <button type="button" class="aph-img" data-aphopen="${i}" data-aphid="${esc(id)}" aria-label="사진 크게 보기"><img src="${esc(p[i])}" alt="물건 사진 ${i+1}" onerror="const b=this.closest('#aucPhotos');if(b&&!this.dataset.r){this.dataset.r=1;b.innerHTML=''}"></button>
       ${n>1?`<button type="button" class="aph-nav prev" data-aphstep="-1" data-aphid="${esc(id)}" aria-label="이전 사진">${ICO_L}</button><button type="button" class="aph-nav next" data-aphstep="1" data-aphid="${esc(id)}" aria-label="다음 사진">${ICO_R}</button>`:''}
       <button type="button" class="aph-zoom" data-aphopen="${i}" data-aphid="${esc(id)}" aria-label="확대해서 보기">${ICO_Z}</button>
       <span class="aph-cnt num">${i+1} / ${n}</span></div>${thumbs}</div>
@@ -3056,12 +3071,19 @@ function aucReportHtml(it){
   const ai=AUCAI[it.id];
   return `<div class="rpt">
     <div class="rpt-head"><div><b>리얼픽 분석</b><span class="note">공고·실거래 데이터로 자동 계산한 참고 자료예요</span></div><span class="rpt-score g-${a.grade==='-'?'x':a.grade}"><i>${a.grade}</i><small>${GRADE_TXT[a.grade]}</small></span></div>
-    <div class="rpt-tiles">
-      <div><span>주변 시세 추정</span><b class="num">${a.est?M(a.est):'-'}</b><em>${a.disc!=null?`최저가 ${pctTxt(a.disc)}`:'비교 불가'}</em></div>
-      <div><span>권리 위험</span><b class="rk-${rc}">${rk}</b><em>${esc(a.rights.why[0]||'')}</em></div>
-      <div class="hl"><span>시세 기반 참고 입찰가</span><b class="num">${a.fair?(a.fair.lo===a.fair.hi?M(a.fair.lo):`${M(a.fair.lo).replace('원','')}~${M(a.fair.hi)}`):'-'}</b><em>${a.fair?(a.fair.tight?'최저가가 이미 시세의 88%를 넘어 최저가 입찰 기준이에요':'시세의 78~88% 구간'):'시세 정보가 필요해요'}</em></div>
-      <div><span>예상 순수익 <small>2년 보유 후 매도</small></span><b class="num ${sim&&sim.profit<0?'rk-hot':''}">${sim?M(sim.profit):'-'}</b><em>${sim?`내 돈 대비 ${pctTxt(sim.roi)}`:'시세 정보가 필요해요'}</em></div>
-    </div>
+    ${(()=>{
+      const noMk=!a.est, noRk=a.rights.level==='unknown';
+      const t=[];
+      if(!noMk) t.push(`<div><span>주변 시세 추정</span><b class="num">${M(a.est)}</b><em>${a.disc!=null?`최저가 ${pctTxt(a.disc)}`:''}</em></div>`);
+      t.push(noRk&&a.rights.level!=='loading'?'':`<div><span>권리 위험</span><b class="rk-${rc}">${rk}</b><em>${esc(a.rights.why[0]||'')}</em></div>`);
+      if(a.fair) t.push(`<div class="hl"><span>시세 기반 참고 입찰가</span><b class="num">${a.fair.lo===a.fair.hi?M(a.fair.lo):`${M(a.fair.lo).replace('원','')}~${M(a.fair.hi)}`}</b><em>${a.fair.tight?'최저가가 이미 시세의 88%를 넘어 최저가 입찰 기준이에요':'시세의 78~88% 구간'}</em></div>`);
+      if(sim) t.push(`<div><span>예상 순수익 <small>2년 보유 후 매도</small></span><b class="num ${sim.profit<0?'rk-hot':''}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)}</em></div>`);
+      const tiles=t.filter(Boolean);
+      const miss=[];
+      if(noMk) miss.push(`주변에 비교할 실거래가 부족해 <b>시세·참고 입찰가·예상 수익</b>은 계산하지 않았어요.${it.compare?.skip?' ('+esc(it.compare.skip)+')':''} 감정가(${it.apsl?M(it.apsl):'-'})와 최저입찰가를 기준으로 판단해 주세요.`);
+      if(noRk) miss.push('온비드 공고에 권리 관계 정보가 없어 <b>권리 위험</b>을 판단하지 못했어요. 입찰 전에 등기부등본과 공매재산명세서를 꼭 확인하세요.');
+      return (tiles.length?`<div class="rpt-tiles${tiles.length<4?' few':''}">${tiles.join('')}</div>`:'')+(miss.length?`<div class="rpt-miss">${miss.map(m=>`<p>${m}</p>`).join('')}</div>`:'');
+    })()}
     <div class="rpt-pc"><div class="pro"><h3>좋은 점</h3>${a.pros.length?`<ul>${a.pros.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="note">눈에 띄는 장점이 없어요</p>'}</div>
       <div class="con"><h3>확인할 점</h3><ul>${[...a.cons,...a.rights.why.slice(a.rights.level==='low'?1:0)].filter((v,i,s)=>s.indexOf(v)===i).map(t=>`<li>${esc(t)}</li>`).join('')||'<li>특별히 걸리는 점이 없어요</li>'}</ul></div></div>
     ${it._noAI?'':`<div class="rpt-ai">${ai?.data?aiOpinionHtml(ai.data):`<div class="rpt-ai-cta"><div><b>AI 의견 보기</b><span class="note">위 자료와 온비드 공고를 AI가 읽고 장단점과 입찰 전 확인할 것을 정리해요 (회원 · 하루 사용 횟수에서 1회 차감)</span></div><button type="button" class="btn" data-aucai="${esc(it.id)}" ${ai?.loading?'disabled':''}>${ai?.loading?'분석 중…':'AI 의견 받기'}</button></div>${ai?.error?`<p class="note" style="color:var(--hot);margin-top:8px">${esc(ai.error)}</p>`:''}`}</div>`}
