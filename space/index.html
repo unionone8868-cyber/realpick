@@ -79,7 +79,10 @@ h3{font-size:14px;margin:14px 0 6px}
 @keyframes sp{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.busy{animation:none}}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);height:auto}.view{height:62vh;min-height:380px}.panel{order:0;border-right:0}.strip p{display:none}}
-</style></head><body>
+</style>
+<script>window.sentryOnLoad=function(){Sentry.init({sendDefaultPii:false,environment:/github\.io$/.test(location.hostname)?'test':'production',release:'realpick-2026.11.30',ignoreErrors:['ResizeObserver loop','Non-Error promise rejection','Load failed','Failed to fetch','NetworkError'],beforeSend:function(e){try{if(e.request&&e.request.url)e.request.url=e.request.url.split('?')[0];if(e.user){delete e.user.email;delete e.user.username;delete e.user.ip_address}}catch(x){}return e}});Sentry.setTag('page','storefit');Sentry.setTag('mode',document.documentElement.classList.contains('app-ui')?'app':'web')};</script>
+<script src="https://js.sentry-cdn.com/8ac7257ba6364d4a90b5dd9aa2fa233e.min.js" crossorigin="anonymous"></script>
+</head><body>
 <header class="strip"><h1 id="appName">공간 배치 스튜디오</h1><p>도면·현장 사진·계약서를 올리고 상가 업종이나 주거 형태를 고르면, 방과 가구를 배치해 3D로 보여줍니다.</p></header>
 <main class="app">
 <section class="view" id="view" aria-label="3D 매장 모형">

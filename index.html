@@ -904,6 +904,8 @@ footer{background:var(--sunk);border-top:0}
 }
 </style>
 
+<script>window.sentryOnLoad=function(){Sentry.init({sendDefaultPii:false,environment:/github\.io$/.test(location.hostname)?'test':'production',release:'realpick-2026.11.30',ignoreErrors:['ResizeObserver loop','Non-Error promise rejection','Load failed','Failed to fetch','NetworkError'],beforeSend:function(e){try{if(e.request&&e.request.url)e.request.url=e.request.url.split('?')[0];if(e.user){delete e.user.email;delete e.user.username;delete e.user.ip_address}}catch(x){}return e}});Sentry.setTag('page','realpick');Sentry.setTag('mode',document.documentElement.classList.contains('app-ui')?'app':'web')};</script>
+<script src="https://js.sentry-cdn.com/8ac7257ba6364d4a90b5dd9aa2fa233e.min.js" crossorigin="anonymous"></script>
 </head>
 <body>
 <header class="top">
@@ -3298,6 +3300,7 @@ function viewPrivacy(){return legalPage('개인정보처리방침',`
   <div class="tablewrap"><table class="mtable" style="min-width:560px"><thead><tr><th>받는 곳 (국가)</th><th>맡기는 일</th><th>전송 항목</th><th>보유 기간</th></tr></thead><tbody>
     <tr><td>Supabase Inc. (미국, 데이터는 서울 리전 저장)</td><td>회원 정보 저장, 로그인 처리, 게시물·사진 저장</td><td>회원가입·이용 정보 전체</td><td>회원 탈퇴 또는 위탁 계약 종료 시까지</td></tr>
     <tr><td>Anthropic, PBC (미국)</td><td>AI 상담 답변 생성, 스토어핏 배치 분석</td><td>AI 상담 질문 내용, 스토어핏에 올린 이미지 (이메일·닉네임 등 회원 정보는 보내지 않음)</td><td>업체 정책에 따라 일정 기간 후 삭제</td></tr>
+    <tr><td>Functional Software, Inc. (Sentry, 미국)</td><td>서비스 오류 기록·분석</td><td>오류가 난 화면 주소, 오류 내용, 브라우저·기기 종류 (이름·이메일·IP 등 회원 정보는 보내지 않음)</td><td>업체 보관 정책에 따라 일정 기간 후 삭제</td></tr>
     <tr><td>GitHub, Inc. (미국)</td><td>사이트 화면 제공 (GitHub Pages)</td><td>접속 기록 (회원 정보는 저장하지 않음)</td><td>업체 정책에 따름</td></tr>
     <tr><td>㈜카카오 (대한민국)</td><td>지도 표시, 주소 검색</td><td>지도를 볼 때의 접속 정보 (회원 정보는 보내지 않음)</td><td>업체 정책에 따름</td></tr>
   </tbody></table></div>
