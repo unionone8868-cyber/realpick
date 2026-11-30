@@ -614,6 +614,19 @@ html.app-ui[data-rt="rates"] #app .panel tr>:first-child{padding-left:0!importan
 html.app-ui[data-rt="rates"] #app .panel tr>:last-child{padding-right:0!important;font-weight:700;color:var(--ink)}
 html.app-ui[data-rt="rates"] #app>.view>.note,html.app-ui[data-rt="rates"] #app p.note{padding:0 6px}
 html.app-ui #app *{scrollbar-width:none}html.app-ui #app *::-webkit-scrollbar{display:none}
+
+/* 계산기 칸 제목을 칸 안으로 */
+html.app-ui .calc-form fieldset{padding:18px 18px 20px;border:0;border-radius:18px}
+html.app-ui .calc-form legend{float:left;grid-column:1/-1;width:100%;padding:0;margin:0 0 6px;font-size:17px;font-weight:700;color:var(--ink)}
+html.app-ui fieldset.sub legend{float:left;width:100%;padding:0;margin:0 0 8px}
+/* 정부지원금 검색 줄 */
+html.app-ui[data-rt="support"] .search{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+html.app-ui[data-rt="support"] .search .sbox{grid-column:1/-1;min-width:0;border:0;border-radius:14px;height:50px;padding:0 6px}
+html.app-ui[data-rt="support"] .search .sbox input{font-size:15px}
+html.app-ui[data-rt="support"] .search select{width:100%;min-width:0;height:38px;border-radius:12px;border:0;background-color:var(--surface);font-size:13.5px}
+html.app-ui[data-rt="support"] .status{flex-wrap:nowrap;overflow-x:auto}
+html.app-ui[data-rt="support"] .status button{flex:none}
+html.app-ui .aitog{border-radius:10px;padding:6px 9px;font-size:12.5px;white-space:nowrap}
 /* 앱 홈 */
 .ahome{display:grid;gap:14px;padding:14px 0 8px}
 .ah-hello p{margin:0;color:var(--muted);font-size:14px;font-weight:600}.ah-hello h1{margin:2px 0 0;font-size:24px;font-weight:900;letter-spacing:-.03em}.ah-hello b{color:var(--accent)}
@@ -1724,8 +1737,8 @@ function viewSupport(){
   return `<h1 style="font-size:26px;font-weight:800;margin-bottom:14px">전문가 인사이트</h1>${insightNav('support')}
   <div class="feed"><span class="dot"></span><span>기업마당 지원사업 공고 자동 수집</span><span>·</span><span>${FEED.updatedAt?'마지막 동기화 '+fmtTime(FEED.updatedAt):'동기화 대기 중'}</span><span>·</span><span>전체 <b class="num">${FEED.items.length}</b>건</span></div>
   <div class="search">
-    <form class="sbox" id="sForm"><button type="button" class="aitog" id="aiTog" aria-pressed="${S.ai}">${svg('ai').replace('<svg','<svg style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8"')}AI</button>
-      <input id="sIn" value="${esc(S.q)}" placeholder="${S.ai?'예: 경남 기술 마감임박 공고':'공고명, 기관명으로 검색'}" autocomplete="off"><button class="btn primary" type="submit">검색</button></form>
+    <form class="sbox" id="sForm"><button type="button" class="aitog" id="aiTog" aria-pressed="${S.ai}" title="AI 해석 켜기/끄기: 켜면 지역·분야·마감 같은 말을 알아서 조건으로 바꿔요">${svg('ai').replace('<svg','<svg style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:1.8"')}AI</button>
+      <input id="sIn" value="${esc(S.q)}" placeholder="${S.ai?'공고 제목, 또는 \'경남 기술 마감임박\'':'공고 제목, 기관명으로 검색'}" autocomplete="off"><button class="btn primary" type="submit">검색</button></form>
     <select id="selRealm" aria-label="분야"><option value="">분야 전체</option>${REALMS.map(r=>`<option ${r===S.realm?'selected':''}>${r}</option>`).join('')}</select>
     <select id="selRegion" aria-label="지역"><option value="">지역 전체</option>${REGIONS.map(r=>`<option ${r===S.region?'selected':''}>${r}</option>`).join('')}</select>
     <select id="selSort" aria-label="정렬"><option value="new" ${S.sort==='new'?'selected':''}>최신순</option><option value="view" ${S.sort==='view'?'selected':''}>조회순</option><option value="old" ${S.sort==='old'?'selected':''}>오래된순</option></select>
