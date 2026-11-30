@@ -483,6 +483,17 @@ html.app-ui .mitem .mt{font-size:15.5px;font-weight:700}
 html.app-ui .mbadge.auc{background:#eaf0ff!important;color:#2457e0!important}
 html[data-theme="dark"].app-ui .mbadge.auc{background:#1f2b52!important;color:#9db6ff!important}
 html.app-ui .mitem .dday{background:#fdebe5;color:#e5532a;border:0}
+@media (hover:hover){html.app-ui .hc-row,html.app-ui .ah-scroll{cursor:grab}}
+
+/* 가격 막대 설명 글씨 */
+.pr-cap{display:flex;align-items:center;gap:10px;white-space:nowrap;font-size:12.5px;color:var(--sub);margin-top:2px}
+.pr-cap .pr-a{color:var(--blue);font-weight:600}.pr-cap .pr-a b{font-weight:800}
+.pr-cap .pr-b{margin-left:auto}
+.pr-cap .pr-e{display:inline-flex;align-items:center;gap:4px}.pr-cap .pr-e i{width:2px;height:11px;background:var(--ink);border-radius:1px}
+.dh-app .pr-cap{font-size:13.5px}
+.pr-cap .pr-a.over{color:var(--sub)}
+.hc .pr-cap .pr-b{display:none}.hc .pr-cap .pr-e{margin-left:auto}
+.dh-app .pr+.pr-cap{margin-bottom:2px}
 /* 앱 홈 */
 .ahome{display:grid;gap:14px;padding:14px 0 8px}
 .ah-hello p{margin:0;color:var(--muted);font-size:14px;font-weight:600}.ah-hello h1{margin:2px 0 0;font-size:24px;font-weight:900;letter-spacing:-.03em}.ah-hello b{color:var(--accent)}
@@ -2464,7 +2475,8 @@ function priceRuler(it){
   const r=+it.ratio||0;if(!r)return '';
   const c=it.compare||{};const est=cheapOK(it)&&c.minVsEst<0&&c.minVsEst>-85?r/(1+c.minVsEst/100):null;
   const max=Math.max(100,est||0,r)*1.04, pct=v=>Math.min(100,v/max*100).toFixed(1);
-  return `<div class="pr" aria-label="감정가 대비 최저입찰가 ${Math.round(r)}%"><i class="pr-ap" style="width:${pct(100)}%"></i><i class="pr-min" style="width:${pct(r)}%"></i>${est?`<i class="pr-est" style="left:${pct(est)}%"></i>`:''}</div>`;
+  return `<div class="pr" aria-hidden="true"><i class="pr-ap" style="width:${pct(100)}%"></i><i class="pr-min" style="width:${pct(r)}%"></i>${est?`<i class="pr-est" style="left:${pct(est)}%"></i>`:''}</div>
+    <div class="pr-cap"><span class="pr-a${r>=100?' over':''}">감정가의 <b>${Math.round(r)}%</b>${r<100?' 가격':''}</span>${est?'<span class="pr-e"><i></i>주변 시세</span>':''}<span class="pr-b">${it.apsl?'감정가 '+wonKRW(it.apsl):'감정가'}</span></div>`;
 }
 function aucDue(it){
   const e=it.bidEnd||'';if(!e)return ['일정','확인'];
@@ -2480,7 +2492,7 @@ function aucCardApp(it,ph){
     <div class="lbody">
       <div class="kind"><span class="due ${dc}">${dc==='closed'?esc(dl):`${dd} ${dt} 마감`}</span>${it.fails?`<span>유찰 ${it.fails}회</span>`:''}${trustOf(it.org)?'<span>신탁</span>':''}</div>
       <div class="ttl">${esc(it.title)}</div>
-      <div class="price"><b class="num">${wonKRW(it.minp)}</b>${it.ratio?`<span class="drop">감정가의 ${Math.round(it.ratio)}%</span>`:''}</div>
+      <div class="price"><b class="num">${wonKRW(it.minp)}</b></div>
       ${priceRuler(it)}
       ${cheap?`<div class="acheap2">주변 시세보다 ${cheap}% 낮아요</div>`:''}
     </div>${AUTH.session&&sb?`<span class="aheart">${heartBtn('auction',it.id,it.title)}</span>`:''}</a>`;
@@ -3305,7 +3317,7 @@ function viewAuction(id){
       <p class="dh-l">최저입찰가</p><p class="dh-p num">${wonKRW(it.minp)}</p>
       ${priceRuler(it)}
       ${cheap?`<p class="dh-c">주변 시세보다 ${cheap}% 낮아요</p>`:''}
-      <dl class="dh-g"><div><dt>감정가</dt><dd class="num">${it.apsl?wonKRW(it.apsl):'-'}</dd></div><div><dt>감정가 대비</dt><dd class="num">${it.ratio?Math.round(it.ratio)+'%':'-'}</dd></div><div><dt>유찰</dt><dd class="num">${it.fails||0}회</dd></div></dl></div>`})():''}
+      <dl class="dh-g"><div><dt>유찰</dt><dd class="num">${it.fails||0}회</dd></div><div><dt>입찰 마감</dt><dd class="num">${dd} ${dt}</dd></div><div><dt>${it.bldArea?'건물 면적':'토지 면적'}</dt><dd class="num">${it.bldArea||it.landArea?pyeong(it.bldArea||it.landArea)+'평':'-'}</dd></div></dl></div>`})():''}
     <div class="ticket"><div><div class="k">최저입찰가</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가</div><div class="v num">${it.apsl?wonKRW(it.apsl):'-'}</div></div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio?it.ratio+'%':'-'}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails||0}회</div></div></div>
     <div id="aucReport">${aucReportHtml(it)}</div>
     <div class="dsec aisum"><h2>주변 실거래 비교</h2>
@@ -4114,6 +4126,14 @@ function drawLayerInner(){
     m.setMap(KMAP.map); KMAP.layer.push(m);
   }
 }
+/* 앱 화면을 PC 마우스로 볼 때: 가로 목록을 끌어서 넘기기 */
+(function(){
+  const SEL='.hc-row,.ah-scroll,.tabs,.subnav,.mbar .tabs';let d=null;
+  document.addEventListener('pointerdown',e=>{if(e.pointerType!=='mouse'||e.button!==0||!document.documentElement.classList.contains('app-ui'))return;const el=e.target.closest(SEL);if(!el||el.scrollWidth<=el.clientWidth)return;d={el,x:e.clientX,sl:el.scrollLeft,moved:false}});
+  document.addEventListener('pointermove',e=>{if(!d)return;const dx=e.clientX-d.x;if(Math.abs(dx)>5){d.moved=true;d.el.style.scrollSnapType='none';d.el.style.cursor='grabbing'}if(d.moved){d.el.scrollLeft=d.sl-dx;e.preventDefault()}});
+  document.addEventListener('pointerup',()=>{if(!d)return;const el=d.el,moved=d.moved;el.style.scrollSnapType='';el.style.cursor='';d=null;if(moved){const stop=ev=>{ev.preventDefault();ev.stopPropagation()};document.addEventListener('click',stop,{capture:true,once:true});setTimeout(()=>document.removeEventListener('click',stop,true),50)}});
+  document.addEventListener('dragstart',e=>{if(e.target.closest&&e.target.closest(SEL)&&document.documentElement.classList.contains('app-ui'))e.preventDefault()});
+})();
 function sizeAppMap(){
   if(!document.documentElement.classList.contains('app-ui'))return;
   const w=document.querySelector('.mwrap');if(!w)return;
@@ -4291,8 +4311,7 @@ function viewAppHome(){
     </div>
     <div class="hs"><nav class="hq-grid" aria-label="바로가기">${q('#listings','map','지도','#2f6bff')}${q('#auctions','gavel','공매','#f2622e')}${q('#market','trend','시장 리포트','#12a150')}${q('#calc','coin','수익 계산','#e5a000')}${q('#ai','ai','AI 상담','#7a5cff')}${q('#community','chat','커뮤니티','#0aa5c2')}${q('#support','book','지원사업','#e0457b')}${q('#space','cube','스토어핏','#4b5cf0')}</nav></div>
     ${cheap.length?`<div class="hs"><div class="hh"><h2>시세보다 싸게 나온 물건</h2><a href="#auctions">전체보기</a></div>
-      <div class="hc-row">${cheap.map(ccard).join('')}</div>
-      <p class="hm-legend"><i class="lg-min"></i>최저입찰가<i class="lg-ap"></i>감정가<i class="lg-est"></i>주변 시세</p></div>`:''}
+      <div class="hc-row">${cheap.map(ccard).join('')}</div></div>`:''}
     ${soon.length?`<div class="hs"><div class="hh"><h2>곧 마감돼요</h2><a href="#auctions">전체보기</a></div><div class="hl">${uniq(soon,5).map(i=>{const [d,t]=aucDue(i);return `<a href="#auc-${esc(i.id)}"><span class="hl-when"><b>${d}</b>${t}</span><span class="hl-tt"><b>${esc(i.title)}</b><small>${esc(i.sgg||i.sido||'')} · 최저 ${wonKRW(i.minp)}${i.ratio?` (감정가의 ${Math.round(i.ratio)}%)`:''}</small></span></a>`}).join('')}</div></div>`:''}
     ${ins.length?`<div class="hs"><div class="hh"><h2>이번 주 부동산 정책</h2><a href="#insight">전체보기</a></div><div class="hl">${ins.map(n=>`<a href="#ins-${esc(n.id)}"><span class="hl-when pol"><b>${esc((n.ministry||'정책').replace('국토교통부','국토부').slice(0,4))}</b>${esc((n.date||'').slice(5,10).replace('-','.'))}</span><span class="hl-tt"><b>${esc(n.title)}</b></span></a>`).join('')}</div></div>`:''}
   </section>`;
