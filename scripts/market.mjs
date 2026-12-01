@@ -104,7 +104,7 @@ export async function buildMarket(rawKey, { readJson, writeJson, nowKST, log = c
   function aggregate(rows) {
     if (rows.length && !fields) { fields = findFields(rows[0]); sample = rows[0]; }
     const F = fields || {}, g = r => k => (F[k] ? r[F[k]] : undefined);
-    const byMonth = {}, seen = new Set(), recent = [];
+    const byMonth = {}, seen = new Set(), recent = [], results = [];
     for (const r of rows) {
       const v = g(r);
       const date = digits(v("date")).slice(0, 8);
@@ -124,6 +124,7 @@ export async function buildMarket(rawKey, { readJson, writeJson, nowKST, log = c
       let rate = num(v("rate"));
       if ((rate == null || rate <= 0) && win && apsl) rate = win / apsl * 100;
       const b = ((byMonth[date.slice(0, 6)] ||= {})[`${sido}|${cat}`] ||= { a: 0, f: 0, r: 0, rn: 0, m: 0, b: 0, bn: 0, fr: FB.map(() => [0, 0]), h: RB.map(() => 0) });
+      { const no = String(v("no") || ""); if (no) results.push([no, `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`, won ? 1 : 0, win || 0, minp || 0, apsl || 0, num(v("bidders")) ?? null]); }
       if (failed) { b.f++; continue; }
       b.a++;
       const bidders = num(v("bidders"));
@@ -136,7 +137,7 @@ export async function buildMarket(rawKey, { readJson, writeJson, nowKST, log = c
       recent.push({ d: `${date.slice(0, 4)}-${date.slice(4, 6)}-${date.slice(6, 8)}`, t: nm.slice(0, 60), sido, sgg: String(v("sgg") || nm.split(/\s+/)[1] || ""), cat, apsl, win, rate: rate == null ? null : Math.round(rate * 10) / 10, n: bidders, fails });
     }
     for (const m of Object.values(byMonth)) for (const b of Object.values(m)) { b.r = Math.round(b.r * 10) / 10; b.m = Math.round(b.m * 10) / 10; b.fr = b.fr.map(([n, s]) => [n, Math.round(s * 10) / 10]); }
-    return { byMonth, recent };
+    return { byMonth, recent, results };
   }
 
   const today = kst(), y = kst(Date.now() - 864e5);
@@ -144,7 +145,7 @@ export async function buildMarket(rawKey, { readJson, writeJson, nowKST, log = c
   const lastDay = m => new Date(Date.UTC(+m.slice(0, 4), +m.slice(4, 6), 0)).toISOString().slice(0, 10).replace(/-/g, "");
   const want = [...Array(MONTHS)].map((_, i) => ym(today, i));       // 이번 달부터 거꾸로 12개월
   const refresh = new Set(want.slice(0, 2));                        // 이번 달·지난달은 매일 새로
-  let recentAll = [];
+  let recentAll = [], resultsAll = [];
 
   for (const m of want) {
     if (!refresh.has(m) && months[m]) continue;
@@ -152,7 +153,8 @@ export async function buildMarket(rawKey, { readJson, writeJson, nowKST, log = c
     if (from > to) { months[m] = months[m] || {}; continue; }
     try {
       const rows = await fetchRange(from, to);
-      const { byMonth, recent } = aggregate(rows);
+      const { byMonth, recent, results } = aggregate(rows);
+      resultsAll.push(...results);
       months[m] = byMonth[m] || {};
       if (refresh.has(m)) recentAll.push(...recent);
       log(`  입찰결과 ${m}: ${rows.length}행 (호출 누적 ${calls})`);
@@ -169,6 +171,14 @@ export async function buildMarket(rawKey, { readJson, writeJson, nowKST, log = c
     calls, errors
   };
   await writeJson("market.json", out, true);
+  // 등급 검증용 결과 모음: [물건번호, 개찰일, 낙찰1/유찰0, 낙찰가, 최저가, 감정가, 응찰자] (200일 보관)
+  try {
+    const prevR = await readJson("bid-results.json", { rows: [] }), map = new Map();
+    for (const r of [...(prevR.rows || []), ...resultsAll]) map.set(r[0] + "|" + r[1], r);
+    const cut = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
+    const rowsR = [...map.values()].filter(r => r[1] >= cut).sort((a, b) => b[1].localeCompare(a[1]));
+    await writeJson("bid-results.json", { updatedAt: nowKST(), fields: ["no", "date", "won", "win", "minp", "apsl", "bidders"], rows: rowsR }, true);
+  } catch (e) { log("  bid-results 저장 실패: " + e.message); }
   log(`market.json: ${Object.keys(months).length}개월, 호출 ${calls}회${errors.length ? ", 오류 " + errors.slice(0, 3).join(" / ") : ""}`);
   if (!op) throw new Error("입찰결과 API 주소를 찾지 못했어요: " + errors.slice(0, 2).join(" / "));
 }

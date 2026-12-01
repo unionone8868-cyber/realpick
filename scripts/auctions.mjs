@@ -11,6 +11,7 @@
 import { readFile } from "node:fs/promises";
 import { addLandPrices } from "./landprice.mjs";
 import { addBuildingInfo } from "./building.mjs";
+import { addOnbidDetails } from "./onbiddetail.mjs";
 
 const ONBID = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2";
 const ONBID_DETAIL = "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do";
@@ -413,6 +414,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   const pending = tasks.filter(([, , ck]) => !cache.entries[ck]).length, upgradeLeft = Object.values(cache.entries).filter(e => !e.v2).length;
   log(`  실거래가: 호출 ${calls}회, 남은 조회 ${pending}건, 새 형식으로 바꿀 자료 ${upgradeLeft}건${failedApis.size ? `, 사용 못한 자료: ${[...failedApis].map(([c, m]) => `${RTMS[c].label}(${m})`).join(", ")}` : ""}`);
 
+  try { await addOnbidDetails(items, cache, key, { log }); } catch (e) { log("  온비드 상세 실패: " + e.message); }
   try { await addBuildingInfo(items, cache, key, { log }); } catch (e) { log("  건축물대장 실패: " + e.message); }
   let compared = 0;
   for (const it of items) {
