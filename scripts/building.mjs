@@ -13,8 +13,10 @@ export function unitOf(title) {
   let floor = null;
   const b = t.match(/지하\s*(\d{1,2})\s*층/); if (b) floor = -Number(b[1]);
   else { const f = t.match(/(?:제\s*)?(\d{1,3})\s*층/); if (f) floor = Number(f[1]); else { const bb = t.match(/\bB\s*(\d)\b/i); if (bb) floor = -Number(bb[1]); } }
-  if (floor == null && ho) { if (/^B\d/i.test(ho)) floor = -Number(ho[1]); else if (/^\d{3,4}$/.test(ho)) floor = Math.floor(Number(ho) / 100) || null; }
-  return { ho, dong, floor };
+  // 호수에서 층을 짐작한 경우(101호→1층)는 표시만 해 두고, 상가 층 보정에는 쓰지 않는다
+  let fi = 0;
+  if (floor == null && ho) { if (/^B\d/i.test(ho)) { floor = -Number(ho[1]); fi = 1; } else if (/^\d{3,4}$/.test(ho)) { floor = Math.floor(Number(ho) / 100) || null; fi = 1; } }
+  return { ho, dong, floor, ...(fi ? { fi } : {}) };
 }
 
 async function getJson(url) {
@@ -72,7 +74,7 @@ export async function addBuildingInfo(items, cache, key, { log = console.log } =
     }
     if (!c) continue;
     if (c.a) { it.unitArea = c.a; hit++; }
-    if (c.f != null) it.unit = { ...u, floor: c.f };
+    if (c.f != null) it.unit = { ...u, floor: c.f, fi: 0 };
     if (c.y) it.useYear = c.y;
   }
   log(`  건축물대장: 호출 ${calls}회, 전유면적 확인 ${hit}건${errors ? `, 오류 ${errors}건: ${firstErr}` : ""}`);

@@ -316,16 +316,11 @@ export function compareItem(item, deals) {
     const k = useKey(item.usage) || useKey(item.title);
     const sameUse = d => k && String(d[3] || "").includes(k);
     const btName = bt === "집합" ? "구분상가" : bt === "일반" ? "건물 통째" : "";
-    // 1순위: 같은 건물 종류(구분/통건물) + 같은 층대 + 같은 용도 → 2순위: 층대만 → 3순위: 건물 종류만 → 예전 기준
-    if (bt && fc) {
-      tries.push([`같은 동 ${btName}${fl}${k ? ` ${k}` : ""}`, dong.filter(d => sameBt(d) && sameFloor(d) && (!k || sameUse(d)) && within(d, .4, 2.5)), 3]);
-      tries.push([`같은 동 ${btName}${fl}`, dong.filter(d => sameBt(d) && sameFloor(d) && within(d, .4, 2.5)), 3]);
-      tries.push([`같은 시군구 ${btName}${fl}${k ? ` ${k}` : ""}`, deals.filter(d => sameBt(d) && sameFloor(d) && (!k || sameUse(d)) && within(d, .5, 2)), 5]);
-      tries.push([`같은 시군구 ${btName}${fl}`, deals.filter(d => sameBt(d) && sameFloor(d) && within(d, .5, 2)), 5]);
-    }
+    // 층으로 잘게 나누면 표본이 적어 오히려 틀렸다 → 층을 빼고 비교한 뒤, 시군구 전체에서 본 '층별 가격 차이'만 곱한다
     if (bt) {
-      tries.push([`같은 동 ${btName}`, dong.filter(d => sameBt(d) && within(d, .4, 2.5)), 3]);
-      tries.push([`같은 시군구 ${btName}${k ? ` ${k}` : ""}`, deals.filter(d => sameBt(d) && (!k || sameUse(d)) && within(d, .5, 2)), 5]);
+      tries.push([`같은 동 ${btName}${k ? ` ${k}` : ""}`, dong.filter(d => sameBt(d) && (!k || sameUse(d)) && within(d, .4, 2.5)), 4]);
+      tries.push([`같은 동 ${btName}`, dong.filter(d => sameBt(d) && within(d, .4, 2.5)), 4]);
+      tries.push([`같은 시군구 ${btName}${k ? ` ${k}` : ""}`, deals.filter(d => sameBt(d) && (!k || sameUse(d)) && within(d, .5, 2)), 6]);
     }
     if (k) tries.push([`같은 동 같은 용도(${k})`, dong.filter(d => sameUse(d) && within(d, .5, 2)), 3]);
     tries.push(["같은 동 비슷한 면적", dong.filter(d => within(d, .5, 2)), 3]);
@@ -338,7 +333,19 @@ export function compareItem(item, deals) {
   for (const [basis, list, min] of tries) {
     if (list.length < min) continue;
     const per = list.map(d => d[2] * 10000 / d[1]);
-    const perM2 = trimmedMedian(per);
+    let perM2 = trimmedMedian(per), floorAdj = null;
+    if (bt === "집합" && fc && !item.unit?.fi) {
+      // 같은 시군구 구분상가의 층대별 ㎡당 중간값으로, '비교 거래들의 층 구성' 대비 이 물건 층대가 얼마나 비싼지 곱한다 (0.7~1.6배)
+      const pool = deals.filter(d => d[7] === "집합" && d[5] != null), pm = d => d[2] * 10000 / d[1];
+      const medBy = {}; for (const d of pool) (medBy[floorClass(d[5])] ||= []).push(pm(d));
+      for (const k2 of Object.keys(medBy)) medBy[k2] = medBy[k2].length >= 6 ? median(medBy[k2]) : null;
+      const inList = list.filter(d => d[5] != null && medBy[floorClass(d[5])]);
+      if (medBy[fc] && inList.length >= Math.min(4, list.length)) {
+        const base = inList.reduce((s2, d) => s2 + medBy[floorClass(d[5])], 0) / inList.length;
+        const f = Math.min(1.6, Math.max(0.7, medBy[fc] / base));
+        if (Math.abs(f - 1) >= 0.05) { perM2 *= f; floorAdj = Math.round(f * 100) / 100; }
+      }
+    }
     const compEst = Math.round(perM2 * area);
     const ap = item.apslAdj || item.apsl;
     if (ap && (compEst > ap * 3 || compEst < ap / 3)) { sawOdd = true; continue; }
@@ -353,7 +360,7 @@ export function compareItem(item, deals) {
     const recent = [...list].sort((a, b) => b[4].localeCompare(a[4])).slice(0, 5)
       .map(d => ({ dong: d[0], area: d[1], amount: d[2] * 10000, tag: d[3] || null, date: d[4], ...(d[5] != null ? { floor: d[5] } : {}) }));
     return {
-      basis: `${basis} · 최근 ${MONTHS}개월 ${list.length}건${bundleOk ? " · 묶음 물건 전체 면적 기준" : ""}${item.unitArea && area === item.unitArea ? " · 건축물대장 전유면적" : ""}`, count: list.length,
+      basis: `${basis}${floorAdj ? ` · ${FLOOR_NAME[fc]} 보정 ×${floorAdj}` : ""} · 최근 ${MONTHS}개월 ${list.length}건${bundleOk ? " · 묶음 물건 전체 면적 기준" : ""}${item.unitArea && area === item.unitArea ? " · 건축물대장 전유면적" : ""}`, count: list.length,
       perM2: Math.round(perM2), est, area, compEst, spread: Math.round(spread * 10) / 10, ...(mix ? { mix: Math.round(mix * 100) } : {}),
       minVsEst: Math.round((item.minp / est - 1) * 1000) / 10,
       apslVsEst: item.apsl ? Math.round((item.apsl / compEst - 1) * 1000) / 10 : null,
