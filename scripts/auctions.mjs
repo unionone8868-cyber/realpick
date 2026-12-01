@@ -253,46 +253,75 @@ const sameDong = (deal, item) => {
   const last = item.emd.split(/\s+/).pop();
   return !!last && (u === item.emd || u.endsWith(last) || item.emd.endsWith(u) || item.addr.includes(u));
 };
+// 건물 용도를 실거래 '건물용도' 값과 맞추기 위한 낱말
+const USE_KEYS = ["근린", "업무", "숙박", "판매", "의료", "교육", "공장", "창고", "위락", "운동", "노유자", "종교", "문화"];
+const useKey = s => USE_KEYS.find(k => String(s || "").includes(k)) || null;
+// 아주 튀는 거래(상·하위 10%)를 빼고 중앙값을 낸다 (표본이 10건 이상일 때)
+const trimmedMedian = a => { const s = [...a].sort((x, y) => x - y); if (s.length >= 10) { const k = Math.floor(s.length * 0.1); return median(s.slice(k, s.length - k)); } return median(s); };
+
 export function compareItem(item, deals) {
   if (!item.cat || !deals) return null;
   if (item.share) return { skip: "지분 물건은 면적 기준 비교에서 뺐어요" };
-  if (item.bundle) return { skip: "여러 필지·건물을 묶은 물건이라 면적 기준 비교에서 뺐어요" };
+  // 묶음 물건: 토지·상가·공장은 전체 면적으로 비교해 보고(오차가 커서 표시), 아파트·주택 묶음은 뺀다
+  const bundleOk = item.bundle && ["land", "nrg", "indu"].includes(item.cat);
+  if (item.bundle && !bundleOk) return { skip: "여러 호실·건물을 묶은 물건이라 면적 기준 비교에서 뺐어요" };
   const area = item.cat === "land" ? (item.landArea || null) : (item.bldArea || (item.cat === "sh" ? item.landArea : null));
   if (!area || !item.minp) return null;
   if (!item.apsl) return { skip: "감정가가 없어 비교 결과를 검증할 수 없어 생략했어요" };
   const within = (d, lo, hi) => d[1] >= area * lo && d[1] <= area * hi;
+  const dong = deals.filter(d => sameDong(d, item));
   const tries = [];
   if (item.cat === "apt" || item.cat === "offi" || item.cat === "rh") {
     const names = [...new Set(deals.map(d => d[3]).filter(n => n && n.length >= 2 && item.title.includes(n)))];
-    if (names.length) tries.push(["같은 단지 비슷한 면적", deals.filter(d => names.includes(d[3]) && within(d, .85, 1.15)), 1]);
-    tries.push(["같은 동 비슷한 면적", deals.filter(d => sameDong(d, item) && within(d, .8, 1.2)), 3]);
+    if (names.length) {
+      tries.push(["같은 단지 비슷한 면적", deals.filter(d => names.includes(d[3]) && within(d, .85, 1.15)), 1]);
+      tries.push(["같은 단지", deals.filter(d => names.includes(d[3]) && within(d, .6, 1.6)), 2]);
+    }
+    tries.push(["같은 동 비슷한 면적", dong.filter(d => within(d, .85, 1.15)), 3]);
+    tries.push(["같은 동 비슷한 면적", dong.filter(d => within(d, .8, 1.2)), 3]);
+    tries.push(["같은 시군구 비슷한 면적", deals.filter(d => within(d, .85, 1.15)), 5]);
     tries.push(["같은 시군구 비슷한 면적", deals.filter(d => within(d, .8, 1.2)), 5]);
   } else if (item.cat === "land") {
     const j = item.jimok;
-    const dong = deals.filter(d => sameDong(d, item)), sz = d => within(d, .2, 5);
-    if (j) tries.push([`같은 동 같은 지목(${j})`, dong.filter(d => d[3] === j && sz(d)), 3]);
-    tries.push(["같은 동 토지", dong.filter(sz), 3]);
-    if (j) tries.push([`같은 시군구 같은 지목(${j})`, deals.filter(d => d[3] === j && sz(d)), 5]);
+    if (j) {
+      tries.push([`같은 동 같은 지목(${j}) 비슷한 넓이`, dong.filter(d => d[3] === j && within(d, .5, 2)), 3]);
+      tries.push([`같은 동 같은 지목(${j})`, dong.filter(d => d[3] === j && within(d, .2, 5)), 3]);
+    }
+    tries.push(["같은 동 토지", dong.filter(d => within(d, .2, 5)), 3]);
+    if (j) {
+      tries.push([`같은 시군구 같은 지목(${j}) 비슷한 넓이`, deals.filter(d => d[3] === j && within(d, .5, 2)), 5]);
+      tries.push([`같은 시군구 같은 지목(${j})`, deals.filter(d => d[3] === j && within(d, .2, 5)), 5]);
+    }
   } else {
-    tries.push(["같은 동", deals.filter(d => sameDong(d, item) && within(d, .3, 3)), 3]);
+    const k = useKey(item.usage) || useKey(item.title);
+    const sameUse = d => k && String(d[3] || "").includes(k);
+    if (k) tries.push([`같은 동 같은 용도(${k})`, dong.filter(d => sameUse(d) && within(d, .5, 2)), 3]);
+    tries.push(["같은 동 비슷한 면적", dong.filter(d => within(d, .5, 2)), 3]);
+    tries.push(["같은 동", dong.filter(d => within(d, .3, 3)), 3]);
+    if (k) tries.push([`같은 시군구 같은 용도(${k})`, deals.filter(d => sameUse(d) && within(d, .5, 2)), 5]);
     tries.push(["같은 시군구", deals.filter(d => within(d, .3, 3)), 5]);
   }
-  const hit = tries.find(([, list, min]) => list.length >= min);
-  if (!hit) return { skip: "비교할 만한 최근 실거래가 부족해요" };
-  const [basis, list] = hit;
-  const perM2 = median(list.map(d => d[2] * 10000 / d[1]));
-  const est = Math.round(perM2 * area);
-  // 감정가와 3배 넘게 차이 나면 면적·용도 정보가 맞지 않는 경우가 대부분이라 숫자를 보여주지 않는다
-  if (item.apsl && (est > item.apsl * 3 || est < item.apsl / 3)) return { skip: "주변 실거래와 감정가 차이가 너무 커서 비교를 생략했어요" };
-  const recent = [...list].sort((a, b) => b[4].localeCompare(a[4])).slice(0, 5)
-    .map(d => ({ dong: d[0], area: d[1], amount: d[2] * 10000, tag: d[3] || null, date: d[4] }));
-  return {
-    basis: `${basis} · 최근 ${MONTHS}개월 ${list.length}건`, count: list.length,
-    perM2: Math.round(perM2), est, area,
-    minVsEst: Math.round((item.minp / est - 1) * 1000) / 10,
-    apslVsEst: item.apsl ? Math.round((item.apsl / est - 1) * 1000) / 10 : null,
-    samples: recent
-  };
+  // 표본이 충분한 기준부터 차례로 계산하되, 감정가와 3배 넘게 차이 나면(면적·용도가 안 맞는 경우가 대부분) 다음 기준으로 넘어간다
+  let sawOdd = false;
+  for (const [basis, list, min] of tries) {
+    if (list.length < min) continue;
+    const perM2 = trimmedMedian(list.map(d => d[2] * 10000 / d[1]));
+    const est = Math.round(perM2 * area);
+    if (item.apsl && (est > item.apsl * 3 || est < item.apsl / 3)) { sawOdd = true; continue; }
+    const recent = [...list].sort((a, b) => b[4].localeCompare(a[4])).slice(0, 5)
+      .map(d => ({ dong: d[0], area: d[1], amount: d[2] * 10000, tag: d[3] || null, date: d[4] }));
+    return {
+      basis: `${basis} · 최근 ${MONTHS}개월 ${list.length}건${bundleOk ? " · 묶음 물건 전체 면적 기준" : ""}`, count: list.length,
+      perM2: Math.round(perM2), est, area,
+      minVsEst: Math.round((item.minp / est - 1) * 1000) / 10,
+      apslVsEst: item.apsl ? Math.round((item.apsl / est - 1) * 1000) / 10 : null,
+      ...(bundleOk ? { bundle: 1 } : {}),
+      samples: recent
+    };
+  }
+  if (sawOdd) return { skip: "주변 실거래와 감정가 차이가 너무 커서 비교를 생략했어요" };
+  if (item.bundle) return { skip: "여러 필지·건물을 묶은 물건이라 면적 기준 비교에서 뺐어요" };
+  return { skip: "비교할 만한 최근 실거래가 부족해요" };
 }
 
 /* ───────── 실행 ───────── */
@@ -380,7 +409,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   await writeJson("auctions.json", {
     source: "한국자산관리공사 온비드 · 국토교통부 실거래가 (공공데이터포털)", updatedAt: nowKST(),
     note: `주변 시세 추정은 같은 동네·같은 종류의 최근 ${MONTHS}개월 실거래 ㎡당 중앙값에 물건 면적을 곱한 값입니다. 실제 시세나 낙찰가와 다를 수 있습니다.`,
-    stats: { items: items.length, compared, rtmsCalls: calls, callsByApi, pending, apiErrors, urlErrors: Object.fromEntries(Object.entries(urlErrors).filter(([c]) => !workingUrl[c])), workingUrl },
+    stats: { items: items.length, compared, skips: items.reduce((m, it) => { const k = it.compare?.skip; if (k) m[k] = (m[k] || 0) + 1; return m; }, {}), rtmsCalls: calls, callsByApi, pending, apiErrors, urlErrors: Object.fromEntries(Object.entries(urlErrors).filter(([c]) => !workingUrl[c])), workingUrl },
     items: slim
   }, true);
   log(`auctions.json: 물건 ${items.length}건, 시세 비교 ${compared}건`);
