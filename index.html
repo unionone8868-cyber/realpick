@@ -3036,7 +3036,7 @@ function aucAnalyze(it){
   if(!it._rights&&!String(it.id).startsWith('ana-')){const rk=RCK.get(it.id);if(rk&&rk.checked) it={...it,_rights:anaRights(rk),_rck:1}}
   const x=AUCX[it.id]&&!AUCX[it.id].loading?AUCX[it.id]:null;
   const c=it.compare&&!it.compare.skip?it.compare:null;
-  const est=c?.est||null, minp=+it.minp||0, apsl=+it.apsl||0;
+  const est=c?.est||null, minp=+it.minp||0, apsl=+(it.apslAdj||it.apsl)||0;
   const disc=est?(minp/est-1)*100:null;
   // 권리 위험
   const L=x?.detail?.lists||{}, S=x?.detail?.scalars||{};
@@ -3131,7 +3131,7 @@ function aucReportHtml(it){
       if(sim) t.push(`<div><span>예상 순수익 <small>2년 보유 후 시세에 매도</small></span><b class="num ${sim.profit<0?'rk-hot':''}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)} · ${M(sim.assume_.bid)}에 낙찰 가정</em><em class="sim-alt">비슷한 물건 평균가(${M(sim.assume_.avgBid)})에 낙찰되면 ${M(sim.assume_.avgProfit)} (${pctTxt(sim.assume_.avgRoi)})</em><em class="sim-alt">최저가(${M(it.minp)})에 낙찰되면 ${M(sim.assume_.minProfit)} (${pctTxt(sim.assume_.minRoi)})</em><em class="sim-why">평균가는 ${esc(sim.assume_.basis)} 낙찰 결과로 최저가의 ${Math.round(sim.assume_.ratio)}%예요</em></div>`);
       const tiles=t.filter(Boolean);
       const miss=[];
-      if(noMk) miss.push(`주변에 비교할 실거래가 부족해 <b>시세·참고 입찰가·예상 수익</b>은 계산하지 않았어요.${it.compare?.skip?' ('+esc(it.compare.skip)+')':''} ${a.basis==='apsl'?`그래서 등급은 <b>감정가(${M(it.apsl)}) 대비 최저가</b>와 유찰·권리만으로 매겼어요. 실제 시세와 다를 수 있어 최고 B등급까지만 줘요.`:'감정가와 최저입찰가를 기준으로 판단해 주세요.'}`);
+      if(noMk) miss.push(`주변에 비교할 실거래가 부족해 <b>시세·참고 입찰가·예상 수익</b>은 계산하지 않았어요.${it.compare?.skip?' ('+esc(it.compare.skip)+')':''} ${a.basis==='apsl'?`그래서 등급은 <b>감정가(${it.apslAdj?`지금 가격 환산 ${M(it.apslAdj)}`:M(it.apsl)}) 대비 최저가</b>와 유찰·권리만으로 매겼어요. 실제 시세와 다를 수 있어 최고 B등급까지만 줘요.`:'감정가와 최저입찰가를 기준으로 판단해 주세요.'}`);
       if(noRk) miss.push('온비드 공고에 권리 관계 정보가 없어 <b>권리 위험</b>을 판단하지 못했어요. 입찰 전에 등기부등본과 공매재산명세서를 꼭 확인하세요.');
       const rkc=String(it.id).startsWith('ana-')||it._rights&&!RCK.get(it.id)?null:(RCK.get(it.id)||{checked:false,rights:{}});
       const rckUI=rkc&&(noRk||rkc.checked)?`<details class="rck"${!rkc.checked||RCK_OPEN.has(String(it.id))?' open':''}><summary>${rkc.checked?`<b>내가 체크한 권리 결과를 등급에 반영했어요</b> · 고치기`:'<b>공매재산명세서를 보고 직접 체크하기</b> · 체크하면 권리 위험과 등급에 바로 반영돼요'}</summary>
@@ -3533,7 +3533,7 @@ async function loadGradeCheck(){
     if(!a||!b){GC.err='아직 검증 자료가 없어요. 자동 수집이 하루 이상 돌면 생겨요.';}
     else{
       const rows=[];
-      for(const r of b.rows||[]){const [no,d,won,win,minp,apsl,n]=r;const sn=a.items[no];if(!sn||sn.d>d&&false)continue;
+      for(const r of b.rows||[]){const [no,d,won,win,minp,apsl,n]=r;const sn=a.items[no];if(!sn||sn.d>d)continue;
         const it={id:'gc-'+no,title:sn.t,usage:sn.u,cat:sn.cat,org:sn.org,apsl:apsl||sn.apsl,minp:minp||sn.minp,fails:sn.fails,share:!!sn.sh,ratio:(apsl||sn.apsl)?Math.round((minp||sn.minp)/(apsl||sn.apsl)*1000)/10:null,
           compare:sn.c?{...sn.c,minVsEst:Math.round(((minp||sn.minp)/sn.c.est-1)*1000)/10}:{skip:'없음'}};
         const an=aucAnalyze(it);rows.push({no,d,won,win,minp:it.minp,apsl:it.apsl,n,est:an.est,grade:an.grade,basis:an.basis||'none'});}
@@ -3582,8 +3582,9 @@ function viewAuction(id){
       <p class="dh-l">최저입찰가</p><p class="dh-p num">${wonKRW(it.minp)}</p>
       ${priceRuler(it)}
       ${cheap?`<p class="dh-c">주변 시세보다 ${cheap}% 낮아요</p>`:''}
+      ${it.apslAdj?`<p class="note" style="margin:8px 0 0">감정가 ${wonKRW(it.apsl)} → 지금 가격으로 ${wonKRW(it.apslAdj)} (${esc(it.apslAdjNote||'')})</p>`:''}
       <dl class="dh-g"><div><dt>유찰</dt><dd class="num">${it.fails||0}회</dd></div><div><dt>입찰 마감</dt><dd class="num">${dd} ${dt}</dd></div><div><dt>${it.bldArea?'건물 면적':'토지 면적'}</dt><dd class="num">${it.bldArea||it.landArea?pyeong(it.bldArea||it.landArea)+'평':'-'}</dd></div></dl></div>`})():''}
-    <div class="ticket"><div><div class="k">최저입찰가</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가</div><div class="v num">${it.apsl?wonKRW(it.apsl):'-'}</div></div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio?it.ratio+'%':'-'}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails||0}회</div></div></div>
+    <div class="ticket"><div><div class="k">최저입찰가</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가${it.apslDate?` <span class="note">${esc(it.apslDate.slice(0,7))} 감정</span>`:''}</div><div class="v num">${it.apsl?wonKRW(it.apsl):'-'}</div>${it.apslAdj?`<div class="note" title="${esc(it.apslAdjNote||'')}">지금 가격으로 ${wonKRW(it.apslAdj)}</div>`:''}</div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio?it.ratio+'%':'-'}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails||0}회</div></div></div>
     <div id="aucReport">${aucReportHtml(it)}</div>
     <div class="dsec aisum"><h2>주변 실거래 비교</h2>
       ${!c?'<p class="note" style="font-size:14px">이 종류의 물건은 실거래가 비교 대상이 아니에요.</p>':c.skip?`<p class="note" style="font-size:14px">${esc(c.skip)}</p>`:`
