@@ -3359,7 +3359,7 @@ function anaOutHtml(it){
   return `<div class="ana-out"><h2 class="mk-h">분석 결과 <span class="note" style="font-weight:600">${esc(it.title)}</span></h2>
   ${aucReportHtml(it)}
   <div class="panel ana-deals"><h3>비교에 쓴 주변 실거래</h3>
-  ${c?`<p class="note">${esc(c.basis)} · ㎡당 중간값 ${M(c.perM2)} × ${c.area}㎡ = 추정 시세 ${M(c.est)}${c.apslVsEst!=null?` · 감정가는 시세보다 ${pctTxt(c.apslVsEst)}`:''}</p>
+  ${c?`<p class="note">${esc(c.basis)} · ㎡당 중간값 ${M(c.perM2)} × ${c.area}㎡${c.mix?` = ${M(c.compEst)}, 거래끼리 가격 차이가 커서(${c.spread}배) 감정가를 ${c.mix}% 섞어`:''} = 추정 시세 ${M(c.est)}${c.apslVsEst!=null?` · 감정가는 시세보다 ${pctTxt(c.apslVsEst)}`:''}</p>
    <div class="mk-tbl ana-tbl"><div class="mk-tr mk-th"><span>거래일</span><span>위치·이름</span><span>면적</span><span>거래가</span></div>${(c.samples||[]).map(d=>`<div class="mk-tr"><span class="note">${esc(d.date)}</span><span>${esc(d.dong)}${d.tag?' · '+esc(d.tag):''}</span><span class="num">${d.area}㎡</span><span class="num"><b>${M(d.amount)}</b></span></div>`).join('')}</div>`
    :`<p class="note">${esc(it.compare?.skip||'실거래 비교 결과가 없어요')}</p>`}
   <p class="note" style="margin-top:8px">출처: 국토교통부 실거래가 공개 자료 (지분·해제 거래 제외)</p></div>
@@ -3588,7 +3588,7 @@ function viewAuction(id){
     <div class="dsec aisum"><h2>주변 실거래 비교</h2>
       ${!c?'<p class="note" style="font-size:14px">이 종류의 물건은 실거래가 비교 대상이 아니에요.</p>':c.skip?`<p class="note" style="font-size:14px">${esc(c.skip)}</p>`:`
       ${compareBadge(c,true)}
-      <dl class="facts" style="margin-top:12px"><dt>비교 기준</dt><dd>${esc(c.basis)}</dd><dt>㎡당 중앙값</dt><dd class="num">${per(c.perM2)}</dd><dt>물건 면적</dt><dd class="num">${(+c.area).toLocaleString()}㎡ (${pyeong(c.area)}평)</dd><dt>주변 시세 추정</dt><dd class="num">${wonKRW(c.est)}</dd>${c.apslVsEst!=null?`<dt>감정가와 비교</dt><dd class="num">감정가가 추정 시세보다 ${Math.abs(c.apslVsEst).toFixed(1)}% ${c.apslVsEst<0?'낮음':'높음'}</dd>`:''}</dl>
+      <dl class="facts" style="margin-top:12px"><dt>비교 기준</dt><dd>${esc(c.basis)}</dd><dt>㎡당 중앙값</dt><dd class="num">${per(c.perM2)}</dd><dt>물건 면적</dt><dd class="num">${(+c.area).toLocaleString()}㎡ (${pyeong(c.area)}평)</dd><dt>주변 시세 추정</dt><dd class="num">${wonKRW(c.est)}${c.mix?` <span class="note">(실거래 ${wonKRW(c.compEst)}에 감정가 ${c.mix}% 반영)</span>`:''}</dd>${c.apslVsEst!=null?`<dt>감정가와 비교</dt><dd class="num">감정가가 추정 시세보다 ${Math.abs(c.apslVsEst).toFixed(1)}% ${c.apslVsEst<0?'낮음':'높음'}</dd>`:''}</dl>
       ${c.samples?.length?`<div class="tablewrap" style="margin-top:12px"><table class="mtable" style="min-width:480px"><thead><tr><th>거래일</th><th>동</th><th class="r">면적</th><th class="r">거래가</th><th class="r">㎡당</th></tr></thead><tbody>${c.samples.map(s=>`<tr><td class="num">${esc(s.date)}</td><td>${esc(s.dong)}${s.tag?` <span class="note">${esc(s.tag)}</span>`:''}</td><td class="num r">${(+s.area).toLocaleString()}㎡</td><td class="num r">${wonKRW(s.amount)}</td><td class="num r">${per(s.amount/s.area)}</td></tr>`).join('')}</tbody></table></div>`:''}
       <p class="note" style="margin-top:10px">국토부 실거래가는 지번 일부가 가려져 있어 이 물건 자체의 직전 거래가는 알 수 없어요. 위 비교는 같은 동네·같은 종류 거래의 ㎡당 중앙값으로 계산한 참고치이고, 땅 모양·도로 조건·건물 상태는 반영하지 못합니다.</p>`}
     </div>
