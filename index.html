@@ -3008,7 +3008,7 @@ const pctTxt=v=>(v>=0?'+':'')+(Math.round(v*10)/10).toLocaleString()+'%';
 // (지하층·상가·일부 면적 등). 이런 물건은 "시세보다 싸다"로 보여주지 않아요.
 const cmpOdd=i=>!!(i&&i.compare&&!i.compare.skip&&i.compare.apslVsEst!=null&&i.compare.apslVsEst<=-40);
 const overApsl=i=>!!(i&&+i.apsl&&+i.minp>+i.apsl*1.05);
-const cheapOK=i=>!!(i&&i.compare&&!i.compare.skip&&!cmpOdd(i)&&!overApsl(i));
+const cheapOK=i=>!!(i&&i.compare&&!i.compare.skip&&!i.compare.bundle&&!cmpOdd(i)&&!overApsl(i));
 function aucAnalyze(it){
   const x=AUCX[it.id]&&!AUCX[it.id].loading?AUCX[it.id]:null;
   const c=it.compare&&!it.compare.skip?it.compare:null;
@@ -3045,6 +3045,7 @@ function aucAnalyze(it){
     else if(disc<=-15){score+=15;pros.push(`최저가가 주변 시세보다 ${Math.round(-disc)}% 낮아요`)}
     else if(disc<=-5){score+=5;pros.push(`최저가가 시세보다 조금 낮아요 (${Math.round(-disc)}%)`)}
     else {score-=15;cons.push(disc>0?`최저가가 주변 시세보다 ${Math.round(disc)}% 높아요`:'시세와 큰 차이가 없어 수익 여유가 적어요')}
+    if(c.bundle) cons.push('여러 필지·건물을 묶은 물건이라 전체 면적으로 시세를 잡았어요. 필지·건물마다 값이 달라 오차가 클 수 있어요');
     if(c.src==='gsj') cons.push('주변 실거래가 없어 공시지가로 시세를 추정했어요 (현장·중개사 시세 확인 필요)');
     else if(c.count<5){score-=8;cons.push(`비교 거래가 ${c.count}건뿐이라 시세 추정 신뢰도가 낮아요`)}
     else pros.push(`주변 거래 ${c.count}건으로 시세를 추정했어요`);
@@ -3071,7 +3072,7 @@ function aucAnalyze(it){
   else if(odd) score=Math.min(score,64);    // 시세 비교가 불확실하면 최고 C
   score=Math.max(0,Math.min(100,score));
   const basis=disc!=null?(c?.src==='gsj'?'gsj':'mkt'):(apsl&&minp?'apsl':null);
-  if(basis==='apsl'||basis==='gsj') score=Math.min(score,80);
+  if(basis==='apsl'||basis==='gsj'||c?.bundle) score=Math.min(score,80);
   const grade=!basis?'-':score>=85?'A':score>=72?'B':score>=58?'C':score>=45?'D':'E';
   return {est,disc,fair,rights,score,grade,basis,pros,cons,c,x,sim};
 }
