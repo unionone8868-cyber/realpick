@@ -85,7 +85,9 @@ function seriesFor(tbl, sido, sgg) {
   const sd = norm(sido), parts = String(sgg || "").split(/\s+/).filter(Boolean).map(norm);
   const keys = Object.keys(tbl);
   const flat = x => x.replace(/>/g, "");
-  const tryKey = cands => { for (const k of cands) { const hit = keys.find(x => flat(x) === flat(k)) || (k.includes(">") && keys.find(x => x.startsWith(sd) && flat(x).endsWith(flat(k).slice(sd.length)))); if (hit) return [hit, tbl[hit]]; } return null; };
+  // 정확히 같은 이름 → 같은 시·도 안에서 '마지막 단계 이름'이 정확히 같은 지역 (예: 경기>동부1권>남양주시). 양주시≠남양주시
+  const last = x => x.split(">").pop();
+  const tryKey = cands => { for (const k of cands) { const hit = keys.find(x => flat(x) === flat(k)) || (k.includes(">") && keys.find(x => x.split(">")[0] === sd && (last(x) === last(k) || last(x) === k.split(">").slice(1).join("")))); if (hit) return [hit, tbl[hit]]; } return null; };
   return tryKey([[sd, ...parts].join(">"), parts.length ? [sd, parts[0]].join(">") : null, sd].filter(Boolean)) || tryKey(["전국"]);
 }
 
