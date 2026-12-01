@@ -10,6 +10,7 @@
 //   실거래 공개 자료는 지번 일부가 가려져 있어 "이 물건의 직전 거래가"는 알 수 없습니다.
 import { readFile } from "node:fs/promises";
 import { addLandPrices } from "./landprice.mjs";
+import { addBuildingInfo } from "./building.mjs";
 
 const ONBID = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2";
 const ONBID_DETAIL = "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do";
@@ -193,7 +194,7 @@ export function parseRtmsXml(xml) {
   }
   return { total, items };
 }
-// 비교에 필요한 값만 남긴다: [동, 면적㎡, 금액(만원), 꼬리표, 거래일]
+// 비교에 필요한 값만 남긴다: [동, 면적㎡, 금액(만원), 꼬리표, 거래일, 층, 건축연도, 건물종류, 용도지역]
 export function compactDeal(cat, it) {
   if (String(it.cdealType || "").trim() === "O") return null;           // 해제된 거래
   if (/지분/.test(it.shareDealingType || "")) return null;               // 지분 거래
@@ -206,7 +207,10 @@ export function compactDeal(cat, it) {
   const tag = cat === "land" ? (it.jimok || "") : cat === "apt" ? (it.aptNm || "") : cat === "offi" ? (it.offiNm || "")
     : cat === "rh" ? (it.mhouseNm || "") : cat === "nrg" ? (it.buildingUse || "") : cat === "sh" ? (it.houseType || "") : (it.buildingUse || "");
   const day = `${it.dealYear}-${String(it.dealMonth).padStart(2, "0")}-${String(it.dealDay || 1).padStart(2, "0")}`;
-  return [String(it.umdNm || "").trim(), Math.round(area * 100) / 100, amt, String(tag).trim(), day];
+  // 6번째부터: 층, 건축연도, 건물 종류(집합/일반), 용도지역 — 같은 조건끼리 비교하려고 남긴다
+  const s = v => String(v ?? "").trim() || null;
+  return [String(it.umdNm || "").trim(), Math.round(area * 100) / 100, amt, String(tag).trim(), day,
+    num(it.floor) ?? null, num(it.buildYear) ?? null, s(it.buildingType), s(it.landUse)];
 }
 function ymList(n) {
   const d = new Date(Date.now() + 9 * 3600e3), out = [];
@@ -259,26 +263,40 @@ const useKey = s => USE_KEYS.find(k => String(s || "").includes(k)) || null;
 // 아주 튀는 거래(상·하위 10%)를 빼고 중앙값을 낸다 (표본이 10건 이상일 때)
 const trimmedMedian = a => { const s = [...a].sort((x, y) => x - y); if (s.length >= 10) { const k = Math.floor(s.length * 0.1); return median(s.slice(k, s.length - k)); } return median(s); };
 
+const q = (a, p) => { const s = [...a].sort((x, y) => x - y); if (!s.length) return null; const i = (s.length - 1) * p, lo = Math.floor(i), hi = Math.ceil(i); return s[lo] + (s[hi] - s[lo]) * (i - lo); };
+const floorClass = f => f == null ? null : f < 0 ? "B" : f === 1 ? "1" : f <= 3 ? "2-3" : "4+";
+const FLOOR_NAME = { B: "지하", "1": "1층", "2-3": "2~3층", "4+": "4층 이상" };
+
 export function compareItem(item, deals) {
   if (!item.cat || !deals) return null;
   if (item.share) return { skip: "지분 물건은 면적 기준 비교에서 뺐어요" };
   // 묶음 물건: 토지·상가·공장은 전체 면적으로 비교해 보고(오차가 커서 표시), 아파트·주택 묶음은 뺀다
   const bundleOk = item.bundle && ["land", "nrg", "indu"].includes(item.cat);
   if (item.bundle && !bundleOk) return { skip: "여러 호실·건물을 묶은 물건이라 면적 기준 비교에서 뺐어요" };
-  const area = item.cat === "land" ? (item.landArea || null) : (item.bldArea || (item.cat === "sh" ? item.landArea : null));
+  // 면적: 건축물대장에서 확인한 전유면적이 있으면 그것(실거래도 전용면적 기준)
+  const rawArea = item.cat === "land" ? (item.landArea || null) : (item.bldArea || (item.cat === "sh" ? item.landArea : null));
+  const area = item.unitArea && item.cat !== "land" && item.cat !== "sh" ? item.unitArea : rawArea;
   if (!area || !item.minp) return null;
   if (!item.apsl) return { skip: "감정가가 없어 비교 결과를 검증할 수 없어 생략했어요" };
   const within = (d, lo, hi) => d[1] >= area * lo && d[1] <= area * hi;
   const dong = deals.filter(d => sameDong(d, item));
+  const fc = floorClass(item.unit?.floor), sameFloor = d => fc && floorClass(d[5]) === fc;
+  const age = item.useYear || null, sameAge = d => age && d[6] && Math.abs(d[6] - age) <= 10;
+  const bt = item.cat === "nrg" || item.cat === "indu" ? (item.unit?.ho ? "집합" : "일반") : null, sameBt = d => bt && d[7] === bt;
+  const fl = fc ? ` ${FLOOR_NAME[fc]}` : "";
   const tries = [];
   if (item.cat === "apt" || item.cat === "offi" || item.cat === "rh") {
     const names = [...new Set(deals.map(d => d[3]).filter(n => n && n.length >= 2 && item.title.includes(n)))];
     if (names.length) {
-      tries.push(["같은 단지 비슷한 면적", deals.filter(d => names.includes(d[3]) && within(d, .85, 1.15)), 1]);
-      tries.push(["같은 단지", deals.filter(d => names.includes(d[3]) && within(d, .6, 1.6)), 2]);
+      const same = deals.filter(d => names.includes(d[3]));
+      if (fc) tries.push([`같은 단지 비슷한 면적·층(${FLOOR_NAME[fc]})`, same.filter(d => within(d, .85, 1.15) && (fc === "4+" ? floorClass(d[5]) === "4+" || floorClass(d[5]) === "2-3" : sameFloor(d))), 2]);
+      tries.push(["같은 단지 비슷한 면적", same.filter(d => within(d, .85, 1.15)), 1]);
+      tries.push(["같은 단지", same.filter(d => within(d, .6, 1.6)), 2]);
     }
+    if (age) tries.push(["같은 동 비슷한 면적·연식", dong.filter(d => within(d, .85, 1.15) && sameAge(d)), 3]);
     tries.push(["같은 동 비슷한 면적", dong.filter(d => within(d, .85, 1.15)), 3]);
     tries.push(["같은 동 비슷한 면적", dong.filter(d => within(d, .8, 1.2)), 3]);
+    if (age) tries.push(["같은 시군구 비슷한 면적·연식", deals.filter(d => within(d, .85, 1.15) && sameAge(d)), 5]);
     tries.push(["같은 시군구 비슷한 면적", deals.filter(d => within(d, .85, 1.15)), 5]);
     tries.push(["같은 시군구 비슷한 면적", deals.filter(d => within(d, .8, 1.2)), 5]);
   } else if (item.cat === "land") {
@@ -295,6 +313,18 @@ export function compareItem(item, deals) {
   } else {
     const k = useKey(item.usage) || useKey(item.title);
     const sameUse = d => k && String(d[3] || "").includes(k);
+    const btName = bt === "집합" ? "구분상가" : bt === "일반" ? "건물 통째" : "";
+    // 1순위: 같은 건물 종류(구분/통건물) + 같은 층대 + 같은 용도 → 2순위: 층대만 → 3순위: 건물 종류만 → 예전 기준
+    if (bt && fc) {
+      tries.push([`같은 동 ${btName}${fl}${k ? ` ${k}` : ""}`, dong.filter(d => sameBt(d) && sameFloor(d) && (!k || sameUse(d)) && within(d, .4, 2.5)), 3]);
+      tries.push([`같은 동 ${btName}${fl}`, dong.filter(d => sameBt(d) && sameFloor(d) && within(d, .4, 2.5)), 3]);
+      tries.push([`같은 시군구 ${btName}${fl}${k ? ` ${k}` : ""}`, deals.filter(d => sameBt(d) && sameFloor(d) && (!k || sameUse(d)) && within(d, .5, 2)), 5]);
+      tries.push([`같은 시군구 ${btName}${fl}`, deals.filter(d => sameBt(d) && sameFloor(d) && within(d, .5, 2)), 5]);
+    }
+    if (bt) {
+      tries.push([`같은 동 ${btName}`, dong.filter(d => sameBt(d) && within(d, .4, 2.5)), 3]);
+      tries.push([`같은 시군구 ${btName}${k ? ` ${k}` : ""}`, deals.filter(d => sameBt(d) && (!k || sameUse(d)) && within(d, .5, 2)), 5]);
+    }
     if (k) tries.push([`같은 동 같은 용도(${k})`, dong.filter(d => sameUse(d) && within(d, .5, 2)), 3]);
     tries.push(["같은 동 비슷한 면적", dong.filter(d => within(d, .5, 2)), 3]);
     tries.push(["같은 동", dong.filter(d => within(d, .3, 3)), 3]);
@@ -305,16 +335,25 @@ export function compareItem(item, deals) {
   let sawOdd = false;
   for (const [basis, list, min] of tries) {
     if (list.length < min) continue;
-    const perM2 = trimmedMedian(list.map(d => d[2] * 10000 / d[1]));
-    const est = Math.round(perM2 * area);
-    if (item.apsl && (est > item.apsl * 3 || est < item.apsl / 3)) { sawOdd = true; continue; }
+    const per = list.map(d => d[2] * 10000 / d[1]);
+    const perM2 = trimmedMedian(per);
+    const compEst = Math.round(perM2 * area);
+    if (item.apsl && (compEst > item.apsl * 3 || compEst < item.apsl / 3)) { sawOdd = true; continue; }
+    // 비교 거래끼리 가격이 많이 벌어지면(사분위 비율 2배 이상) 그 물건을 직접 본 감정가를 섞는다
+    // 신탁공매는 감정가가 오래된 경우가 많아 감정가 무게를 낮춘다
+    const spread = list.length >= 4 ? q(per, .75) / q(per, .25) : (list.length >= 2 ? Math.max(...per) / Math.min(...per) : 1);
+    let est = compEst, mix = 0;
+    if (spread >= 2 || list.length < 3) {
+      mix = Math.min(0.6, (spread >= 4 ? 0.6 : spread >= 3 ? 0.5 : spread >= 2 ? 0.35 : 0.25)) * (/신탁/.test(item.org || "") ? 0.5 : 1);
+      est = Math.round(Math.exp((1 - mix) * Math.log(compEst) + mix * Math.log(item.apsl)));
+    }
     const recent = [...list].sort((a, b) => b[4].localeCompare(a[4])).slice(0, 5)
-      .map(d => ({ dong: d[0], area: d[1], amount: d[2] * 10000, tag: d[3] || null, date: d[4] }));
+      .map(d => ({ dong: d[0], area: d[1], amount: d[2] * 10000, tag: d[3] || null, date: d[4], ...(d[5] != null ? { floor: d[5] } : {}) }));
     return {
-      basis: `${basis} · 최근 ${MONTHS}개월 ${list.length}건${bundleOk ? " · 묶음 물건 전체 면적 기준" : ""}`, count: list.length,
-      perM2: Math.round(perM2), est, area,
+      basis: `${basis} · 최근 ${MONTHS}개월 ${list.length}건${bundleOk ? " · 묶음 물건 전체 면적 기준" : ""}${item.unitArea && area === item.unitArea ? " · 건축물대장 전유면적" : ""}`, count: list.length,
+      perM2: Math.round(perM2), est, area, compEst, spread: Math.round(spread * 10) / 10, ...(mix ? { mix: Math.round(mix * 100) } : {}),
       minVsEst: Math.round((item.minp / est - 1) * 1000) / 10,
-      apslVsEst: item.apsl ? Math.round((item.apsl / est - 1) * 1000) / 10 : null,
+      apslVsEst: item.apsl ? Math.round((item.apsl / compEst - 1) * 1000) / 10 : null,
       ...(bundleOk ? { bundle: 1 } : {}),
       samples: recent
     };
@@ -346,6 +385,11 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
     const stale = !e || (recentSet.has(ym) && Date.now() - Date.parse(e.t) > 3 * 864e5);
     if (stale) tasks.push([k, ym, ck]);
   }
+  // 예전 형식(층·건물종류 없음) 캐시는 새 형식으로 다시 받는다. 없는 자료를 먼저 받고 남는 호출로 천천히 바꾼다
+  for (const k of order) for (const ym of months) {
+    const ck = `${k}:${ym}`, e = cache.entries[ck];
+    if (e && !e.v2 && !tasks.some(t => t[2] === ck)) tasks.push([k, ym, ck, "upgrade"]);
+  }
   let i = 0;
   async function worker() {
     while (i < tasks.length) {
@@ -353,7 +397,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
       if (failedApis.has(cat) || (callsByApi[cat] || 0) >= MAX_CALLS_PER_API) continue;
       try {
         const r = await fetchRtmsMonth(key, cat, sggCd, ym); calls += r.calls; callsByApi[cat] = (callsByApi[cat] || 0) + r.calls;
-        cache.entries[ck] = { t: new Date().toISOString(), rows: r.rows };
+        cache.entries[ck] = { t: new Date().toISOString(), v2: 1, rows: r.rows };
       } catch (e) {
         calls++; callsByApi[cat] = (callsByApi[cat] || 0) + 1;
         const m = String(e.message);
@@ -366,9 +410,10 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   await Promise.all([1, 2, 3, 4].map(worker));
   // 12개월보다 오래된 캐시 정리
   for (const ck of Object.keys(cache.entries)) if (!months.includes(ck.split(":")[2])) delete cache.entries[ck];
-  const pending = tasks.filter(([, , ck]) => !cache.entries[ck]).length;
-  log(`  실거래가: 호출 ${calls}회, 남은 조회 ${pending}건${failedApis.size ? `, 사용 못한 자료: ${[...failedApis].map(([c, m]) => `${RTMS[c].label}(${m})`).join(", ")}` : ""}`);
+  const pending = tasks.filter(([, , ck]) => !cache.entries[ck]).length, upgradeLeft = Object.values(cache.entries).filter(e => !e.v2).length;
+  log(`  실거래가: 호출 ${calls}회, 남은 조회 ${pending}건, 새 형식으로 바꿀 자료 ${upgradeLeft}건${failedApis.size ? `, 사용 못한 자료: ${[...failedApis].map(([c, m]) => `${RTMS[c].label}(${m})`).join(", ")}` : ""}`);
 
+  try { await addBuildingInfo(items, cache, key, { log }); } catch (e) { log("  건축물대장 실패: " + e.message); }
   let compared = 0;
   for (const it of items) {
     if (!it.cat || !it.sggCd) { it.compare = it.cat ? { skip: "시군구 코드를 찾지 못했어요" } : null; continue; }
@@ -380,10 +425,15 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   }
   try { const lp = await addLandPrices(items, cache, { log }); compared += lp.added; } catch (e) { log("  공시지가 추정 실패: " + e.message); }
   items.sort((a, b) => (a.bidEnd || "9").localeCompare(b.bidEnd || "9"));
+  // 정확도 점검: 실거래로만 낸 추정(감정가 섞기 전)이 감정가와 30% 안에 드는 비율 (종류별)
+  const acc = {};
+  for (const it of items) { const c = it.compare; if (!c || c.skip || c.src || !c.compEst || !it.apsl) continue; const a = acc[it.cat] ||= { n: 0, in30: 0 }; a.n++; if (Math.abs(c.compEst / it.apsl - 1) <= 0.3) a.in30++; }
+  for (const a of Object.values(acc)) a.pct = Math.round(a.in30 / a.n * 100);
+  log("  시세 정확도(감정가 30% 이내): " + Object.entries(acc).map(([k, a]) => `${k} ${a.pct}%(${a.n})`).join(", "));
   // 화면에 필요한 값만 남겨 파일을 가볍게
   const slim = items.map(it => {
     const o = { ...it, area: it.cat === "land" ? it.landArea : (it.bldArea ?? it.landArea) };
-    for (const k of ["pnu", "emd", "jimok", "bundle", "sggCd", "rounds"]) delete o[k];
+    for (const k of ["pnu", "emd", "jimok", "bundle", "sggCd", "rounds", "unit"]) delete o[k];
     if (!o.share) delete o.share;
     if (o.compare?.samples) o.compare = { ...o.compare, samples: o.compare.samples.slice(0, 3) };
     if (o.compare?.pending) o.compare = { pending: true, skip: o.compare.skip };
@@ -409,7 +459,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   await writeJson("auctions.json", {
     source: "한국자산관리공사 온비드 · 국토교통부 실거래가 (공공데이터포털)", updatedAt: nowKST(),
     note: `주변 시세 추정은 같은 동네·같은 종류의 최근 ${MONTHS}개월 실거래 ㎡당 중앙값에 물건 면적을 곱한 값입니다. 실제 시세나 낙찰가와 다를 수 있습니다.`,
-    stats: { items: items.length, compared, skips: items.reduce((m, it) => { const k = it.compare?.skip; if (k) m[k] = (m[k] || 0) + 1; return m; }, {}), rtmsCalls: calls, callsByApi, pending, apiErrors, urlErrors: Object.fromEntries(Object.entries(urlErrors).filter(([c]) => !workingUrl[c])), workingUrl },
+    stats: { items: items.length, compared, accuracy: acc, skips: items.reduce((m, it) => { const k = it.compare?.skip; if (k) m[k] = (m[k] || 0) + 1; return m; }, {}), rtmsCalls: calls, callsByApi, pending, apiErrors, urlErrors: Object.fromEntries(Object.entries(urlErrors).filter(([c]) => !workingUrl[c])), workingUrl },
     items: slim
   }, true);
   log(`auctions.json: 물건 ${items.length}건, 시세 비교 ${compared}건`);
