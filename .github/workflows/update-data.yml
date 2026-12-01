@@ -45,6 +45,7 @@ jobs:
           DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
+          VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
         run: node scripts/update.mjs
 
       - name: 실거래가 캐시 저장
