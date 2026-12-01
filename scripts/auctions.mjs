@@ -12,6 +12,7 @@ import { readFile } from "node:fs/promises";
 import { addLandPrices } from "./landprice.mjs";
 import { addBuildingInfo } from "./building.mjs";
 import { addOnbidDetails } from "./onbiddetail.mjs";
+import { loadPriceIndex, applyPriceIndex } from "./priceindex.mjs";
 
 const ONBID = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2";
 const ONBID_DETAIL = "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do";
@@ -339,14 +340,15 @@ export function compareItem(item, deals) {
     const per = list.map(d => d[2] * 10000 / d[1]);
     const perM2 = trimmedMedian(per);
     const compEst = Math.round(perM2 * area);
-    if (item.apsl && (compEst > item.apsl * 3 || compEst < item.apsl / 3)) { sawOdd = true; continue; }
+    const ap = item.apslAdj || item.apsl;
+    if (ap && (compEst > ap * 3 || compEst < ap / 3)) { sawOdd = true; continue; }
     // 비교 거래끼리 가격이 많이 벌어지면(사분위 비율 2배 이상) 그 물건을 직접 본 감정가를 섞는다
     // 신탁공매는 감정가가 오래된 경우가 많아 감정가 무게를 낮춘다
     const spread = list.length >= 4 ? q(per, .75) / q(per, .25) : (list.length >= 2 ? Math.max(...per) / Math.min(...per) : 1);
     let est = compEst, mix = 0;
     if (spread >= 2 || list.length < 3) {
       mix = Math.min(0.6, (spread >= 4 ? 0.6 : spread >= 3 ? 0.5 : spread >= 2 ? 0.35 : 0.25)) * (/신탁/.test(item.org || "") ? 0.5 : 1);
-      est = Math.round(Math.exp((1 - mix) * Math.log(compEst) + mix * Math.log(item.apsl)));
+      est = Math.round(Math.exp((1 - mix) * Math.log(compEst) + mix * Math.log(ap)));
     }
     const recent = [...list].sort((a, b) => b[4].localeCompare(a[4])).slice(0, 5)
       .map(d => ({ dong: d[0], area: d[1], amount: d[2] * 10000, tag: d[3] || null, date: d[4], ...(d[5] != null ? { floor: d[5] } : {}) }));
@@ -415,6 +417,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   log(`  실거래가: 호출 ${calls}회, 남은 조회 ${pending}건, 새 형식으로 바꿀 자료 ${upgradeLeft}건${failedApis.size ? `, 사용 못한 자료: ${[...failedApis].map(([c, m]) => `${RTMS[c].label}(${m})`).join(", ")}` : ""}`);
 
   try { await addOnbidDetails(items, cache, key, { log }); } catch (e) { log("  온비드 상세 실패: " + e.message); }
+  try { applyPriceIndex(items, await loadPriceIndex(cache, { log }), { log }); } catch (e) { log("  감정가 환산 실패: " + e.message); }
   try { await addBuildingInfo(items, cache, key, { log }); } catch (e) { log("  건축물대장 실패: " + e.message); }
   let compared = 0;
   for (const it of items) {
@@ -429,7 +432,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   items.sort((a, b) => (a.bidEnd || "9").localeCompare(b.bidEnd || "9"));
   // 정확도 점검: 실거래로만 낸 추정(감정가 섞기 전)이 감정가와 30% 안에 드는 비율 (종류별)
   const acc = {};
-  for (const it of items) { const c = it.compare; if (!c || c.skip || c.src || !c.compEst || !it.apsl) continue; const a = acc[it.cat] ||= { n: 0, in30: 0 }; a.n++; if (Math.abs(c.compEst / it.apsl - 1) <= 0.3) a.in30++; }
+  for (const it of items) { const c = it.compare; if (!c || c.skip || c.src || !c.compEst || !it.apsl) continue; const a = acc[it.cat] ||= { n: 0, in30: 0 }; a.n++; if (Math.abs(c.compEst / (it.apslAdj || it.apsl) - 1) <= 0.3) a.in30++; }
   for (const a of Object.values(acc)) a.pct = Math.round(a.in30 / a.n * 100);
   log("  시세 정확도(감정가 30% 이내): " + Object.entries(acc).map(([k, a]) => `${k} ${a.pct}%(${a.n})`).join(", "));
   // 화면에 필요한 값만 남겨 파일을 가볍게
