@@ -9,6 +9,7 @@
 //      아파트는 같은 단지·비슷한 면적 거래를 먼저 찾습니다.
 //   실거래 공개 자료는 지번 일부가 가려져 있어 "이 물건의 직전 거래가"는 알 수 없습니다.
 import { readFile } from "node:fs/promises";
+import { addLandPrices } from "./landprice.mjs";
 
 const ONBID = "https://apis.data.go.kr/B010003/OnbidRlstListSrvc2/getRlstCltrList2";
 const ONBID_DETAIL = "https://www.onbid.co.kr/op/cltrpbancinf/cltrdtl/CltrDtlController/mvmnCltrDtl.do";
@@ -348,6 +349,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
     it.compare = compareItem(it, keys.flatMap(k => cache.entries[k].rows));
     if (it.compare && !it.compare.skip) compared++;
   }
+  try { const lp = await addLandPrices(items, cache, { log }); compared += lp.added; } catch (e) { log("  공시지가 추정 실패: " + e.message); }
   items.sort((a, b) => (a.bidEnd || "9").localeCompare(b.bidEnd || "9"));
   // 화면에 필요한 값만 남겨 파일을 가볍게
   const slim = items.map(it => {
@@ -359,6 +361,20 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
     return o;
   });
   await writeJson("rtms-cache.json", cache, true);
+  // 등급 검증용: 물건마다 '그날 우리가 본 값'을 남겨 두고, 나중에 실제 낙찰 결과와 맞춰 본다 (200일 보관)
+  try {
+    const snap = await readJson("grade-snap.json", { items: {} }), day = nowKST().slice(0, 10);
+    for (const it of slim) {
+      const c = it.compare && !it.compare.skip && !it.compare.pending ? it.compare : null;
+      snap.items[it.id] = { d: day, t: String(it.title || "").slice(0, 50), cat: it.cat || null, u: String(it.usage || "").split(" > ").pop(), org: it.org || "",
+        apsl: it.apsl || 0, minp: it.minp || 0, fails: it.fails || 0, sh: it.share ? 1 : 0,
+        c: c ? { est: c.est, count: c.count, apslVsEst: c.apslVsEst ?? null, ...(c.src ? { src: c.src } : {}) } : null };
+    }
+    const cut = new Date(Date.now() - 200 * 864e5).toISOString().slice(0, 10);
+    for (const [k, v] of Object.entries(snap.items)) if (v.d < cut) delete snap.items[k];
+    snap.updatedAt = nowKST();
+    await writeJson("grade-snap.json", snap, true);
+  } catch (e) { log("  grade-snap 저장 실패: " + e.message); }
   // 회차별 입찰 일정은 상세 화면에서만 쓰므로 따로 저장 (목록 파일을 가볍게)
   await writeJson("auction-rounds.json", { updatedAt: nowKST(), rounds: Object.fromEntries(items.filter(it => it.rounds).map(it => [it.id, it.rounds])) }, true);
   await writeJson("auctions.json", {
