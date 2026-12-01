@@ -657,6 +657,7 @@ html[data-theme="dark"] .athumb.noph{background:#1c2438}
 .rck-act .rck-ok{display:flex;gap:7px;align-items:center;flex:1}
 html.app-ui .rck{margin:8px 20px 0}
 html.app-ui .rck-list{grid-template-columns:1fr}
+.rpt-tiles em.sim-alt{display:block;margin-top:3px;color:var(--fg);font-weight:600}.rpt-tiles em.sim-why{display:block;margin-top:2px;font-size:11.5px}
 /* 앱 홈 */
 .ahome{display:grid;gap:14px;padding:14px 0 8px}
 .ah-hello p{margin:0;color:var(--muted);font-size:14px;font-weight:600}.ah-hello h1{margin:2px 0 0;font-size:24px;font-weight:900;letter-spacing:-.03em}.ah-hello b{color:var(--accent)}
@@ -2476,7 +2477,7 @@ const textHit=(hay,words)=>words.every(w=>hay.includes(w));
 /* ================= 경매·공매 (온비드 + 실거래 비교) ================= */
 let AUC={updatedAt:null,items:[],note:'',loaded:false};
 async function loadAuctions(){
-  try{const r=await fetch('auctions.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(Array.isArray(j.items))AUC={...j,loaded:true}}}catch(e){}
+  try{const [r]=await Promise.all([fetch('auctions.json',{cache:'no-cache'}),loadMkt()]);if(r.ok){const j=await r.json();if(Array.isArray(j.items))AUC={...j,loaded:true}}}catch(e){}
   AUC.loaded=true; softRender();
 }
 function onbidUrl(it){
@@ -3089,15 +3090,28 @@ function aucAnalyze(it){
   else if(rights.level==='low') pros.push(it._rights?(it._rck?'내가 체크한 명세서 내용상 권리 문제가 적어요':'입력하신 명세서 내용상 권리 문제가 적어요'):'공고상 권리 문제가 적어 보여요');
   else if(rights.level==='unknown'&&it._rights) score-=12;
   if(x?.building?.useAprDay){const y=+String(x.building.useAprDay).slice(0,4);if(y&&new Date().getFullYear()-y>=30){score-=5;cons.push(`사용승인 ${y}년 — 30년 넘은 건물`)}}
-  const sim=fair?calcRun({...CALC_DEF(),...calcPrefill(it,{fair,est}),exit:'sell'}):null;
-  if(sim){if(sim.profit<0){score-=12;cons.push('기본 비용(세금·명도·수리·이자)을 넣으면 2년 뒤 예상 수익이 마이너스예요')}else if(sim.roi>=30)pros.push(`참고 입찰가로 사서 2년 뒤 시세에 팔면 내 돈 대비 약 ${Math.round(sim.roi)}% 수익`)}
+  // 등급에 쓰는 수익은 보수적으로: 참고 입찰가(시세의 78~88% 중간)에 낙찰받는다고 가정
+  // 화면에는 '비슷한 물건 평균 낙찰가'와 '최저가'에 낙찰될 때도 같이 보여준다
+  const sim=fair?calcRun({...CALC_DEF(),...calcPrefill(it,{fair,est},fair.mid),exit:'sell'}):null;
+  if(sim){
+    const wr=winRatio(it.sido,it.cat), avgBid=Math.round(minp*wr.r/100/1e5)*1e5;
+    const sAvg=calcRun({...CALC_DEF(),...calcPrefill(it,{fair,est},avgBid),exit:'sell'}), sMin=calcRun({...CALC_DEF(),...calcPrefill(it,{fair,est},minp),exit:'sell'});
+    sim.assume_={bid:fair.mid,avgBid,ratio:wr.r,basis:wr.basis,avgProfit:sAvg.profit,avgRoi:sAvg.roi,minProfit:sMin.profit,minRoi:sMin.roi};
+  }
+  const expBid=fair?fair.mid:null;
+  if(sim){
+    const how=`참고 입찰가(${M(fair.mid)})에 낙찰받아 2년 뒤 시세에 팔면`;
+    if(sim.profit<0){score-=12;cons.push(`${how} 세금·명도·수리·이자를 빼고 손해예요`)}
+    else if(sim.roi<10){score-=8;cons.push(`${how} 내 돈 대비 ${Math.round(sim.roi)}% 남아 수익 여유가 적어요`)}
+    else if(sim.roi>=20){score+=5;pros.push(`${how} 내 돈 대비 약 ${Math.round(sim.roi)}% 수익이에요`)}
+  }
   if(over) score=Math.min(score,57);        // 감정가보다 비싸게 시작하면 최고 D(주의)
   else if(odd) score=Math.min(score,64);    // 시세 비교가 불확실하면 최고 C
   score=Math.max(0,Math.min(100,score));
   const basis=disc!=null?(c?.src==='gsj'?'gsj':'mkt'):(apsl&&minp?'apsl':null);
   if(basis==='apsl'||basis==='gsj'||c?.bundle) score=Math.min(score,80);
   const grade=!basis?'-':score>=85?'A':score>=72?'B':score>=58?'C':score>=45?'D':'E';
-  return {est,disc,fair,rights,score,grade,basis,pros,cons,c,x,sim};
+  return {est,disc,fair,rights,score,grade,basis,pros,cons,c,x,sim,expBid};
 }
 const GRADE_TXT={A:'좋은 조건',B:'괜찮은 편',C:'보통',D:'주의',E:'위험','-':'판단 보류'};
 const RISK_TXT={low:['낮음','ok'],mid:['확인 필요','warn'],high:['높음','hot'],unknown:['정보 없음','mute'],loading:['불러오는 중','mute']};
@@ -3114,7 +3128,7 @@ function aucReportHtml(it){
       if(!noMk) t.push(`<div><span>${it.compare?.src==='gsj'?'공시지가 기반 시세 추정':'주변 시세 추정'}</span><b class="num">${M(a.est)}</b><em>${a.disc!=null?`최저가 ${pctTxt(a.disc)}`:''}</em></div>`);
       t.push(noRk&&a.rights.level!=='loading'?'':`<div><span>권리 위험</span><b class="rk-${rc}">${rk}</b><em>${esc(a.rights.why[0]||'')}</em></div>`);
       if(a.fair) t.push(`<div class="hl"><span>시세 기반 참고 입찰가</span><b class="num">${a.fair.lo===a.fair.hi?M(a.fair.lo):`${M(a.fair.lo).replace('원','')}~${M(a.fair.hi)}`}</b><em>${a.fair.tight?'최저가가 이미 시세의 88%를 넘어 최저가 입찰 기준이에요':'시세의 78~88% 구간'}</em></div>`);
-      if(sim) t.push(`<div><span>예상 순수익 <small>2년 보유 후 매도</small></span><b class="num ${sim.profit<0?'rk-hot':''}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)}</em></div>`);
+      if(sim) t.push(`<div><span>예상 순수익 <small>2년 보유 후 시세에 매도</small></span><b class="num ${sim.profit<0?'rk-hot':''}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)} · ${M(sim.assume_.bid)}에 낙찰 가정</em><em class="sim-alt">비슷한 물건 평균가(${M(sim.assume_.avgBid)})에 낙찰되면 ${M(sim.assume_.avgProfit)} (${pctTxt(sim.assume_.avgRoi)})</em><em class="sim-alt">최저가(${M(it.minp)})에 낙찰되면 ${M(sim.assume_.minProfit)} (${pctTxt(sim.assume_.minRoi)})</em><em class="sim-why">평균가는 ${esc(sim.assume_.basis)} 낙찰 결과로 최저가의 ${Math.round(sim.assume_.ratio)}%예요</em></div>`);
       const tiles=t.filter(Boolean);
       const miss=[];
       if(noMk) miss.push(`주변에 비교할 실거래가 부족해 <b>시세·참고 입찰가·예상 수익</b>은 계산하지 않았어요.${it.compare?.skip?' ('+esc(it.compare.skip)+')':''} ${a.basis==='apsl'?`그래서 등급은 <b>감정가(${M(it.apsl)}) 대비 최저가</b>와 유찰·권리만으로 매겼어요. 실제 시세와 다를 수 있어 최고 B등급까지만 줘요.`:'감정가와 최저입찰가를 기준으로 판단해 주세요.'}`);
@@ -3156,11 +3170,25 @@ async function loadAucAI(id,force){
   paintAucReport(id);
 }
 function paintAucReport(id){if(route()==='auc-'+id){const it=AUC.items.find(x=>x.id===id),e=$('#aucReport');if(it&&e)e.innerHTML=aucReportHtml(it)}}
-function calcPrefill(it,a){
+/* 비슷한 물건이 실제로 최저가의 몇 %에 낙찰됐는지 (최근 6개월, 시·도+종류 → 전국 종류 → 전체 순) */
+const WINR_C={};
+function winRatio(sido,cat){
+  const d=MKT.data;if(!d||!d.months)return {r:110,basis:'기본값'};
+  const key=sido+'|'+cat;if(WINR_C[key])return WINR_C[key];
+  const ms=Object.keys(d.months).sort().slice(-6);
+  const sum=f=>{let m=0,n=0;for(const mm of ms)for(const [k,b] of Object.entries(d.months[mm]||{})){if(f(k)&&b.rn){m+=b.m||0;n+=b.rn}}return n?{r:m/n,n}:{r:null,n:0}};
+  let x=sum(k=>k===key),basis=`${sido} ${AUC_CATS.find(c=>c[1]&&c[1].includes(cat))?.[0]||''}`.trim();
+  if(x.n<10){x=sum(k=>k.endsWith('|'+cat));basis=`전국 ${AUC_CATS.find(c=>c[1]&&c[1].includes(cat))?.[0]||''}`.trim()}
+  if(x.n<10){x=sum(()=>true);basis='전국 전체'}
+  const r=x.r?Math.max(100,Math.min(160,x.r)):110;
+  return WINR_C[key]={r,basis:x.r?`${basis} 최근 6개월 ${x.n.toLocaleString()}건`:'기본값'};
+}
+function calcPrefill(it,a,bidW){
   a=a||aucAnalyze(it);
-  const area=+(it.area||it.bldArea||0), bid=(a.fair?.mid||it.minp)/1e4, cl=(v,lo,hi)=>Math.round(Math.max(lo,Math.min(hi,v)));
-  return {legal:cl(bid*0.005,50,200),evict:cl(bid*0.01,100,500),fix:cl(bid*0.02,200,1500),name:it.title,type:CAT_TYPE(it.cat),area:area?Math.round(area*100)/100:'',appr:it.apsl?Math.round(it.apsl/1e4):'',minp:Math.round(it.minp/1e4),
-    bid:Math.round((a.fair?.mid||it.minp)/1e4),sell:a.est?Math.round(a.est/1e4):(it.apsl?Math.round(it.apsl/1e4):''),src:{id:it.id,title:it.title}};
+  const bidW0=bidW||a.expBid||a.fair?.mid||it.minp;
+  const area=+(it.area||it.bldArea||0), bid=bidW0/1e4, cl=(v,lo,hi)=>Math.round(Math.max(lo,Math.min(hi,v))), land=it.cat==='land';
+  return {legal:cl(bid*0.005,50,200),evict:land?0:cl(bid*0.01,100,500),fix:land?cl(bid*0.005,0,300):cl(bid*(it.cat==='nrg'||it.cat==='indu'?0.03:0.02),200,2000),name:it.title,type:CAT_TYPE(it.cat),area:area?Math.round(area*100)/100:'',appr:it.apsl?Math.round(it.apsl/1e4):'',minp:Math.round(it.minp/1e4),
+    bid:Math.round(bidW0/1e4),sell:a.est?Math.round(a.est/1e4):(it.apsl?Math.round(it.apsl/1e4):''),src:{id:it.id,title:it.title}};
 }
 
 /* ---- 수익률 계산기 화면 ---- */
