@@ -3164,7 +3164,7 @@ async function loadAucAI(id,force){
   if(!CFG.supabaseUrl) return;
   if(!force&&AUCAI[id]) return;
   // 1) 저장된 의견이 있으면 그것을 보여준다 (모든 이용자 공유, 비용 없음)
-  if(!force){AUCAI[id]={checked:true};if(sb){const {data}=await sb.from('auction_ai').select('data,created_at').eq('id',id).maybeSingle();if(data&&data.data&&data.data.v>=2){AUCAI[id]={data:{...data.data,at:data.created_at}};paintAucReport(id)}}return}
+  if(!force){AUCAI[id]={checked:true};if(sb){const {data}=await sb.from('auction_ai').select('data,created_at').eq('id',id).maybeSingle();if(data&&data.data&&data.data.v>=3){AUCAI[id]={data:{...data.data,at:data.created_at}};paintAucReport(id)}}return}
   if(!AUTH.session){toast('AI 의견은 로그인 후 볼 수 있어요');location.hash='#login';return}
   AUCAI[id]={loading:true};paintAucReport(id);
   try{
