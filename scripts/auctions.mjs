@@ -173,7 +173,11 @@ export function toAuctionItems(raw, sgg, nowDigits = nowKstDigits()) {
       bundle: /외\s*\d*\s*필지|등\s*\d+\s*필지|\d+\s*필지|외\s*\d+\s*개|및\s*(지상)?\s*(건물|건축물)|토지\s*및\s*건물|일괄/.test(title),
       landArea: landA, bldArea: bldA,
       apsl, minp, ratio: apsl && minp ? Math.round(minp / apsl * 1000) / 10 : null,
-      fails: num(cur.usbdNft) ?? 0, prpt: cur.prptDivNm || "", org: cur.orgNm || cur.rqstOrgNm || "",
+      // 유찰 횟수: 온비드 값이 0으로 비어 오는 경우가 많아, 이번 공고에서 이미 지난 회차 수로 보완한다
+      fails: Math.max(num(cur.usbdNft) ?? 0, rounds.filter(r => (keyDt(r.cltrBidBgngDt) || "9") < (keyDt(cur.cltrBidBgngDt) || "0")).map(r => keyDt(r.cltrBidBgngDt)).filter((v, i, a) => a.indexOf(v) === i).length),
+      // 재공매: 이번 공고 첫 회차부터 감정가보다 낮게 시작 → 이전 공고에서 유찰돼 가격이 내려온 물건
+      ...(apsl && (rnds[0]?.[2] ?? minp) && (rnds[0]?.[2] ?? minp) / apsl < 0.95 ? { relist: 1 } : {}),
+      prpt: cur.prptDivNm || "", org: cur.orgNm || cur.rqstOrgNm || "",
       method: cur.dspsMthodNm || "", status,
       bidStart: dt(cur.cltrBidBgngDt), bidEnd: dt(cur.cltrBidEndDt), rounds: rnds.length > 1 ? rnds : null,
       // 온비드 상세 주소 재료 (화면에서 주소를 만든다: 파일 크기 절약)

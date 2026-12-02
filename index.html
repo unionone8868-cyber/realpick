@@ -2567,7 +2567,7 @@ function aucRow(it){
     <td class="r">${c&&!c.skip?`<span class="num" style="font-weight:700;color:${c.minVsEst<0?'var(--ok)':'var(--muted)'}">${c.minVsEst<0?'▼':'▲'}${Math.abs(c.minVsEst).toFixed(1)}%</span>`:'<span class="note">-</span>'}</td>
     <td><span class="dday ${dc}">${dl}</span><div class="note">${esc(it.status||'')}</div></td>
     <td class="num"><div>${esc((it.bidStart||'-').slice(5))}</div><div>${esc((it.bidEnd||'-').slice(5))}</div></td>
-    <td class="num r">${it.fails||0}회</td></tr>`;
+    <td class="num r">${it.fails||0}회${!it.fails&&it.relist?'<br><span class="note">재공고</span>':''}</td></tr>`;
 }
 function viewAuctions(){
   const modeItems=aucModeBase(), rows=filteredAuc();
@@ -2656,7 +2656,7 @@ function aucCardApp(it,ph){
   return `<a class="lcard acard arow" href="#auc-${esc(it.id)}">
     <div class="athumb${ph?'':' noph'}" data-k="${aucKind(it)}">${ph?`<img src="${esc(ph)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noph');this.remove()">`:''}<span class="aph-ph">${aucIcon(it)}</span></div>
     <div class="lbody">
-      <div class="kind"><span class="due ${dc}">${dc==='closed'?esc(dl):`${dd} ${dt} 마감`}</span>${it.fails?`<span>유찰 ${it.fails}회</span>`:''}${trustOf(it.org)?'<span>신탁</span>':''}</div>
+      <div class="kind"><span class="due ${dc}">${dc==='closed'?esc(dl):`${dd} ${dt} 마감`}</span>${it.fails?`<span>유찰 ${it.fails}회</span>`:it.relist?'<span title="이번 공고 첫 회차부터 감정가보다 낮게 시작했어요 (이전 공고에서 유찰)">재공고</span>':''}${trustOf(it.org)?'<span>신탁</span>':''}</div>
       <div class="ttl">${esc(it.title)}</div>
       <div class="price"><b class="num">${wonKRW(it.minp)}</b></div>
       ${priceRuler(it)}
@@ -2713,7 +2713,7 @@ function aucCard(it){
   return `<a class="lcard acard" href="#auc-${esc(it.id)}">
     <div class="athumb${ph?'':' noph'}" data-k="${aucKind(it)}">${ph?`<img src="${esc(ph)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noph');this.remove()">`:''}<span class="aph-ph">${aucIcon(it)}<em>${esc((it.usage||'').split(' > ').pop()||'사진 없음')}</em></span>
       <span class="dday ${dc}">${dl}</span>${AUTH.session&&sb?`<span class="aheart">${heartBtn('auction',it.id,it.title)}</span>`:''}
-      ${it.fails?`<span class="afail num">유찰 ${it.fails}회</span>`:''}</div>
+      ${it.fails?`<span class="afail num">유찰 ${it.fails}회</span>`:it.relist?'<span class="afail">재공고</span>':''}</div>
     <div class="lbody">
       <div class="kind">${esc(it.sido||'-')} ${esc(it.sgg||'')} · ${esc((it.usage||'-').split(' > ').pop())}${trustOf(it.org)?` <span class="chip-s trust">신탁</span>`:''}</div>
       <div class="ttl">${esc(it.title)}</div>
@@ -3086,6 +3086,7 @@ function aucAnalyze(it){
     }
   }
   if(+it.fails>=3){score+=5;pros.push(`${it.fails}회 유찰로 가격이 많이 내려왔어요`)}
+  else if(it.relist&&+it.ratio<=70){score+=5;pros.push(`이전 공고에서 유찰돼 감정가의 ${Math.round(+it.ratio)}%로 다시 나온 물건이에요`)}
   if(it.apsl&&it.minp>it.apsl*1.05) cons.push(`최저가가 감정가보다 ${Math.round((it.minp/it.apsl-1)*100)}% 높아요${/신탁/.test(it.org||'')?' (신탁공매는 채무·분양가 기준으로 최저가를 정하기도 해요)':''}`);
   if(rights.level==='high'){score-=30;cons.push('권리 관계에 위험 신호가 있어요')}
   else if(rights.level==='mid'){score-=10;cons.push('권리·명도 확인이 필요해요')}
@@ -3422,7 +3423,7 @@ function viewMarket(){
   const sidos=Object.entries(all.reduce((m,i)=>{if(i.sido)m[i.sido]=(m[i.sido]||0)+1;return m},{})).sort((a,b)=>b[1]-a[1]);
   const rows=mkRows(), S=mkStat(rows);
   const now=Date.now(), wk=rows.filter(i=>{const t=Date.parse((i.bidEnd||'').replace(' ','T')+':00+09:00');return t>now&&t-now<7*864e5}).length;
-  const deep=rows.filter(i=>(i.fails||0)>=3), deepS=mkStat(deep), freshS=mkStat(rows.filter(i=>!(i.fails>0)));
+  const deep=rows.filter(i=>(i.fails||0)>=3), deepS=mkStat(deep), freshS=mkStat(rows.filter(i=>!(i.fails>0)&&!i.relist));
   const fb=MK_FB.map(([l,a,b])=>{const g=rows.filter(i=>(i.fails||0)>=a&&(i.fails||0)<=b);return {l,v:mkStat(g).ratio,n:g.length}});
   const pb=MK_PB.map(([l,a,b])=>({l,v:rows.filter(i=>i.minp>=a&&i.minp<b).length,n:null}));
   const weeks=[...Array(6)].map((_,k)=>{const s=+TODAY+k*7*864e5,e=s+7*864e5,d=new Date(s);const n=rows.filter(i=>{const t=Date.parse((i.bidEnd||'').slice(0,10)+'T00:00:00+09:00');return t>=s&&t<e}).length;return {l:k===0?'이번 주':`${d.getMonth()+1}/${d.getDate()}~`,v:n,n:null}});
@@ -3587,8 +3588,8 @@ function viewAuction(id){
       ${priceRuler(it)}
       ${cheap?`<p class="dh-c">주변 시세보다 ${cheap}% 낮아요</p>`:''}
       ${it.apslAdj?`<p class="note" style="margin:8px 0 0">감정가 ${wonKRW(it.apsl)} → 지금 가격으로 ${wonKRW(it.apslAdj)} (${esc(it.apslAdjNote||'')})</p>`:''}
-      <dl class="dh-g"><div><dt>유찰</dt><dd class="num">${it.fails||0}회</dd></div><div><dt>입찰 마감</dt><dd class="num">${dd} ${dt}</dd></div><div><dt>${it.bldArea?'건물 면적':'토지 면적'}</dt><dd class="num">${it.bldArea||it.landArea?pyeong(it.bldArea||it.landArea)+'평':'-'}</dd></div></dl></div>`})():''}
-    <div class="ticket"><div><div class="k">최저입찰가</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가${it.apslDate?` <span class="note">${esc(it.apslDate.slice(0,7))} 감정</span>`:''}</div><div class="v num">${it.apsl?wonKRW(it.apsl):'-'}</div>${it.apslAdj?`<div class="note" title="${esc(it.apslAdjNote||'')}">지금 가격으로 ${wonKRW(it.apslAdj)}</div>`:''}</div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio?it.ratio+'%':'-'}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails||0}회</div></div></div>
+      <dl class="dh-g"><div><dt>유찰</dt><dd class="num">${it.fails||0}회${it.relist?' <span class="note">· 재공고</span>':''}</dd></div><div><dt>입찰 마감</dt><dd class="num">${dd} ${dt}</dd></div><div><dt>${it.bldArea?'건물 면적':'토지 면적'}</dt><dd class="num">${it.bldArea||it.landArea?pyeong(it.bldArea||it.landArea)+'평':'-'}</dd></div></dl></div>`})():''}
+    <div class="ticket"><div><div class="k">최저입찰가</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가${it.apslDate?` <span class="note">${esc(it.apslDate.slice(0,7))} 감정</span>`:''}</div><div class="v num">${it.apsl?wonKRW(it.apsl):'-'}</div>${it.apslAdj?`<div class="note" title="${esc(it.apslAdjNote||'')}">지금 가격으로 ${wonKRW(it.apslAdj)}</div>`:''}</div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio?it.ratio+'%':'-'}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails||0}회</div>${it.relist?'<div class="note" title="이번 공고 첫 회차부터 감정가보다 낮게 시작했어요">재공고 (이전 공고 유찰)</div>':''}</div></div>
     <div id="aucReport">${aucReportHtml(it)}</div>
     <div class="dsec aisum"><h2>주변 실거래 비교</h2>
       ${!c?'<p class="note" style="font-size:14px">이 종류의 물건은 실거래가 비교 대상이 아니에요.</p>':c.skip?`<p class="note" style="font-size:14px">${esc(c.skip)}</p>`:`
