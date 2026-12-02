@@ -129,6 +129,8 @@ h3{font-size:14px;margin:14px 0 6px}
     <h2>2. 컨셉</h2>
     <div class="chips" id="chips" role="radiogroup" aria-label="컨셉"></div>
     <p id="cInfo" class="small"></p>
+    <h3>의자</h3>
+    <div class="chips" id="chairChips" role="radiogroup" aria-label="의자 종류"></div>
   </section>
   <section class="card">
     <h2>3. 공간 치수</h2>
@@ -218,7 +220,7 @@ window.SPACE_CONFIG=Object.assign({name:'공간 배치 스튜디오',brand:'#124
 {
 const CFG=window.SPACE_CONFIG;document.title=CFG.name;document.getElementById('appName').textContent=CFG.name;document.documentElement.style.setProperty('--brand',CFG.brand);if(/[?&]embed=1/.test(location.search)||location.hash==='#embed')document.documentElement.classList.add('embed');
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
-const S={W:12,D:8,H:3,door:'bottom',off:6,concept:'bbq',cols:[{x:9.2,z:3.4,w:.6,d:.6}],plan:null,planURL:null,photos:[],lease:[],drafts:[],uWalls:[],uRooms:[],design:null,dWalls:[],showPlan:true,high:false,ops:{top:[],bottom:[],left:[],right:[]},opsAuto:true,entry:{t:'door',w:1.2},cut:[],rev:null};
+const S={chair:'auto',W:12,D:8,H:3,door:'bottom',off:6,concept:'bbq',cols:[{x:9.2,z:3.4,w:.6,d:.6}],plan:null,planURL:null,photos:[],lease:[],drafts:[],uWalls:[],uRooms:[],design:null,dWalls:[],showPlan:true,high:false,ops:{top:[],bottom:[],left:[],right:[]},opsAuto:true,entry:{t:'door',w:1.2},cut:[],rev:null};
 var WALK={on:false,keys:{}},REV={on:false};
 const CONCEPTS={bbq:['고깃집','테이블마다 배기 덕트, 안쪽 주방과 구획 벽, 입구 옆 계산대'],pizza:['피자집','안쪽에 화덕과 주방 라인, 픽업 카운터, 4인·2인 테이블'],cafe:['카페','바 카운터와 에스프레소 머신, 2인 테이블 위주'],office:['사무실','회의실, 4인 데스크 묶음, 수납장, 안내 데스크와 라운지'],holdem:['홀덤펍','9인 홀덤 테이블과 딜러석, 뒷벽 바 카운터, 칩 교환 데스크, TV'],apt:['아파트','거실·주방 오픈형, 안방과 침실, 현관 옆 욕실, 방마다 가구 배치'],house:['단독주택','넓은 거실, 안방 전용 샤워실, 다용도실, 큰 주방·식당']};
 const RES=new Set(['apt','house']);
@@ -376,14 +378,15 @@ function resKitchen(g,L,D){const n=Math.max(1,Math.round(L/.8)),u=L/n,ceil=S.hig
  const wl=n>1?L-u:L,cx=n>1?-u/2:0;rSplash(g,cx,wl,.9,uy-.9,-D/2-.025);if(ox!==null){rSplash(g,ox,u,uy,top-uy,-D/2-.025);rHood(g,ox,D,1.62,ceil)}}
 /* ---------- 실사 가구 (Poly Haven, CC0) : space/pm/<이름>/ — 쓰는 것만 그때 받는다 ---------- */
 const PM={proto:{},busy:{},fail:{}};
-const PM_CHAIR={cafe:'SchoolChair_01',pizza:'SchoolChair_01',bbq:'plastic_monobloc_chair_01',holdem:'dining_chair_02',office:'SchoolChair_01'};
+const PM_CHAIR={cafe:'SchoolChair_01',pizza:'dining_chair_02',bbq:'dining_chair_02',holdem:'dining_chair_02',office:'SchoolChair_01',apt:'dining_chair_02',house:'dining_chair_02'};
+const CHAIRS=[['auto','업종 추천'],['dining_chair_02','나무 의자'],['SchoolChair_01','철제 의자'],['plastic_monobloc_chair_01','플라스틱 의자'],['modern_arm_chair_01','암체어'],['basic','기본']];
 let PM_T=null;function pmRebuild(){clearTimeout(PM_T);PM_T=setTimeout(()=>{if(furnG.children.length)restore(serial())},60)}
 function pmGet(k){if(PM.proto[k])return PM.proto[k];if(PM.fail[k]||PM.busy[k]||!THREE.GLTFLoader||location.protocol==='file:')return null;PM.busy[k]=1;
  new THREE.GLTFLoader().load(new URL('pm/'+k+'/'+k+'_1k.gltf',location.href).href,g=>{const o=g.scene;o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;const ms=Array.isArray(m.material)?m.material:[m.material];ms.forEach(x=>{if(x){x.envMapIntensity=.6;if(x.map)x.map.encoding=THREE.sRGBEncoding}})}});PM.proto[k]={o,b:new THREE.Box3().setFromObject(o)};PM.busy[k]=0;pmRebuild()},undefined,()=>{PM.fail[k]=1;PM.busy[k]=0});return null}
 // 실제 크기 그대로 놓기 (fit이 있으면 그 크기에 맞춤: [가로, 높이, 세로])
 function pmPut(g,k,x,z,rotY=0,fit){const p=pmGet(k);if(!p)return false;const o=p.o.clone(true),sz=new THREE.Vector3(),c=new THREE.Vector3();p.b.getSize(sz);p.b.getCenter(c);
  const sx=fit?fit[0]/sz.x:1,sy=fit?fit[1]/sz.y:1,sz2=fit?fit[2]/sz.z:1;o.scale.set(sx,sy,sz2);o.position.set(-c.x*sx,-p.b.min.y*sy,-c.z*sz2);const w=new THREE.Group();w.add(o);w.position.set(x,0,z);w.rotation.y=rotY;g.add(w);return true}
-function chair(g,x,z,face,c='#3b3f46'){const pk=PM_CHAIR[S.concept];if(pk&&pmPut(g,pk,x,z,face))return;const ch=new THREE.Group(),LEG='#2b2d31';
+function chair(g,x,z,face,c='#3b3f46'){const cs=S.chair||'auto',pk=cs==='basic'?null:cs==='auto'?PM_CHAIR[S.concept]:cs;if(pk&&pmPut(g,pk,x,z,face))return;const ch=new THREE.Group(),LEG='#2b2d31';
  for(const[a,b]of[[-.17,-.16],[.17,-.16],[-.17,.16],[.17,.16]])cyl(ch,.014,.011,.45,LEG,a,0,b,STEEL,8);
  for(const b of[-.16,.16])box(ch,.36,.018,.018,LEG,0,.16,b,STEEL);
  box(ch,.43,.025,.41,LEG,0,.44,0,STEEL);box(ch,.42,.055,.4,c,0,.462,.01,{roughness:.85});
@@ -561,10 +564,6 @@ function buildRoom(){clearG(roomG);const{W,D,H}=S,{off}=frame();
  let fm=floorMat(floorKind(),W,D);
  if(S.planURL&&S.showPlan){if(!planTex||planTex._url!==S.planURL){planTex=new THREE.TextureLoader().load(S.planURL);planTex.encoding=THREE.sRGBEncoding;planTex._url=S.planURL}fm=new THREE.MeshStandardMaterial({map:planTex,roughness:.95})}
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,D).rotateX(-Math.PI/2),fm);fl.position.set(W/2,0,D/2);fl.receiveShadow=true;roomG.add(fl);
- {const c=document.createElement('canvas');c.width=4;c.height=64;const x=c.getContext('2d'),gr=x.createLinearGradient(0,0,0,64);gr.addColorStop(0,'rgba(0,0,0,.38)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(0,0,4,64);const tx=new THREE.CanvasTexture(c),am=new THREE.MeshBasicMaterial({map:tx,transparent:true,depthWrite:false,toneMapped:false}),bw=.45;
-  for(const [cx,cz,len,rot] of [[W/2,bw/2,W,0],[W/2,D-bw/2,W,Math.PI],[bw/2,D/2,D,Math.PI/2],[W-bw/2,D/2,D,-Math.PI/2]]){const m=new THREE.Mesh(new THREE.PlaneGeometry(len,bw).rotateX(-Math.PI/2),am);m.rotation.y=rot;m.position.set(cx,.005,cz);m.renderOrder=1;m.raycast=()=>{};roomG.add(m)}
-  for(const w of[...S.dWalls,...S.uWalls]){const L=w.b-w.a;if(L<.3)continue;for(const sd of[-1,1]){const m=new THREE.Mesh(new THREE.PlaneGeometry(L,bw*.8).rotateX(-Math.PI/2),am);
-   if(w.h){m.rotation.y=sd>0?Math.PI:0;m.position.set((w.a+w.b)/2,.005,w.c-sd*(bw*.4+.06))}else{m.rotation.y=sd>0?-Math.PI/2:Math.PI/2;m.position.set(w.c-sd*(bw*.4+.06),.005,(w.a+w.b)/2)}m.renderOrder=1;m.raycast=()=>{};roomG.add(m)}}}
  if(!(S.planURL&&S.showPlan)){const pts=[];for(let x=1;x<W;x++)pts.push(x,.004,0,x,.004,D);for(let z=1;z<D;z++)pts.push(0,.004,z,W,.004,z);const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));roomG.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.05})))}
  const h=S.high?H:LOWH,dw=S.entry.w;WMe=[];S.ext={};for(const w of extWalls()){S.ext[w.side]=w;drawWall(roomG,w,h,'#f3f1ec',.15,WMe)}
  for(const w of[...S.dWalls,...S.uWalls])drawWall(roomG,w,h,'#ecebe6',.1,WMe);
@@ -760,7 +759,10 @@ const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if
 
 /* ---------- 입력 ---------- */
 const chip=([k,v])=>`<button role="radio" data-c="${k}">${v[0]}</button>`,CE=Object.entries(CONCEPTS);$('#chips').innerHTML='<span class="grp">상업 공간</span>'+CE.filter(e=>!RES.has(e[0])).map(chip).join('')+'<span class="grp">주거 공간</span>'+CE.filter(e=>RES.has(e[0])).map(chip).join('');
-function syncChips(){$$('#chips button').forEach(b=>{const on=b.dataset.c===S.concept;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});$('#cInfo').textContent=CONCEPTS[S.concept][1]}
+function syncChairs(){$$('#chairChips button').forEach(b=>{const on=b.dataset.k===(S.chair||'auto');b.classList.toggle('on',on);b.setAttribute('aria-checked',on)})}
+$('#chairChips').innerHTML=CHAIRS.map(([k,v])=>`<button role="radio" data-k="${k}">${v}</button>`).join('');
+$$('#chairChips button').forEach(b=>b.onclick=()=>{S.chair=b.dataset.k;syncChairs();if(furnG.children.length)restore(serial())});
+function syncChips(){syncChairs();$$('#chips button').forEach(b=>{const on=b.dataset.c===S.concept;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});$('#cInfo').textContent=CONCEPTS[S.concept][1]}
 $$('#chips button').forEach(b=>b.onclick=()=>{S.concept=b.dataset.c;S.design=null;S.dWalls=[];syncChips();buildRoom();layout();fCat=null;paintFurn()});
 let fCat=null;const fDim=c=>c.w?`${c.w}×${c.d} m`:`길이 조절 · 깊이 ${c.d} m`;
 function paintFurn(){if(!fCat)fCat=RES.has(S.concept)?'living':S.concept==='office'?'office':'seat';
@@ -1075,7 +1077,7 @@ $$('#walkBar .pad button').forEach(b=>{const k=b.dataset.k,on=v=>e=>{e.preventDe
 /* --- 저장·불러오기·비교 (이 브라우저) --- */
 const SVK='sps_saves';const svGet=()=>{try{return JSON.parse(LS.get(SVK)||'[]')}catch(e){return[]}};const svSet=a=>{try{localStorage.setItem(SVK,JSON.stringify(a));return true}catch(e){return false}};
 let svPick=[];
-function snapState(){const strip=w=>{const{room,...o}=w;return o};return JSON.parse(JSON.stringify({W:S.W,D:S.D,H:S.H,door:S.door,off:S.off,entry:S.entry,concept:S.concept,cols:S.cols,ops:S.ops,opsAuto:S.opsAuto,design:S.design,dWalls:S.dWalls,uWalls:S.uWalls.map(strip),uRooms:S.uRooms,cut:S.cut,rev:S.rev,items:serial()}))}
+function snapState(){const strip=w=>{const{room,...o}=w;return o};return JSON.parse(JSON.stringify({W:S.W,D:S.D,H:S.H,door:S.door,off:S.off,entry:S.entry,concept:S.concept,chair:S.chair,cols:S.cols,ops:S.ops,opsAuto:S.opsAuto,design:S.design,dWalls:S.dWalls,uWalls:S.uWalls.map(strip),uRooms:S.uRooms,cut:S.cut,rev:S.rev,items:serial()}))}
 function svRender(){const a=svGet(),u=$('#svList');svPick=svPick.filter(id=>a.some(x=>x.id===id));
  u.innerHTML=a.length?a.map(x=>`<li><img src="${x.thumb||''}" alt=""><div><b>${esc(x.name)}</b><div class="m">${esc(x.m.concept)} · ${x.m.area.toFixed(1)}㎡ · ${x.m.seats}석${x.m.rev?' · 월 '+won(x.m.rev.sales):''}</div><div class="m">${new Date(x.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div></div><div class="a"><input type="checkbox" data-pk="${x.id}" ${svPick.includes(x.id)?'checked':''} aria-label="${esc(x.name)} 비교"><button data-ld="${x.id}">불러오기</button><button data-dl="${x.id}" aria-label="${esc(x.name)} 삭제">삭제</button></div></li>`).join(''):'';
  $$('#svList [data-ld]').forEach(b=>b.onclick=()=>svLoad(b.dataset.ld));$$('#svList [data-dl]').forEach(b=>b.onclick=()=>{svSet(svGet().filter(x=>x.id!==b.dataset.dl));svRender()});
@@ -1095,7 +1097,7 @@ function svSave(){const a=svGet();let name=$('#svName').value.trim();if(!name)na
  if(!svSet(a)){a.forEach((x,i)=>{if(i>3)x.thumb=''});if(!svSet(a)){$('#svMsg').textContent='브라우저 저장 공간이 부족해요. 오래된 배치를 지워 주세요.';return}}
  $('#svName').value='';$('#svMsg').textContent=`'${name}'을(를) 저장했어요.`;svRender()}
 function svLoad(id){const x=svGet().find(v=>v.id===id);if(!x)return;if(WALK.on)exitWalk();if(REV.on)endReview();const st=x.st,items=st.items;delete st.items;
- Object.assign(S,{design:null,dWalls:[],uWalls:[],uRooms:[],cut:[]},st);syncChips();syncInputs();layout();restore(items);buildRoom();setView('persp');$('#svMsg').textContent=`'${x.name}'을(를) 불러왔어요.`}
+ Object.assign(S,{design:null,dWalls:[],uWalls:[],uRooms:[],cut:[],chair:'auto'},st);syncChips();syncInputs();layout();restore(items);buildRoom();setView('persp');$('#svMsg').textContent=`'${x.name}'을(를) 불러왔어요.`}
 $('#svBtn').onclick=svSave;svRender();
 
 /* --- 실제 3D 가구 모델 (KayKit Furniture Bits, CC0) --- */
@@ -1113,7 +1115,7 @@ loadModels();
  $('#fiText').textContent=`${k?k+' · ':''}면적 ${a}㎡를 가로 ${S.W} m × 세로 ${S.D} m 직사각형으로 보고 만든 예상 배치예요. 실제 구조와 다를 수 있으니 도면을 올려 AI 분석을 하거나 아래에서 치수·${RES.has(c)?'형태':'업종'}를 바꿔 보세요.`;
  $('#sampleNote').hidden=true})();
 syncChips();syncInputs();buildRoom();layout();setView('persp');
-if(/[?&]debug=1/.test(location.search))window.__sf={restore,cam,ctl,S,furnG,refresh};
+if(/[?&]debug=1/.test(location.search))window.__sf={restore,cam,ctl,S,furnG,refresh,serial};
 }
 </script>
 </body></html>
