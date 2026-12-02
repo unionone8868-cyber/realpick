@@ -68,7 +68,9 @@ export async function loadPriceIndex(cache, { log = console.log } = {}) {
     for (const ym of months.slice().reverse()) {
       if (lm[ym] && !recent.has(ym)) continue;
       if (pages >= LAND_PAGES) break;
-      const rows = await getRows(key, { STATBL_ID: LAND_TBL, DTACYCLE_CD: "MM", ITM_ID: "100001", START_WRTTIME: ym, END_WRTTIME: ym }, log);
+      let rows = [];
+      try { rows = await getRows(key, { STATBL_ID: LAND_TBL, DTACYCLE_CD: "MM", ITM_ID: "100001", START_WRTTIME: ym, END_WRTTIME: ym }, log); }
+      catch (e) { if (/없/.test(e.message)) continue; throw e; }   // 아직 발표 전인 달은 건너뜀
       pages += Math.max(1, Math.ceil(rows.length / 1000));
       const keep = rows.filter(r => !/(동|가|읍|면|리|\d가)$/.test(String(r.CLS_FULLNM || "").split(">").pop().replace(/\(.*?\)/g, "")));
       const m = byRegion(keep, /변동률/), flat = {};

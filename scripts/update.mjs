@@ -206,5 +206,23 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     if (!key) { console.log(`${name}: ${env}가 없어 건너뜁니다`); continue; }
     try { await fn(key); } catch (e) { failed = true; console.error(`${name} 실패: ${e.message}`); }
   }
+  try { await packAuctions(); } catch (e) { console.error(`목록 파일 정리 실패: ${e.message}`); }
   if (failed) process.exitCode = 1;
+}
+
+// 목록 파일 가볍게: 상세 화면에서만 쓰는 '최근 거래 사례'는 auction-samples.json으로 빼고, 사진 주소의 공통 앞부분을 줄인다
+const PH_PREFIX = "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?";
+async function packAuctions() {
+  const a = await readJson("auctions.json", null);
+  if (!a?.items?.length) return;
+  const before = JSON.stringify(a).length, samples = {};
+  for (const it of a.items) {
+    const c = it.compare;
+    if (c?.samples?.length) { samples[it.id] = c.samples; delete c.samples; }
+    else if (c && Array.isArray(c.samples)) delete c.samples;
+    if (typeof it.ph === "string" && it.ph.startsWith(PH_PREFIX)) it.ph = "~" + it.ph.slice(PH_PREFIX.length);
+  }
+  await writeJson("auction-samples.json", { updatedAt: nowKST(), samples }, true);
+  await writeJson("auctions.json", a, true);
+  console.log(`목록 파일 정리: ${(before / 1e6).toFixed(1)}MB → ${(JSON.stringify(a).length / 1e6).toFixed(1)}MB (거래 사례 ${Object.keys(samples).length}건 분리)`);
 }
