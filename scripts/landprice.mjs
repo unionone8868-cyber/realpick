@@ -20,7 +20,7 @@ async function fetchPrice(key, domain, pnu, year) {
 }
 
 export async function addLandPrices(items, cache, { log = console.log } = {}) {
-  const key = process.env.VWORLD_KEY;
+  const key = (process.env.VWORLD_KEY || "").trim();   // 앞뒤 공백이 붙어 저장된 경우 대비
   if (!key) { log("  공시지가: VWORLD_KEY가 없어 건너뜁니다"); return { calls: 0, added: 0 }; }
   const domain = process.env.VWORLD_DOMAIN || "unionone8868-cyber.github.io";
   const gsj = cache.gsj ||= {};
@@ -35,7 +35,7 @@ export async function addLandPrices(items, cache, { log = console.log } = {}) {
       let r = null;
       for (const y of [thisYear, thisYear - 1, thisYear - 2]) { calls++; r = await fetchPrice(key, domain, it.pnu, y); if (r) break; }
       gsj[it.pnu] = r || { miss: 1, t: Date.now() };
-    } catch (e) { errors++; firstErr ||= e.message; if (errors >= 20) break; }
+    } catch (e) { errors++; firstErr ||= e.message; if (errors >= 3) break; /* 접속 자체가 막힌 경우 시간 낭비 방지 */ }
   }
   // 시·도별 '실거래 ÷ 공시지가' 배율 (실거래 비교가 된 토지 10건 이상일 때만, 아니면 전국 값)
   const ratioOf = it => { const g = gsj[it.pnu]; const c = it.compare; return g?.p && c && !c.skip && c.perM2 ? c.perM2 / g.p : null; };
