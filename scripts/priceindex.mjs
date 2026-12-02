@@ -14,8 +14,12 @@ async function getRows(key, params, log) {
   const rows = [];
   for (let p = 1; p <= 80; p++) {
     const qs = new URLSearchParams({ KEY: key, Type: "json", pIndex: String(p), pSize: "1000", ...params });
-    const res = await fetch(`${API}/SttsApiTblData.do?${qs}`);
-    const j = await res.json().catch(() => null);
+    let j = null;
+    for (let t = 0; t < 3 && !j; t++) {          // 한 페이지가 끊겨도 전체를 버리지 않도록 3번까지 다시 시도
+      try { const res = await fetch(`${API}/SttsApiTblData.do?${qs}`, { signal: AbortSignal.timeout(30000) }); j = await res.json().catch(() => null); }
+      catch (e) { if (t === 2) throw e; }
+      if (!j) await new Promise(r => setTimeout(r, 1500 * (t + 1)));
+    }
     if (!j) throw new Error("응답이 JSON이 아님");
     if (j.RESULT && !j.SttsApiTblData) { if (p === 1) throw new Error(j.RESULT.MESSAGE || j.RESULT.CODE || "결과 없음"); break; }
     const arr = j.SttsApiTblData || [];
@@ -49,14 +53,33 @@ export async function loadPriceIndex(cache, { log = console.log } = {}) {
   const key = process.env.REB_KEY;
   if (!key) { log("  가격지수: REB_KEY가 없어 건너뜁니다"); return null; }
   const c = cache.reb ||= {};
-  if (c.t && Date.now() - c.t < 6 * 864e5 && c.land) return c;     // 1주일에 한 번만 새로 받는다
+  if (c.t && Date.now() - c.t < 6 * 864e5 && c.land && !c.landErr) return c;     // 1주일에 한 번만 새로 받는다
   const y0 = new Date().getFullYear() - 12, y1 = new Date().getFullYear();
+  // 지가변동률: 표가 커서(한 달에 읍·면·동까지 약 5,400행) 달 단위로 나눠 받고, 받은 달은 쌓아 둔다
+  //  - 2023년 1월부터 지난달까지. 한 번 실행에 최대 LAND_PAGES쪽만 받고 나머지는 다음 실행에 이어서 받음
+  //  - 읍·면·동 행은 버리고 시·도·시군구(구)까지만 남긴다
   try {
-    let rows = [];
-    for (const [s, e] of [[`${y0}01`, `${y1}12`], [String(y0), String(y1)]]) {
-      try { rows = await getRows(key, { STATBL_ID: LAND_TBL, DTACYCLE_CD: "MM", ITM_ID: "100001", START_WRTTIME: s, END_WRTTIME: e }, log); if (rows.length) break; } catch (er) { c.landErr = er.message; }
+    const lm = c.landM ||= {};
+    const months = [];
+    const now = new Date(Date.now() + 9 * 3600e3);
+    for (let d = new Date(Date.UTC(2023, 0, 1)); d < new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), 1)); d.setUTCMonth(d.getUTCMonth() + 1)) months.push(d.toISOString().slice(0, 7).replace("-", ""));
+    const recent = new Set(months.slice(-2));               // 최근 두 달은 고쳐서 다시 나올 수 있어 매번 다시 받음
+    let pages = 0, got = 0; const LAND_PAGES = 200;
+    for (const ym of months.slice().reverse()) {
+      if (lm[ym] && !recent.has(ym)) continue;
+      if (pages >= LAND_PAGES) break;
+      const rows = await getRows(key, { STATBL_ID: LAND_TBL, DTACYCLE_CD: "MM", ITM_ID: "100001", START_WRTTIME: ym, END_WRTTIME: ym }, log);
+      pages += Math.max(1, Math.ceil(rows.length / 1000));
+      const keep = rows.filter(r => !/(동|가|읍|면|리|\d가)$/.test(String(r.CLS_FULLNM || "").split(">").pop().replace(/\(.*?\)/g, "")));
+      const m = byRegion(keep, /변동률/), flat = {};
+      for (const [k, v] of Object.entries(m)) if (v[ym] != null) flat[k] = v[ym];
+      if (Object.keys(flat).length) { lm[ym] = flat; got++; }
     }
-    if (rows.length) { c.land = byRegion(rows, /변동률/); c.landErr = null; }
+    const land = {};
+    for (const [ym, regs] of Object.entries(lm)) for (const [k, v] of Object.entries(regs)) (land[k] ||= {})[ym] = v;
+    c.land = Object.keys(land).length ? land : null;
+    c.landMonths = Object.keys(lm).length; c.landNew = got;
+    c.landErr = Object.keys(lm).length < months.length ? `아직 ${months.length - Object.keys(lm).length}달 남음 (다음 실행에 이어서)` : null;
   } catch (e) { c.landErr = e.message; }
   try {
     if (!c.houseTbl) {
@@ -75,7 +98,7 @@ export async function loadPriceIndex(cache, { log = console.log } = {}) {
   } catch (e) { c.houseErr = e.message; }
   c.t = Date.now();
   const n = o => o ? Object.keys(o).length : 0;
-  log(`  가격지수: 지가변동률 지역 ${n(c.land)}곳${c.landErr ? ` (오류: ${c.landErr})` : ""}, 주택 매매가격지수(${c.houseTbl?.nm || "-"}) 지역 ${n(c.house)}곳${c.houseErr ? ` (오류: ${c.houseErr})` : ""}`);
+  log(`  가격지수: 지가변동률 지역 ${n(c.land)}곳 · ${c.landMonths || 0}개월치(이번에 ${c.landNew || 0}개월 받음)${c.landErr ? ` (오류: ${c.landErr})` : ""}, 주택 매매가격지수(${c.houseTbl?.nm || "-"}) 지역 ${n(c.house)}곳${c.houseErr ? ` (오류: ${c.houseErr})` : ""}`);
   return c;
 }
 
