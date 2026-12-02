@@ -412,7 +412,7 @@ function dispTable(g){const W=1.4,D=.8,OAK='#b88a5c',IR='#2a2a2c';box(g,W,.04,D,
  for(const[bx,c]of[[.5,'#e9e4da'],[.5,'#d7cdbd']]){}box(g,.16,.22,.12,'#e9e4da',.52,.78,.12,{plain:1});box(g,.16,.004,.122,'#2d2d2d',.52,.93,.12,{plain:1});cyl(g,.035,.035,.18,'#7b8f86',.55,.78,-.2,{plain:1,roughness:.3},14);cyl(g,.035,.035,.14,'#c7a477',.46,.78,-.22,{plain:1,roughness:.3},14);
  for(const[bx,c]of[[-.4,'#d9cbb3'],[0,'#c2b19a'],[.38,'#e6dfd2']])box(g,.32,.2,.5,c,bx,.23,0,{plain:1,roughness:.9})}
 /* 카페 카운터: 앞(주문) 카운터 + 뒤(작업) 카운터가 한 세트 — 우드 루버 전면·석재 상판·머신·그라인더·포스·쇼케이스·뒤쪽 선반 */
-function cafeCounter(g,L){const T='#efece6',OAK='#b88a5c',BODY='#f2efe9',zF=.3,zB=-.6;
+function cafeCounter(g,L){const T='#efece6',OAK='#b88a5c',BODY='#f2efe9',zF=.65,zB=-.85;/* 뒤 카운터 0.6 + 작업 통로 0.9 + 앞 카운터 0.6 */
  /* 앞 카운터 */
  box(g,L,.1,.56,'#2f2c29',0,0,zF-.03,{plain:1});box(g,L-.01,.86,.6,BODY,0,.1,zF,{plain:1,roughness:.8});
  for(let x=-L/2+.03;x<=L/2-.03;x+=.045)box(g,.028,.84,.02,OAK,x,.11,zF+.31);
@@ -465,7 +465,7 @@ const CAT={
   const t=n<=2?(i?'range':'sink'):pat[i%pat.length];t==='sink'?uSink(g,x,w,D,false):t==='range'?uRange(g,x,w,D):t==='tfr'?uTFridge(g,x,w,D):uWork(g,x,w,D)}
  if(n>1)hood(g,-u/2,L-u,.85,1.88,-.02)}},
  bar:{n:'바 카운터',d:2.3,s:0,def:{len:4.5},seats:o=>Math.floor(o.len/.65),mk(g,o){const L=o.len;box(g,L,1.9,.35,DWOOD,0,0,-.95);const cs=['#2e7d4f','#b5651d','#8e1b1b','#d9c27a'];for(let x=-L/2+.2;x<L/2-.1;x+=.24)for(const y of[1.1,1.5])cyl(g,.035,.035,.24,cs[Math.round((x+y)*7)%4],x,y,-.82,{roughness:.2},8);box(g,L,1.02,.5,DWOOD,0,0,-.05);box(g,L+.1,.05,.64,LWOOD,0,1.02,-.05);const n=Math.floor(L/.65);for(let i=0;i<n;i++)stool(g,-L/2+.65/2+i*(L/n),.55)}},
- cafecounter:{n:'카페 카운터',d:1.8,s:0,def:{len:3.5},mk(g,o){cafeCounter(g,o.len)}},
+ cafecounter:{n:'카페 카운터',d:2.3,s:0,def:{len:3.5},mk(g,o){cafeCounter(g,o.len)}},
  oven:{n:'피자 화덕',w:1.5,d:1.3,s:0,mk(g){box(g,1.5,.95,1.3,'#8b4a33',0,0,0);const d=new THREE.Mesh(new THREE.SphereGeometry(.68,32,16,0,Math.PI*2,0,Math.PI/2),M('#a85a3c'));d.position.y=.95;d.castShadow=true;g.add(d);box(g,.46,.3,.06,'#120c0a',0,.98,.64);cyl(g,.1,.1,1.1,'#555',0,1.55,-.2,STEEL,12)}},
  tv:{n:'벽걸이 TV',w:1.5,d:.1,s:0,mk(g){box(g,1.5,.86,.06,'#0b0b0b',0,1.4,0,{roughness:.2});box(g,1.4,.76,.01,'#1d3f8f',0,1.45,.031,{emissive:'#0f2560'})}},
  plant:{n:'화분',w:.5,d:.5,s:0,mk(g){if(pmPut(g,'potted_plant_04',0,0,0,[.5,.8,.55]))return;cyl(g,.22,.17,.4,'#c9c4bb',0,0,0);const s=new THREE.Mesh(new THREE.IcosahedronGeometry(.38,1),M('#3f7d4a'));s.position.y=.8;s.castShadow=true;g.add(s)}},
@@ -643,7 +643,7 @@ function autoPlan(extra){const{Wl,Dl,dx}=frame(),it=[],res=RES.has(S.concept)&&!
  const side=dx>Wl/2?-1:1,cashX=dx+side*2.1,c=S.concept;
  if(c==='bbq'){const K=clamp(Dl*.26,2.2,2.8),kl=snap(clamp(Wl*.55,2.4,Wl-1.6));(add('kitchen',.3+kl/2,.42,0,{len:kl})||add('kitchen',Wl-.3-kl/2,.42,0,{len:kl})||add('kitchen',Wl/2,.42,0,{len:snap(Math.max(1.6,kl*.6))}));const pl=snap(Wl-1.3);if(pl>1)add('partition',pl/2,K,0,{len:pl},(S.cut||[]).length?0:1);add('counter',cashX,Dl-.6);G([.35,K+.6,Wl-.35,Dl-.25],'bbq4',.7,.9,blk)}
  else if(c==='pizza'){const K=clamp(Dl*.3,2.4,3);(add('oven',Wl-1.2,.9)||add('oven',1.2,.9)||add('oven',Wl/2,.9));const kl=snap(clamp(Wl*.45,1.6,Wl-3));if(kl>=1.6)(add('kitchen',.3+kl/2,.42,0,{len:kl})||add('kitchen',Wl-.3-kl/2,.42,0,{len:kl}));add('counter',Wl/2,K-.35);add('counter',cashX,Dl-.6);G([.35,K+.6,Wl-.35,Dl-.25],Wl>=6?'table4':'table2',.8,.8,blk)}
- else if(c==='cafe'){const cl=snap(clamp(Wl*.45,2.4,Wl-1.4));const ccR=add('cafecounter',Wl-.35-cl/2,.92,0,{len:cl});if(!ccR)add('cafecounter',.35+cl/2,.92,0,{len:cl})||add('cafecounter',Wl/2,.92,0,{len:snap(Math.max(2.4,cl*.7))});if(ccR&&Wl-.35-cl>2.8)add('sofa',1.35,.5);G([.35,2.3,Wl-.35,Dl-.25],'table2',.6,.7,blk);add('plant',.45,Dl-.45);add('plant',Wl-.45,Dl-.45)}
+ else if(c==='cafe'){const cl=snap(clamp(Wl*.45,2.4,Wl-1.4));const ccR=add('cafecounter',Wl-.35-cl/2,1.17,0,{len:cl});if(!ccR)add('cafecounter',.35+cl/2,1.17,0,{len:cl})||add('cafecounter',Wl/2,1.17,0,{len:snap(Math.max(2.4,cl*.7))});if(ccR&&Wl-.35-cl>2.8)add('sofa',1.35,.5);G([.35,2.9,Wl-.35,Dl-.25],'table2',.6,.7,blk);add('plant',.45,Dl-.45);add('plant',Wl-.45,Dl-.45)}
  else if(c==='office'){let cx0=.6;if(Wl>=8&&Dl>=7&&add('meeting',2.25,2))cx0=4.7;for(let x=cx0;x<Wl-.5;x+=1)add('cabinet',x,.25);add('counter',cashX,Dl-.7);G([.4,1.3,Wl-.4,Dl-.3],'desk4',1.1,1.1,blk);add('sofa',clamp(dx-side*2.8,1.1,Wl-1.1),Dl-.55,Math.PI);add('plant',.45,Dl-.45);add('plant',Wl-.45,Dl-.45)}
  else if(c==='holdem'){const bl=snap(clamp(Wl*.55,2.6,Wl-1.2));add('bar',Wl/2,1.2,0,{len:bl});add('counter',cashX,Dl-.6);G([.4,3,Wl-.4,Dl-.25],'poker',1,.9,blk);add('tv',.1,Dl*.55,Math.PI/2,null,1);add('tv',Wl-.1,Dl*.55,-Math.PI/2,null,1);add('plant',.45,Dl-.45)}
  return it}
