@@ -12,3 +12,4 @@ jobs:
         env:
           VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
           REB_KEY: ${{ secrets.REB_KEY }}
+          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
