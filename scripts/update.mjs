@@ -18,6 +18,7 @@ import { buildDeals } from "./deals.mjs";
 import { buildMarket } from "./market.mjs";
 
 const ROOT = new URL("../", import.meta.url);
+const PH_PREFIX = "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?";   // 목록 파일 정리용 (아래 packAuctions)
 const nowKST = () => new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) + "+09:00";
 const todayKST = () => nowKST().slice(0, 10);
 
@@ -211,7 +212,6 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 }
 
 // 목록 파일 가볍게: 상세 화면에서만 쓰는 '최근 거래 사례'는 auction-samples.json으로 빼고, 사진 주소의 공통 앞부분을 줄인다
-const PH_PREFIX = "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?";
 async function packAuctions() {
   const a = await readJson("auctions.json", null);
   if (!a?.items?.length) return;
