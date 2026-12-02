@@ -76,6 +76,23 @@ h3{font-size:14px;margin:14px 0 6px}
 .chk-l{list-style:none;margin:0;padding:0;display:grid;gap:6px;font-size:14px}.chk-l li{display:grid;grid-template-columns:22px 1fr;gap:6px;align-items:start}.chk-l i{font-style:normal;font-weight:700;text-align:center;border-radius:50%;width:20px;height:20px;line-height:20px;font-size:12px}.chk-l .ok i{background:light-dark(#e3f4e8,#173a24);color:light-dark(#18794e,#7fd8a4)}.chk-l .wn i{background:light-dark(#fdecea,#3d1c18);color:var(--warn)}.chk-l .in i{background:var(--zone);color:var(--co)}
 .saves{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:8px}.saves li{display:grid;grid-template-columns:84px 1fr auto;gap:10px;align-items:center;background:var(--zone);border-radius:10px;padding:6px}.saves img{width:84px;height:56px;object-fit:cover;border-radius:6px;background:#fff}.saves b{font-size:14px}.saves .m{font-size:12px;color:var(--mut)}.saves .a{display:flex;gap:4px;align-items:center}.saves .a button{min-height:34px;padding:0 8px;font-size:13px}.saves .a input{width:18px;height:18px;min-height:0}
 #cmp{margin-top:12px}#cmp table{width:100%;border-collapse:collapse;font-size:13px}#cmp th,#cmp td{border:1px solid var(--line);padding:5px 7px;text-align:center}#cmp th:first-child,#cmp td:first-child{text-align:left;color:var(--mut);white-space:nowrap;width:1%}#cmp img{width:100%;border-radius:6px}#cmp td.better{background:light-dark(#e3f4e8,#173a24);font-weight:700}
+
+.ptabs{position:sticky;top:0;z-index:3;display:grid;grid-template-columns:repeat(3,1fr);background:var(--panel);border-bottom:1px solid var(--line)}
+.ptabs button{border:0;border-radius:0;min-height:48px;font-size:15px;color:var(--mut);background:none;border-bottom:2px solid transparent}
+.ptabs button.on{color:var(--ink);font-weight:700;border-bottom-color:var(--co)}
+.psum{position:sticky;top:49px;z-index:2;display:flex;gap:12px;align-items:baseline;padding:8px 20px;background:var(--zone);border-bottom:1px solid var(--line);font-size:13px;color:var(--mut)}
+.psum b{font:600 18px/1 "Space Grotesk","Noto Sans KR",sans-serif;color:var(--co)}.psum #sumConcept{margin-left:auto}
+.panel>section[data-tab]{display:none}.panel[data-tab="set"]>section[data-tab="set"],.panel[data-tab="furn"]>section[data-tab="furn"],.panel[data-tab="res"]>section[data-tab="res"]{display:block}
+.panel>section[data-tab][hidden]{display:none!important}
+.card{padding:16px 20px}.card h2{font-size:15px;margin-bottom:10px}
+.cgrid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:6px}.cgrid .grp{grid-column:1/-1;margin:2px 0 -2px;font-size:12px}
+.cgrid button{min-height:38px;padding:0 4px;font-size:14px;border-radius:8px}
+.inl{display:flex;align-items:center;gap:10px;margin-top:12px;font-size:13px;color:var(--mut);white-space:nowrap}.inl select{min-height:38px;font-size:14px}
+.f3{grid-template-columns:repeat(6,minmax(0,1fr))}.f3 label.f{grid-column:span 2}.f3 label.f:nth-child(4),.f3 label.f:nth-child(5){grid-column:span 3}
+.fields input,.fields select{min-height:40px;font-size:15px}
+details.more{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}details.more>summary{cursor:pointer;font-size:13px;color:var(--mut);min-height:32px;display:flex;align-items:center;gap:6px;list-style:none}details.more>summary::-webkit-details-marker{display:none}details.more>summary::before{content:"＋";font-weight:700;color:var(--co)}details.more[open]>summary::before{content:"－"}
+.drops.d2{grid-template-columns:1fr 1fr}.d2 .drop{grid-template-columns:auto 1fr;padding:8px 10px;gap:8px;min-height:52px}.d2 .drop .ic{grid-row:auto;width:30px;height:30px}.d2 .drop b{font-size:14px}
+.fcats{flex-wrap:nowrap;overflow-x:auto;padding-bottom:4px;scrollbar-width:thin}
 @keyframes sp{to{transform:rotate(1turn)}}
 @media(prefers-reduced-motion:reduce){.busy{animation:none}}
 @media(max-width:900px){.app{grid-template-columns:minmax(0,1fr);height:auto}.view{height:62vh;min-height:380px}.panel{order:0;border-right:0}.strip p{display:none}}
@@ -103,15 +120,43 @@ h3{font-size:14px;margin:14px 0 6px}
   <div class="selbar" id="selbar" hidden><div id="selF" class="sb"><b id="selName"></b><button id="rot">회전</button><button id="dup">복제</button><button id="del">삭제</button></div><div id="selW" class="sb" hidden><b id="wName"></b><select id="wType" aria-label="창호 종류"></select><label class="mini">폭<input id="wWidth" type="number" step="0.1" min="0.4" aria-label="폭(m)">m</label><button id="wApply">적용</button><button id="wFull">빈 벽 꽉 채우기</button><button id="wDel">빼기</button><span id="wTip" class="tip"></span></div></div>
   <p class="hint">가구·벽을 눌러 편집 · 가구와 창호는 끌어서 이동 · 빈 곳을 끌면 시점 회전</p>
 </section>
-<aside class="panel">
-  <section class="card" id="fromItem" hidden style="background:var(--zone)"><h2 id="fiTitle" style="margin-bottom:6px"></h2><p class="small" id="fiText" style="margin:0"></p></section>
-  <section class="card">
-    <h2>1. 현장 자료</h2>
-    <div class="drops">
-      <label class="drop" data-k="plan"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 3h18v18H3zM3 12h8V3M15 21v-6h6"/></svg></span><b>도면</b><span>평면도·실측 스케치 · 이미지 또는 PDF</span><input type="file" accept="image/*,application/pdf,.pdf"><div class="thumbs"></div></label>
-      <label class="drop" data-k="photos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></span><b>철거 전 사진</b><span>여러 장 · 이미지 또는 PDF · 기둥, 창, 배관 확인용</span><input type="file" accept="image/*,application/pdf,.pdf" multiple><div class="thumbs"></div></label>
-      <label class="drop" data-k="lease"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6"/></svg></span><b>계약서</b><span>임대차·매매 계약서 · 이미지 또는 PDF · 면적 확인용</span><input type="file" accept="image/*,application/pdf,.pdf" multiple><div class="thumbs"></div></label>
-      <label class="drop" data-k="drafts"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 17l6-4 4 3 8-6M3 21h18M3 3h18v14"/></svg></span><b>인테리어 시안</b><span>3D 평면도·스케치 · 이미지 또는 PDF · 이대로 배치</span><input type="file" accept="image/*,application/pdf,.pdf" multiple><div class="thumbs"></div></label>
+<aside class="panel" data-tab="set">
+  <nav class="ptabs" role="tablist" aria-label="패널">
+    <button role="tab" data-t="set" class="on" aria-selected="true">공간 설정</button><button role="tab" data-t="furn" aria-selected="false">가구</button><button role="tab" data-t="res" aria-selected="false">결과·저장</button>
+  </nav>
+  <div class="psum" aria-live="polite"><b><span id="sumSeats">0</span> <span id="sumSeatsK">석</span></b><span><span id="sumArea">0</span>㎡ · <span id="sumPy">0</span>평</span><span id="sumConcept"></span></div>
+  <section class="card" id="fromItem" data-tab="set" hidden style="background:var(--zone)"><h2 id="fiTitle" style="margin-bottom:6px"></h2><p class="small" id="fiText" style="margin:0"></p></section>
+
+  <section class="card" data-tab="set">
+    <h2>업종</h2>
+    <div class="chips cgrid" id="chips" role="radiogroup" aria-label="컨셉"></div>
+    <p id="cInfo" class="small"></p>
+    <label class="inl">의자<select id="chairSel" aria-label="의자 종류"></select></label>
+  </section>
+  <section class="card" data-tab="set">
+    <h2>공간 치수</h2>
+    <div class="fields f3">
+      <label class="f">가로 (m)<input id="iW" type="number" step="0.1" min="3" max="60"></label>
+      <label class="f">세로 (m)<input id="iD" type="number" step="0.1" min="3" max="60"></label>
+      <label class="f">천장 (m)<input id="iH" type="number" step="0.1" min="2.2" max="8"></label>
+      <label class="f">입구 벽<select id="iDoor"><option value="bottom">아래쪽</option><option value="top">위쪽</option><option value="left">왼쪽</option><option value="right">오른쪽</option></select></label>
+      <label class="f" title="위·아래쪽 벽은 왼쪽 끝부터, 왼쪽·오른쪽 벽은 위쪽 끝부터 잰 거리">입구 위치 (m)<input id="iOff" type="number" step="0.1" min="0"></label>
+    </div>
+    <div class="row"><button id="relayout">다시 자동 배치</button><button id="reOps">창호 자동 배치</button></div>
+    <details class="more"><summary>기둥 · ㄱ자 공간</summary>
+      <h3>기둥</h3>
+      <ul class="cols" id="cols"></ul>
+      <div class="addcol"><input id="cx" type="number" step="0.1" placeholder="왼쪽 벽에서 (m)" aria-label="기둥 x"><input id="cz" type="number" step="0.1" placeholder="위쪽 벽에서 (m)" aria-label="기둥 z"><button id="addCol">추가</button></div>
+      <h3>잘라낸 영역</h3><ul class="cols" id="cuts"></ul><p class="small">ㄱ자 공간은 위 도구의 '공간 잘라내기'로 없는 부분을 그려 빼세요.</p>
+    </details>
+  </section>
+  <section class="card" data-tab="set">
+    <h2>현장 자료로 AI 배치</h2>
+    <div class="drops d2">
+      <label class="drop" title="평면도·실측 스케치 · 이미지 또는 PDF" data-k="plan"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 3h18v18H3zM3 12h8V3M15 21v-6h6"/></svg></span><b>도면</b><input type="file" accept="image/*,application/pdf,.pdf"><div class="thumbs"></div></label>
+      <label class="drop" title="여러 장 · 이미지 또는 PDF · 기둥, 창, 배관 확인용" data-k="photos"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/></svg></span><b>철거 전 사진</b><input type="file" accept="image/*,application/pdf,.pdf" multiple><div class="thumbs"></div></label>
+      <label class="drop" title="임대차·매매 계약서 · 이미지 또는 PDF · 면적 확인용" data-k="lease"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M6 2h9l5 5v15H6zM14 2v6h6M9 13h8M9 17h6"/></svg></span><b>계약서</b><input type="file" accept="image/*,application/pdf,.pdf" multiple><div class="thumbs"></div></label>
+      <label class="drop" title="3D 평면도·스케치 · 이미지 또는 PDF · 이대로 배치" data-k="drafts"><span class="ic"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2"><path d="M3 17l6-4 4 3 8-6M3 21h18M3 3h18v14"/></svg></span><b>인테리어 시안</b><input type="file" accept="image/*,application/pdf,.pdf" multiple><div class="thumbs"></div></label>
     </div>
     <p id="fileMsg" class="warn" hidden></p>
     <div id="keyBox" hidden>
@@ -124,32 +169,15 @@ h3{font-size:14px;margin:14px 0 6px}
     </div>
     <div id="aiBox" hidden><p id="loginNote" class="small" hidden>AI 분석은 리얼픽 회원만 쓸 수 있어요. <a href="../#login" target="_top">로그인하기</a></p><label class="chk" id="trainRow" hidden><input type="checkbox" id="trainOk"> <span>올린 도면·시안과 배치 결과를 리얼픽 서비스 개선·AI 학습에 쓰는 데 동의해요 (선택)</span></label><p id="trainInfo" class="small" hidden>동의하면 도면·인테리어 시안 이미지, AI 분석 결과, 직접 고친 최종 배치가 리얼픽 서버에 저장돼요. 계약서 원본·사진과 보증금·월세·주소·이름은 저장하지 않아요. 동의하지 않아도 모든 기능을 그대로 쓸 수 있어요. <a href="../#privacy" target="_top">개인정보처리방침</a></p><button id="aiBtn" class="primary">AI로 자료 분석하고 배치하기</button><p id="aiStatus" class="small" aria-live="polite"></p><button id="revStart" hidden style="width:100%;margin-top:6px">AI 결과 검수하기 (도면과 맞춰 보정)</button><details id="aiRaw" class="small" hidden><summary>AI 답 원문 보기 (문제 확인용)</summary><pre id="aiRawText" style="white-space:pre-wrap;max-height:240px;overflow:auto;font-size:12px"></pre></details></div>
     <p id="aiOff" class="small">AI 연결을 확인하는 중입니다…</p>
+    <p class="small" id="sampleNote">지금은 예시 공간이에요. 도면을 올리면 실제 현장으로 바뀝니다.</p>
   </section>
-  <section class="card">
-    <h2>2. 컨셉</h2>
-    <div class="chips" id="chips" role="radiogroup" aria-label="컨셉"></div>
-    <p id="cInfo" class="small"></p>
-    <h3>의자</h3>
-    <div class="chips" id="chairChips" role="radiogroup" aria-label="의자 종류"></div>
+
+  <section class="card" data-tab="furn">
+    <h2>가구 추가</h2>
+    <div class="fcats" id="fCats" role="tablist" aria-label="가구 종류"></div><div class="fgrid" id="fGrid"></div><p class="small">누르면 가운데에 놓여요. 끌어서 옮기고 R 키로 돌려요.</p>
   </section>
-  <section class="card">
-    <h2>3. 공간 치수</h2>
-    <div class="fields">
-      <label class="f">가로 (m)<input id="iW" type="number" step="0.1" min="3" max="60"></label>
-      <label class="f">세로 (m)<input id="iD" type="number" step="0.1" min="3" max="60"></label>
-      <label class="f">천장 높이 (m)<input id="iH" type="number" step="0.1" min="2.2" max="8"></label>
-      <label class="f">입구 위치<select id="iDoor"><option value="bottom">아래쪽 벽</option><option value="top">위쪽 벽</option><option value="left">왼쪽 벽</option><option value="right">오른쪽 벽</option></select></label>
-      <label class="f" style="grid-column:1/-1">입구 중심까지 거리 (m, 위쪽 벽·아래쪽 벽은 왼쪽 끝부터, 왼쪽 벽·오른쪽 벽은 위쪽 끝부터)<input id="iOff" type="number" step="0.1" min="0"></label>
-    </div>
-    <h3>기둥</h3>
-    <ul class="cols" id="cols"></ul>
-    <div class="addcol"><input id="cx" type="number" step="0.1" placeholder="x (m)" aria-label="기둥 x"><input id="cz" type="number" step="0.1" placeholder="z (m)" aria-label="기둥 z"><button id="addCol">추가</button></div>
-    <p class="small">x는 왼쪽 벽에서, z는 위쪽 벽에서 잰 거리입니다. 치수를 바꾸면 자동 배치를 새로 합니다.</p>
-    <p class="small">3D 화면에서 벽을 누르면 창문, 문, 유리문, 폴딩도어, 통유리, 개구부로 바꿀 수 있어요. 입구 문을 눌러 종류를 바꿀 수도 있어요.</p>
-    <div class="row"><button id="relayout">다시 자동 배치</button><button id="reOps">창호 자동 배치</button></div>
-    <h3>잘라낸 영역 (ㄱ자 공간)</h3><ul class="cols" id="cuts"></ul><p class="small">ㄱ자처럼 직사각형이 아닌 공간은 위 도구의 '공간 잘라내기'로 실제 공간이 아닌 부분을 그려 빼세요.</p>
-  </section>
-  <section class="card">
+
+  <section class="card" data-tab="res">
     <h2>배치 결과</h2>
     <div class="stats">
       <div class="big"><div class="v num" id="stSeats">0</div><div class="k" id="stBigK">총 좌석</div></div>
@@ -159,14 +187,10 @@ h3{font-size:14px;margin:14px 0 6px}
       <div><div class="v num"><span id="stPer">–</span><small>m²</small></div><div class="k" id="stPerK">좌석당 면적</div></div>
     </div>
     <p class="warn" id="warn" hidden>이 크기에는 기본 테이블이 들어가지 않습니다. 치수나 입구 위치를 확인해 주세요.</p>
-    <h3>배치도 내려받기</h3>
-    <div class="row" style="margin-top:0" id="saveRow" hidden><button id="saveLayout">이 배치를 리얼픽에 저장</button></div><div class="row"><button id="expPdf">PDF로 저장</button><button id="expPng">이미지(PNG)로 저장</button></div>
-    <p class="small" id="expMsg" aria-live="polite">평면 배치도, 3D 화면, 면적·좌석, 가구 목록이 담겨요. 3D 쪽은 지금 보고 있는 각도로 찍혀요.</p>
-    <h3>가구 추가</h3>
-    <div class="fcats" id="fCats" role="tablist" aria-label="가구 종류"></div><div class="fgrid" id="fGrid"></div><p class="small" style="margin-top:6px">누르면 공간 가운데에 놓여요. 끌어서 옮기고 R 키나 회전 버튼으로 돌리세요.</p>
-    <p class="small" id="sampleNote">예시 공간(12 × 8 m)으로 시작합니다. 자료를 올리면 실제 현장으로 바뀝니다.</p>
   </section>
-  <section class="card" id="revCard"><h2>예상 매출·수익성</h2>
+  <section class="card" id="revCard" data-tab="res"><h2>예상 매출·수익성</h2>
+    <div class="stats" id="revOut"></div>
+    <details class="more"><summary>계산 기준 바꾸기</summary>
     <div class="fields" id="revF">
       <label class="f">객단가 (원)<input id="rvPrice" type="number" step="500" min="0"></label>
       <label class="f">하루 회전 (회)<input id="rvTurn" type="number" step="0.1" min="0"></label>
@@ -174,20 +198,24 @@ h3{font-size:14px;margin:14px 0 6px}
       <label class="f">월 영업일<input id="rvDays" type="number" step="1" min="0" max="31"></label>
       <label class="f">재료 원가율 (%)<input id="rvCost" type="number" step="1" min="0" max="100"></label>
       <label class="f">월세 (만 원)<input id="rvRent" type="number" step="10" min="0"></label>
-      <label class="f">인건비 등 고정비 (만 원/월)<input id="rvFix" type="number" step="10" min="0"></label>
-      <label class="f">인테리어·초기비용 (만 원)<input id="rvInit" type="number" step="100" min="0"></label>
+      <label class="f">고정비 (만 원/월)<input id="rvFix" type="number" step="10" min="0"></label>
+      <label class="f">초기비용 (만 원)<input id="rvInit" type="number" step="100" min="0"></label>
     </div>
-    <div class="stats" id="revOut" style="margin-top:12px"></div>
-    <p class="small" id="revNote">좌석 수 × 이용률 × 회전 × 객단가 × 영업일로 계산한 참고값이에요. 상권·운영에 따라 크게 달라져요.</p>
+    <p class="small" id="revNote">좌석 × 이용률 × 회전 × 객단가 × 영업일로 계산한 참고값이에요.</p>
+    </details>
   </section>
-  <section class="card" id="chkCard"><h2>업종 기본 점검</h2><ul class="chk-l" id="chkList"></ul><p class="small">배치만 보고 하는 참고 점검이에요. 소방·위생·건축 인허가는 전문가 확인이 필요해요.</p></section>
-  <section class="card" id="saveCard"><h2>저장·비교</h2>
-    <div class="row" style="margin-top:0"><input id="svName" placeholder="이름 (예: A안)" aria-label="배치 이름"><button id="svBtn" style="flex:0 0 auto">지금 배치 저장</button></div>
-    <p class="small" id="svMsg">이 브라우저에 저장돼요. 도면 이미지는 저장되지 않아요. 두 개를 체크하면 나란히 비교해요.</p>
+  <section class="card" id="chkCard" data-tab="res"><h2>업종 기본 점검</h2><ul class="chk-l" id="chkList"></ul><p class="small">배치만 보고 하는 참고 점검이에요. 인허가는 전문가 확인이 필요해요.</p></section>
+  <section class="card" data-tab="res"><h2>배치도 내려받기</h2>
+    <div class="row" style="margin-top:0" id="saveRow" hidden><button id="saveLayout">이 배치를 리얼픽에 저장</button></div><div class="row" style="margin-top:0"><button id="expPdf">PDF</button><button id="expPng">이미지(PNG)</button></div>
+    <p class="small" id="expMsg" aria-live="polite">평면도·3D 화면·면적·가구 목록이 담겨요.</p>
+  </section>
+  <section class="card" id="saveCard" data-tab="res"><h2>저장·비교</h2>
+    <div class="row" style="margin-top:0"><input id="svName" placeholder="이름 (예: A안)" aria-label="배치 이름"><button id="svBtn" style="flex:0 0 auto">저장</button></div>
+    <p class="small" id="svMsg">이 브라우저에 저장돼요. 두 개를 체크하면 나란히 비교해요.</p>
     <ul class="saves" id="svList"></ul><div id="cmp" hidden></div>
   </section>
-  <section class="card" id="leaseCard" hidden><h2>계약서 요약</h2><dl class="lease" id="lease"></dl><p class="warn" id="leaseWarn" hidden></p></section>
-  <section class="card" id="noteCard" hidden><h2>AI 현장 메모</h2><ul class="notes" id="obs"></ul><h3 id="advH"></h3><ul class="notes" id="adv"></ul></section>
+  <section class="card" id="leaseCard" data-tab="res" hidden><h2>계약서 요약</h2><dl class="lease" id="lease"></dl><p class="warn" id="leaseWarn" hidden></p></section>
+  <section class="card" id="noteCard" data-tab="res" hidden><h2>AI 현장 메모</h2><ul class="notes" id="obs"></ul><h3 id="advH"></h3><ul class="notes" id="adv"></ul></section>
 </aside>
 </main>
 <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js"></script>
@@ -829,7 +857,8 @@ function layout(){hist=[];$('#undo').disabled=true;wsel=null;let items;
  if(S.design&&!S.design.items.length&&!RES.has(S.concept)&&!S.design.rooms.some(r=>!r.open&&roomKind(r.n)&&!/bath|hall/.test(roomKind(r.n))))items=autoPlan(S.design.rooms.filter(r=>!r.open));
  else if(S.design){frame();S.res=null;const a=furnG.rotation.y,src=RES.has(S.concept)&&S.design.rooms.length?S.design.items.concat(furnishDesign()):S.design.items;items=src.map(i=>{const p=toLocal(i.x,i.z),c=CAT[i.t];return{t:i.t,x:p.x,z:p.z,r:i.deg*Math.PI/180-a,o:c.def?{len:i.len||c.def.len}:undefined}})}else items=autoPlan();restore(items);autoOps();buildRoom();buildInterior();stats();inspect()}
 
-function stats(){const L=serial();let seats=0,units=0;for(const i of L){seats+=seatOf(i);if(TABLES.has(i.t))units++}const a=netArea();
+function stats(){stats0();try{$('#sumSeats').textContent=$('#stSeats').textContent;$('#sumSeatsK').textContent=S.res?($('#stBigK').textContent.startsWith('방')?'방':'원룸'):'석';$('#sumArea').textContent=$('#stArea').textContent;$('#sumPy').textContent=$('#stPy').textContent;$('#sumConcept').textContent=CONCEPTS[S.concept][0]}catch(e){}}
+function stats0(){const L=serial();let seats=0,units=0;for(const i of L){seats+=seatOf(i);if(TABLES.has(i.t))units++}const a=netArea();
  if(S.res){const rs=S.res.rooms,lv=rs.find(r=>/거실/.test(r.n)),bd=rs.filter(r=>/^(안방|침실)/.test(r.n)).length;$('#stSeats').textContent=bd||1;$('#stBigK').textContent=bd?'방 (안방 포함)':'원룸';$('#stArea').textContent=a.toFixed(1);$('#stPy').textContent=(a/3.3058).toFixed(1);$('#stUnits').textContent=rs.filter(r=>r.bath).length;$('#stUnitsK').textContent='욕실';$('#stPer').textContent=lv?((lv.x1-lv.x0)*(lv.z1-lv.z0)).toFixed(1):'–';$('#stPerK').textContent='거실 면적';$('#warn').hidden=true;return}
  $('#stBigK').textContent='총 좌석';$('#stPerK').textContent='좌석당 면적';
  $('#stSeats').textContent=seats;$('#stArea').textContent=a.toFixed(1);$('#stPy').textContent=(a/3.3058).toFixed(1);$('#stUnits').textContent=units;$('#stUnitsK').textContent=UNIT[S.concept]||'테이블';$('#stPer').textContent=seats?(a/seats).toFixed(1):'–';$('#warn').hidden=units>0}
@@ -905,13 +934,14 @@ const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if
 
 /* ---------- 입력 ---------- */
 const chip=([k,v])=>`<button role="radio" data-c="${k}">${v[0]}</button>`,CE=Object.entries(CONCEPTS);$('#chips').innerHTML='<span class="grp">상업 공간</span>'+CE.filter(e=>!RES.has(e[0])).map(chip).join('')+'<span class="grp">주거 공간</span>'+CE.filter(e=>RES.has(e[0])).map(chip).join('');
-function syncChairs(){$$('#chairChips button').forEach(b=>{const on=b.dataset.k===(S.chair||'auto');b.classList.toggle('on',on);b.setAttribute('aria-checked',on)})}
-$('#chairChips').innerHTML=CHAIRS.map(([k,v])=>`<button role="radio" data-k="${k}">${v}</button>`).join('');
-$$('#chairChips button').forEach(b=>b.onclick=()=>{S.chair=b.dataset.k;syncChairs();if(furnG.children.length)restore(serial())});
+function syncChairs(){$('#chairSel').value=S.chair||'auto'}
+$('#chairSel').innerHTML=CHAIRS.map(([k,v])=>`<option value="${k}">${v}</option>`).join('');
+$('#chairSel').onchange=e=>{S.chair=e.target.value;if(furnG.children.length)restore(serial())};
+$$('.ptabs button').forEach(b=>b.onclick=()=>{const p=$('.panel');p.dataset.tab=b.dataset.t;$$('.ptabs button').forEach(x=>{const on=x===b;x.classList.toggle('on',on);x.setAttribute('aria-selected',on)});p.scrollTop=0});
 function syncChips(){syncChairs();$$('#chips button').forEach(b=>{const on=b.dataset.c===S.concept;b.classList.toggle('on',on);b.setAttribute('aria-checked',on)});$('#cInfo').textContent=CONCEPTS[S.concept][1]}
 $$('#chips button').forEach(b=>b.onclick=()=>{S.concept=b.dataset.c;S.design=null;S.dWalls=[];syncChips();buildRoom();layout();fCat=null;paintFurn()});
 let fCat=null;const fDim=c=>c.w?`${c.w}×${c.d} m`:`길이 조절 · 깊이 ${c.d} m`;
-function paintFurn(){if(!fCat)fCat=RES.has(S.concept)?'living':S.concept==='office'?'office':'seat';
+function paintFurn(){if(!fCat)fCat=RES.has(S.concept)?'living':({office:'office',study:'office',salon:'beauty',conv:'store'})[S.concept]||'seat';
  $('#fCats').innerHTML=FCAT.map(([k,n])=>`<button role="tab" data-fc="${k}" aria-selected="${k===fCat}" class="${k===fCat?'on':''}">${n}</button>`).join('');
  const g=FCAT.find(x=>x[0]===fCat);$('#fGrid').innerHTML=g[2].filter(k=>CAT[k]).map(k=>`<button data-ft="${k}"><b>${CAT[k].n}</b><span>${fDim(CAT[k])}</span></button>`).join('')}
 $('#fCats').onclick=e=>{const b=e.target.closest('[data-fc]');if(!b)return;fCat=b.dataset.fc;paintFurn()};
