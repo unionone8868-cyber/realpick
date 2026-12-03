@@ -71,6 +71,7 @@ export async function run(o) {
     const ac = r.autoClear; r.autoClear = false; dq.render(r); r.autoClear = ac;
   };
   if (o.dbg === 'plain') pt.renderToCanvasCallback = (t, r, q) => { const ac = r.autoClear; r.autoClear = false; q.render(r); r.autoClear = ac; };
+  window.__pt = pt; window.__ptT0 = performance.now();
   pt.setScene(scene, camera);
 
   let stop = false, raf = 0;
