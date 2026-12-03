@@ -281,11 +281,24 @@ function matKind(c,o){if(o.transparent||o.emissive||o.map||o.plain||(o.metalness
  if(h.s<.14&&h.l>=.42&&h.l<=.8)return 'steel';
  if(h.s>=.3&&h.l>=.15&&h.l<=.75)return 'fabric';return null}
 /* 흰 세로 판넬 벽(1.2m 폭에 판 4장) */
-let PNL=null;function panelTex(){if(PNL)return PNL;const W=1024,H=256,c=document.createElement('canvas'),n=document.createElement('canvas');c.width=n.width=W;c.height=n.height=H;const x=c.getContext('2d'),y=n.getContext('2d');
- x.fillStyle='#f6f5f1';x.fillRect(0,0,W,H);y.fillStyle='rgb(128,128,255)';y.fillRect(0,0,W,H);const P=W/4;
- for(let i=0;i<=4;i++){const g=i*P;x.fillStyle='rgba(60,55,50,.55)';x.fillRect(g-3,0,6,H);const gr=x.createLinearGradient(g+3,0,g+40,0);gr.addColorStop(0,'rgba(0,0,0,.10)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(g+3,0,40,H);x.fillStyle='rgba(255,255,255,.7)';x.fillRect(g-6,0,3,H);
-  y.fillStyle='rgb(40,128,235)';y.fillRect(g-6,0,4,H);y.fillStyle='rgb(215,128,235)';y.fillRect(g+2,0,4,H)}
- const t=new THREE.CanvasTexture(c),tn=new THREE.CanvasTexture(n);for(const k of[t,tn]){k.wrapS=k.wrapT=THREE.RepeatWrapping;k.repeat.set(1/1.2,1);k.anisotropy=8}t.encoding=THREE.sRGBEncoding;return PNL=[t,tn]}
+const PNL={};function panelTex(kind='vpanel'){if(PNL[kind])return PNL[kind];let rnd=11;const rr=()=>(rnd=(rnd*9301+49297)%233280)/233280;
+ const c=document.createElement('canvas'),n=document.createElement('canvas');let W=1024,H=256,rx=1/1.2,ry=1;
+ if(kind==='brick'){H=512;rx=1;ry=2}else if(kind==='dslat'){W=512;H=1024;rx=1;ry=1/1.2}
+ c.width=n.width=W;c.height=n.height=H;const x=c.getContext('2d'),y=n.getContext('2d');y.fillStyle='rgb(128,128,255)';y.fillRect(0,0,W,H);
+ if(kind==='vpanel'){x.fillStyle='#f6f5f1';x.fillRect(0,0,W,H);const P=W/4;
+  for(let i=0;i<=4;i++){const g=i*P;x.fillStyle='rgba(60,55,50,.55)';x.fillRect(g-3,0,6,H);const gr=x.createLinearGradient(g+3,0,g+40,0);gr.addColorStop(0,'rgba(0,0,0,.10)');gr.addColorStop(1,'rgba(0,0,0,0)');x.fillStyle=gr;x.fillRect(g+3,0,40,H);x.fillStyle='rgba(255,255,255,.7)';x.fillRect(g-6,0,3,H);
+   y.fillStyle='rgb(40,128,235)';y.fillRect(g-6,0,4,H);y.fillStyle='rgb(215,128,235)';y.fillRect(g+2,0,4,H)}}
+ else if(kind==='brick'){/* 1m x 0.5m: 벽돌 230x70mm, 줄눈 10mm */x.fillStyle='#d9d3c9';x.fillRect(0,0,W,H);const bw=W*.24,bh=H*.16,mj=W*.01;
+  for(let r=0;r*bh<H+1;r++){const off=r%2?bw/2:0;for(let k=-1;k*bw<W+bw;k++){const X=k*bw+off+mj/2,Y=r*bh+mj/2,ww=bw-mj,hh=bh-mj,t=rr();
+   const cols=['#9a5a45','#a86a50','#8a4f3c','#ad7358','#86513f','#9e6650'];x.fillStyle=cols[Math.floor(t*cols.length)];x.fillRect(X,Y,ww,hh);
+   for(let s2=0;s2<40;s2++){x.fillStyle=`rgba(${rr()<.5?0:255},${rr()<.5?0:240},${rr()<.5?0:220},${.04+rr()*.06})`;x.fillRect(X+rr()*ww,Y+rr()*hh,2+rr()*6,1+rr()*3)}
+   x.fillStyle='rgba(255,255,255,.10)';x.fillRect(X,Y,ww,2);x.fillStyle='rgba(0,0,0,.18)';x.fillRect(X,Y+hh-2,ww,2);
+   y.fillStyle='rgb(128,200,240)';y.fillRect(X,Y,ww,2);y.fillStyle='rgb(128,60,240)';y.fillRect(X,Y+hh-2,ww,2);y.fillStyle='rgb(60,128,240)';y.fillRect(X,Y,2,hh);y.fillStyle='rgb(200,128,240)';y.fillRect(X+ww-2,Y,2,hh)}}}
+ else if(kind==='dslat'){/* 짙은 원목 가로 루버: 판 120mm, 틈 8mm (1.2m 높이에 판 10장) */x.fillStyle='#1d1612';x.fillRect(0,0,W,H);const sh=H/10,gp=H*.0067;
+  for(let r=0;r<10;r++){const Y=r*sh+gp/2,hh=sh-gp,t=rr();const base=[[74,50,34],[82,56,38],[66,45,31],[88,61,42]][Math.floor(t*4)];x.fillStyle=`rgb(${base})`;x.fillRect(0,Y,W,hh);
+   for(let s2=0;s2<70;s2++){const yy=Y+rr()*hh;x.fillStyle=`rgba(${rr()<.5?20:140},${rr()<.5?12:100},${rr()<.5?8:70},${.08+rr()*.12})`;x.fillRect(0,yy,W,1+rr()*2)}
+   x.fillStyle='rgba(255,230,200,.12)';x.fillRect(0,Y,W,2);x.fillStyle='rgba(0,0,0,.35)';x.fillRect(0,Y+hh-3,W,3);y.fillStyle='rgb(128,210,240)';y.fillRect(0,Y,W,3);y.fillStyle='rgb(128,50,240)';y.fillRect(0,Y+hh-3,W,3)}}
+ const t=new THREE.CanvasTexture(c),tn=new THREE.CanvasTexture(n);for(const k of[t,tn]){k.wrapS=k.wrapT=THREE.RepeatWrapping;k.repeat.set(rx,ry);k.anisotropy=8}t.encoding=THREE.sRGBEncoding;return PNL[kind]=[t,tn]}
 /* 벽 위쪽으로 갈수록 살짝 어둡게: 천장 조명 아래 벽처럼 */
 function wallShade(m){m.onBeforeCompile=sh=>{sh.vertexShader=sh.vertexShader.replace('#include <common>','#include <common>\nvarying float vWY;').replace('#include <begin_vertex>','#include <begin_vertex>\nvWY=(modelMatrix*vec4(transformed,1.0)).y;');
  sh.fragmentShader=sh.fragmentShader.replace('#include <common>','#include <common>\nvarying float vWY;').replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb*=mix(1.0,.84,smoothstep(.9,3.4,vWY))*mix(.94,1.0,smoothstep(.0,.6,vWY));')};m.customProgramCacheKey=()=>'wallShade'}
@@ -300,7 +313,7 @@ const MC={},M=(c,o={})=>{const k=c+JSON.stringify(o);if(MC[k])return MC[k];const
  if(kind==='wood')Promise.all([dtex('vgrain',1),dtex('vgrain_n')]).then(([a,n])=>{if(a){m.map=a;if(n){m.normalMap=n;m.normalScale=new THREE.Vector2(.35,.35)}m.needsUpdate=true}});
  if(kind==='fabric')Promise.all([dtex('linen',1),dtex('linen_n')]).then(([a,n])=>{if(a){m.map=a;if(n){m.normalMap=n;m.normalScale=new THREE.Vector2(.6,.6)}m.needsUpdate=true}});
  if(o.plaster)wallShade(m);
- if(o.panel){const[t,tn]=panelTex();m.map=t;m.normalMap=tn;m.normalScale=new THREE.Vector2(.8,.8);m.roughness=.6}
+ if(o.panel){const[t,tn]=panelTex(o.panel===1?'vpanel':o.panel);m.map=t;m.normalMap=tn;m.normalScale=new THREE.Vector2(.8,.8);m.roughness=o.panel==='brick'?.9:.6;m.color.set('#ffffff')}
  else if(o.plaster)Promise.all([dtex('plaster',1),dtex('plaster_n')]).then(([a,n])=>{if(a){a.repeat.set(.6,.6);m.map=a;if(n){n.repeat.set(.6,.6);m.normalMap=n;m.normalScale=new THREE.Vector2(.4,.4)}m.needsUpdate=true}});
  if(kind==='steel')dtex('brushed_n').then(n=>{if(n){m.normalMap=n;m.normalScale=new THREE.Vector2(.25,.25);m.needsUpdate=true}});
  return MC[k]=m};
@@ -701,7 +714,7 @@ let POOLM=null;function poolMat(){if(POOLM)return POOLM;const c=document.createE
 function drawWall(g,w,h,col,th,list){const fr='#2f3338',base=w.h?0:-Math.PI/2;
  const tag=(m,ud)=>{m.traverse(x=>{if(x.isMesh){x.userData=ud;list.push(x)}})};
  const IN={top:[1],bottom:[-1],left:[1],right:[-1]}[w.side]||[1,-1];
- const seg=(p,q,y0,y1,c,o,ud,tk=th)=>{y1=Math.min(y1,h);if(q-p<.005||y1-y0<.005)return;const wo=o||(w.panel?{plaster:1,panel:1}:{plaster:1}),m=w.h?box(g,q-p,y1-y0,tk,c,(p+q)/2,y0,w.c,wo):box(g,tk,y1-y0,q-p,c,w.c,y0,(p+q)/2,wo);if(!o&&y1-y0>1.6)m.castShadow=false;tag(m,ud);
+ const seg=(p,q,y0,y1,c,o,ud,tk=th)=>{y1=Math.min(y1,h);if(q-p<.005||y1-y0<.005)return;const wo=o||(w.panel?{plaster:1,panel:w.panel}:{plaster:1}),m=w.h?box(g,q-p,y1-y0,tk,c,(p+q)/2,y0,w.c,wo):box(g,tk,y1-y0,q-p,c,w.c,y0,(p+q)/2,wo);if(!o&&y1-y0>1.6)m.castShadow=false;tag(m,ud);
   if(y0<.001&&!(o&&o.transparent)&&q-p>.08){/* 걸레받이 + 벽 밑 그늘 */const bb=w.h?box(g,q-p,.07,tk+.016,'#e9e6e0',(p+q)/2,0,w.c,{plain:1,roughness:.5}):box(g,tk+.016,.07,q-p,'#e9e6e0',w.c,0,(p+q)/2,{plain:1,roughness:.5});bb.castShadow=false;tag(bb,ud);
    for(const sd of IN){const k=.42,pl=new THREE.Mesh(new THREE.PlaneGeometry(w.h?q-p:k,w.h?k:q-p).rotateX(-Math.PI/2),aoMat(w.h?(sd>0?'s':'n'):(sd>0?'e':'w')));pl.position.set(w.h?(p+q)/2:w.c+sd*(tk/2+k/2),.003,w.h?w.c+sd*(tk/2+k/2):(p+q)/2);pl.renderOrder=1;g.add(pl)}}if(y1>=h-.001&&!(o&&o.transparent)){const cp=w.h?box(g,q-p,.012,tk+.004,'#3d424a',(p+q)/2,y1,w.c):box(g,tk+.004,.012,q-p,'#3d424a',w.c,y1,(p+q)/2);cp.castShadow=false;tag(cp,ud)}};
  const panels=(p,q,y0,y1,n,zig,ud,dark)=>{const cut=y1>h+.001;y1=Math.min(y1,h);const H=y1-y0;if(H<.05)return;const L=q-p,u=L/n,FR=dark?'#3a3f46':'#dfe4ea',GL=dark?{transparent:true,opacity:.26,roughness:.03,metalness:.2,envMapIntensity:1.6}:{transparent:true,opacity:.5,roughness:.05,metalness:.1,envMapIntensity:1.2};
@@ -717,7 +730,7 @@ function drawWall(g,w,h,col,th,list){const fr='#2f3338',base=w.h?0:-Math.PI/2;
   for(let i=0;i<n;i++){const pg=new THREE.Group(),m=p+u*(i+.5);pg.position.set(w.h?m:w.c,y0,w.h?w.c:m);pg.rotation.y=base+(zig?(i%2?.2:-.2):0);box(pg,u-.04,H-.06,.02,dark?'#b9d3e3':'#a9cdf2',0,.03,0,GL);box(pg,.035,H,.06,FR,-u/2+.0175,0,0);box(pg,.035,H,.06,FR,u/2-.0175,0,0);box(pg,u,.035,.06,FR,0,0,0);box(pg,u,.035,.06,FR,0,H-.035,0);g.add(pg);tag(pg,ud)}};
  const ops=w.ops.map(o=>({o,p:o.s-o.w/2,q:o.s+o.w/2})).sort((x,y)=>x.p-y.p);
  let cur=w.a;for(const x of ops){seg(cur,Math.max(cur,x.p),0,h,col,undefined,{w});cur=Math.max(cur,x.q)}seg(cur,w.b,0,h,col,undefined,{w});
- for(const{o,p,q}of ops){if(o.t==='void')continue;const T=OP[o.t],ud={w,op:o},L=q-p,shop=w.ops.some(x=>x.t==='curtain')&&/glassdoor|autodoor/.test(o.t);if(T.top<h){if(shop)panels(p,q,T.top,h,1,0,ud,1);else seg(p,q,T.top,h,col,undefined,ud)}
+ for(const{o,p,q}of ops){if(o.t==='void')continue;const T=OP[o.t],ud={w,op:o},L=q-p,shop=w.ops.some(x=>x.t==='curtain')&&/glassdoor|autodoor/.test(o.t),arch=o.t==='door'&&!S.res&&ARCHC.has(S.concept)&&L<=1.3&&h>=2.3,aTop=arch?Math.min(h-.08,2.1+L*.32):0;if(arch){if(aTop<h)seg(p,q,aTop,h,col,undefined,ud)}else if(T.top<h){if(shop)panels(p,q,T.top,h,1,0,ud,1);else seg(p,q,T.top,h,col,undefined,ud)}
   if(o.t==='window'){seg(p,q,0,.9,col,undefined,ud);const sl=w.h?box(g,q-p+.06,.04,th+.1,'#e2ddd4',(p+q)/2,.9,w.c):box(g,th+.1,.04,q-p+.06,'#e2ddd4',w.c,.9,(p+q)/2);tag(sl,ud);panels(p,q,.94,2.1,Math.max(1,Math.round(L/1.2)),0,ud)}
   else if(o.t==='curtain'){panels(p,q,0,h,Math.max(1,Math.round(L/1.2)),0,ud,1);const sb=w.h?box(g,q-p,.1,th+.02,'#3a3f46',(p+q)/2,0,w.c,STEEL):box(g,th+.02,.1,q-p,'#3a3f46',w.c,0,(p+q)/2,STEEL);sb.castShadow=false;tag(sb,ud)}
   else if(o.t==='glassdoor'||o.t==='autodoor'){const H=Math.min(2.2,h),AL='#4a4f57',GL2={transparent:true,opacity:.32,roughness:.05,metalness:.15,envMapIntensity:1.2},cut=h<2.2;
@@ -728,6 +741,18 @@ function drawWall(g,w,h,col,th,list){const fr='#2f3338',base=w.h?0:-Math.PI/2;
    else{const G=mk(p),u=L/2,gap=Math.min(.35,L*.12);const A=new THREE.Group();A.position.x=-gap/2;leaf(A,0,u,1,false,.035);const B=new THREE.Group();B.position.x=L+gap/2;leaf(B,0,u,-1,false,-.035);G.add(A,B);
     const rl=box(G,L,.012,.1,'#3a3d42',L/2,0,0);rl.castShadow=false;if(!cut){box(G,L+.12,.24,.2,AL,L/2,2.2,0,STEEL);box(G,.12,.03,.02,'#e0533d',L/2,2.26,.105,{emissive:'#7a1d10'})}tag(G,ud)}}
   else if(o.t==='folding'){panels(p,q,0,2.4,Math.max(2,Math.round(L/.8)),1,ud)}
+  else if(arch){/* 아치형 원목 문: 문틀·문짝 윗부분을 반원으로, 반원 바깥은 벽으로 메움 */
+   const r=L/2,spr=aTop-r,jw=.05,dd=th+.03,G=new THREE.Group();G.position.set(w.h?p:w.c,0,w.h?w.c:p);G.rotation.y=base;g.add(G);
+   const ext=(sh,d,c,o)=>{const ge=new THREE.ExtrudeGeometry(sh,{depth:d,bevelEnabled:false,curveSegments:24});ge.translate(0,0,-d/2);const m=new THREE.Mesh(ge,M(c,o));m.castShadow=m.receiveShadow=true;return m};
+   const sp=new THREE.Shape();sp.moveTo(0,aTop+.001);sp.lineTo(0,spr);sp.absarc(r,spr,r,Math.PI,0,true);sp.lineTo(L,aTop+.001);sp.lineTo(0,aTop+.001);G.add(ext(sp,th,col,{plaster:1}));
+   const ring=new THREE.Shape();ring.moveTo(0,0);ring.lineTo(0,spr);ring.absarc(r,spr,r,Math.PI,0,true);ring.lineTo(L,0);ring.lineTo(L-jw,0);ring.lineTo(L-jw,spr);ring.absarc(r,spr,r-jw,0,Math.PI,false);ring.lineTo(jw,0);ring.lineTo(0,0);
+   G.add(ext(ring,dd,'#f2f0eb',{plain:1,roughness:.45}));tag(G,ud);
+   const ll=L-2*jw-.01,lr=ll/2,ls=new THREE.Shape();ls.moveTo(0,.01);ls.lineTo(ll,.01);ls.lineTo(ll,spr);ls.absarc(lr,spr,lr,0,Math.PI,false);ls.lineTo(0,.01);
+   const win=new THREE.Path();win.absarc(lr,spr+.02,lr*.55,0,Math.PI*2,false);ls.holes.push(win);
+   const lg=new THREE.Group(),leaf=ext(ls,.045,'#b08658',{roughness:.5});lg.add(leaf);const gl=new THREE.Mesh(new THREE.CircleGeometry(lr*.55,32),M('#cfe0ea',{transparent:true,opacity:.35,roughness:.05}));gl.position.set(lr,spr+.02,0);lg.add(gl);
+   const rim=new THREE.Mesh(new THREE.TorusGeometry(lr*.55,.012,8,40),M('#b9a17a',STEEL));rim.position.copy(gl.position);lg.add(rim);
+   for(const sd of[-.035,.035])box(lg,.13,.018,.018,'#c9a86a',ll-.12,1.0,sd,STEEL);
+   lg.position.set(w.h?p+jw+.005:w.c,0,w.h?w.c:p+jw+.005);const inn=w.inward||1;lg.rotation.y=w.h?-1.1*inn:-Math.PI/2+1.1*inn;g.add(lg);tag(lg,ud)}
   else if(o.t==='door'){const dh=Math.min(2.1,h),FC='#f2f0eb',jw=.045,dd=th+.03;for(const x of[p+jw/2,q-jw/2]){const j=w.h?box(g,jw,dh,dd,FC,x,0,w.c,{plain:1,roughness:.45}):box(g,dd,dh,jw,FC,w.c,0,x,{plain:1,roughness:.45});tag(j,ud)}if(h>dh+.02){const hd=w.h?box(g,q-p,jw,dd,FC,(p+q)/2,dh-jw,w.c,{plain:1,roughness:.45}):box(g,dd,jw,q-p,FC,w.c,dh-jw,(p+q)/2,{plain:1,roughness:.45});tag(hd,ud)}
    const lg=new THREE.Group(),ll=L-.1;box(lg,ll,dh-.06,.04,'#b08658',ll/2,.01,0,{roughness:.5});for(const sd of[-.03,.03]){box(lg,.13,.018,.018,'#c9ccd0',ll-.14,1.0,sd,STEEL)}lg.position.set(w.h?p+.05:w.c,0,w.h?w.c:p+.05);const inn=w.inward||1;lg.rotation.y=w.h?-1.1*inn:-Math.PI/2+1.1*inn;g.add(lg);tag(lg,ud)}
   else if(o.t==='open'){const f=box(g,w.h?L:th+.02,.01,w.h?th+.02:L,'#9c8f80',w.h?(p+q)/2:w.c,0,w.h?w.c:(p+q)/2);f.castShadow=false;tag(f,ud)}}}
@@ -751,7 +776,7 @@ function buildRoom(){clearG(roomG);const{W,D,H}=S,{off}=frame();
  if(S.planURL&&S.showPlan){if(!planTex||planTex._url!==S.planURL){planTex=new THREE.TextureLoader().load(S.planURL);planTex.encoding=THREE.sRGBEncoding;planTex._url=S.planURL}{const b=S.planBox;if(b){planTex.repeat.set(b.x1-b.x0,b.y1-b.y0);planTex.offset.set(b.x0,1-b.y1)}else{planTex.repeat.set(1,1);planTex.offset.set(0,0)}planTex.needsUpdate=true}fm=new THREE.MeshStandardMaterial({map:planTex,roughness:.95})}
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,D).rotateX(-Math.PI/2),fm);fl.position.set(W/2,0,D/2);fl.receiveShadow=true;roomG.add(fl);
  if(!(S.planURL&&S.showPlan)){const pts=[];for(let x=1;x<W;x++)pts.push(x,.004,0,x,.004,D);for(let z=1;z<D;z++)pts.push(0,.004,z,W,.004,z);const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));roomG.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.05})))}
- const h=S.high?H:LOWH,dw=S.entry.w;WMe=[];S.ext={};S._face=faceSig();const BK={bottom:'top',top:'bottom',left:'right',right:'left'}[S.door];for(const w of extWalls()){S.ext[w.side]=w;w.panel=!S.res&&SHOPFRONT.has(S.concept)&&w.side===BK;const glassy=(w.ops||[]).filter(o=>o.t==='curtain').reduce((a,o)=>a+o.w,0)>=.5*Math.abs(w.b-w.a);drawWall(roomG,w,S.high||(!glassy&&S._face.includes(w.side[0]))?h:Math.max(h,Math.min(H,3)),'#f3f1ec',.15,WMe)}
+ const h=S.high?H:LOWH,dw=S.entry.w;WMe=[];S.ext={};S._face=faceSig();const BK={bottom:'top',top:'bottom',left:'right',right:'left'}[S.door];for(const w of extWalls()){S.ext[w.side]=w;w.panel=!S.res&&w.side===BK?ACCENT[S.concept]||0:0;const glassy=(w.ops||[]).filter(o=>o.t==='curtain').reduce((a,o)=>a+o.w,0)>=.5*Math.abs(w.b-w.a);drawWall(roomG,w,S.high||(!glassy&&S._face.includes(w.side[0]))?h:Math.max(h,Math.min(H,3)),'#f3f1ec',.15,WMe)}
  for(const w of[...S.dWalls,...S.uWalls])drawWall(roomG,w,h,'#ecebe6',.1,WMe);
  drawCuts(h);
  if(!(S.planURL&&S.showPlan)){const n=Math.max(1,Math.round(W/2.4)),m=Math.max(1,Math.round(D/2.4)),inCut=(x,z)=>(S.cut||[]).some(r=>x>Math.min(r.x0,r.x1)-.3&&x<Math.max(r.x0,r.x1)+.3&&z>Math.min(r.z0,r.z1)-.3&&z<Math.max(r.z0,r.z1)+.3);
@@ -874,6 +899,9 @@ function restore(L){select(null);clearG(furnG);L.forEach(place);stats()}
 let hist=[];const pushHist=()=>{hist.push(serial());if(hist.length>60)hist.shift();$('#undo').disabled=false};
 /* 앞면 통유리(쇼윈도) 업종 */
 const SHOPFRONT=new Set(['cafe','pizza','salon','conv','study']);
+/* 업종별 안쪽 포인트 벽 */
+const ARCHC=new Set(['cafe','study','salon','pizza']);
+const ACCENT={cafe:'vpanel',study:'vpanel',salon:'vpanel',pizza:'brick',bbq:'dslat',holdem:'dslat'};
 function autoOps(){if(!S.opsAuto)return;const o={top:[],bottom:[],left:[],right:[]};frame();
  if(S.res){const back={bottom:'top',top:'bottom',left:'right',right:'left'}[S.door],hz=back==='top'||back==='bottom';
   for(const r of S.res.rooms.filter(r=>r.z0<.01&&!r.opensTo&&!r.bath)){const ww=snap(Math.min(r.x1-r.x0-.8,/거실/.test(r.n)?3.2:2));if(ww<.8)continue;const p=furnG.localToWorld(new THREE.Vector3((r.x0+r.x1)/2,0,0));o[back].push({t:'window',w:ww,s:snap(hz?p.x:p.z)})}}
@@ -1378,7 +1406,7 @@ loadModels();
  $('#fiText').textContent=`${k?k+' · ':''}면적 ${a}㎡를 가로 ${S.W} m × 세로 ${S.D} m 직사각형으로 보고 만든 예상 배치예요. 실제 구조와 다를 수 있으니 도면을 올려 AI 분석을 하거나 아래에서 치수·${RES.has(c)?'형태':'업종'}를 바꿔 보세요.`;
  $('#sampleNote').hidden=true})();
 syncChips();syncInputs();buildRoom();layout();setView('persp');
-if(/[?&]debug=1/.test(location.search))window.__sf={restore,cam,ctl,S,furnG,refresh,serial};
+if(/[?&]debug=1/.test(location.search))window.__sf={restore,cam,ctl,S,furnG,refresh,serial,buildRoom};
 }
 </script>
 </body></html>
