@@ -224,5 +224,13 @@ async function packAuctions() {
   }
   await writeJson("auction-samples.json", { updatedAt: nowKST(), samples }, true);
   await writeJson("auctions.json", a, true);
+  // 법원경매 목록도 같은 방식으로 거래 사례를 따로 떼어 둔다
+  const c = await readJson("court-list.json", null);
+  if (c?.items?.length) {
+    const cs = {};
+    for (const it of c.items) { const k = it.compare; if (k?.samples?.length) { cs[it.id] = k.samples; delete k.samples; } else if (k && Array.isArray(k.samples)) delete k.samples; }
+    await writeJson("court-samples.json", { updatedAt: nowKST(), samples: cs }, true);
+    await writeJson("court-list.json", c, true);
+  }
   console.log(`목록 파일 정리: ${(before / 1e6).toFixed(1)}MB → ${(JSON.stringify(a).length / 1e6).toFixed(1)}MB (거래 사례 ${Object.keys(samples).length}건 분리)`);
 }

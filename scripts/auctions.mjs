@@ -78,6 +78,36 @@ export function categoryOf(m, s, title) {
   return null;
 }
 
+/* ───────── 법원경매 (court-auctions.json: scripts/courtauction.mjs가 모은 원자료) ───────── */
+function courtCat(c) {
+  const u = String(c.usage || "");
+  if (/아파트/.test(u)) return "apt";
+  if (/^오피스텔$/.test(u)) return "offi";
+  if (/연립|다세대|빌라/.test(u)) return "rh";
+  if (/단독|다가구/.test(u)) return "sh";
+  if (/공장|창고/.test(u) && !/용지/.test(u)) return "indu";
+  if (c.uc?.[0] === "10000" || LAND_JIMOK[u.trim()]) return "land";
+  if (/근린|상가|사무|업무|숙박|판매|의료|교육|운동|위락|오피스텔/.test(u)) return "nrg";
+  return null;
+}
+export function courtToItems(court, nowDigits = nowKstDigits()) {
+  const today = `${nowDigits.slice(0, 4)}-${nowDigits.slice(4, 6)}-${nowDigits.slice(6, 8)}`;
+  return (court?.items || []).filter(c => c.saleDate && c.saleDate >= today).map(c => {
+    const cat = courtCat(c), land = c.uc?.[0] === "10000";
+    return {
+      id: c.id, src: "court", title: [c.title, c.unit].filter(Boolean).join(" "), addr: c.addr || "", sido: c.sido || "", sgg: c.sgg || "", emd: c.emd || "",
+      sggCd: c.sggCd || null, pnu: null, usage: `${land ? "토지" : "건물"} > ${c.usage || ""}`, cat, jimok: LAND_JIMOK[String(c.jimok || c.usage || "").trim()] || null,
+      share: /지분/.test(`${c.title} ${c.struct || ""}`), bundle: false,
+      landArea: cat === "land" ? c.area : null, bldArea: cat === "land" ? null : c.area,
+      apsl: c.apsl, minp: c.minp, ratio: c.ratio, fails: c.fails || 0, ...(c.fails ? { relist: 1 } : {}),
+      prpt: "법원경매", org: [c.court, c.dept].filter(Boolean).join(" "), method: "매각", status: "입찰준비중",
+      bidStart: `${c.saleDate} ${c.saleTime || "10:00"}`, bidEnd: `${c.saleDate} ${c.saleTime || "10:00"}`, rounds: null, link: null,
+      caseNo: c.caseNo, itemNo: c.item, court: c.court, dept: c.dept, tel: c.tel, place: c.place, struct: c.struct || null,
+      ...(c.la ? { la: c.la, lo: c.lo, geo: "c" } : {})
+    };
+  });
+}
+
 /* ───────── 온비드 ───────── */
 function parseOnbid(body) {
   let d = body?.response ?? body;
@@ -385,6 +415,10 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   if (!rows.length) throw new Error("온비드 응답이 비었어요. " + (errors[0] || "활용신청 승인 여부를 확인하세요."));
   const items = toAuctionItems(rows, sgg);
   log(`  온비드: 회차 ${rows.length}행 → 진행 중 물건 ${items.length}건${errors.length ? ` (오류 ${errors.length}건: ${errors[0]})` : ""}`);
+  // 법원경매 물건도 같은 방법으로 시세를 비교한다 (파일은 따로 저장)
+  let courtN = 0;
+  try { const ci = courtToItems(await readJson("court-auctions.json", null)); courtN = ci.length; items.push(...ci); log(`  법원경매: 물건 ${ci.length}건 합침`); } catch (e) { log("  법원경매 합치기 실패: " + e.message); }
+  const onbidOnly = () => items.filter(it => it.src !== "court");
 
   // 실거래가 캐시: 지난달 이전 자료는 거의 바뀌지 않으므로 한 번 받으면 재사용
   const cache = await readJson("rtms-cache.json", { v: 1, entries: {} });
@@ -427,9 +461,9 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   const pending = tasks.filter(([, , ck]) => !cache.entries[ck]).length, upgradeLeft = Object.values(cache.entries).filter(e => !e.v2).length;
   log(`  실거래가: 호출 ${calls}회, 남은 조회 ${pending}건, 새 형식으로 바꿀 자료 ${upgradeLeft}건${failedApis.size ? `, 사용 못한 자료: ${[...failedApis].map(([c, m]) => `${RTMS[c].label}(${m})`).join(", ")}` : ""}`);
 
-  try { await addOnbidDetails(items, cache, key, { log }); } catch (e) { log("  온비드 상세 실패: " + e.message); }
+  try { await addOnbidDetails(onbidOnly(), cache, key, { log }); } catch (e) { log("  온비드 상세 실패: " + e.message); }
   try { applyPriceIndex(items, await loadPriceIndex(cache, { log }), { log }); } catch (e) { log("  감정가 환산 실패: " + e.message); }
-  try { await addBuildingInfo(items, cache, key, { log }); } catch (e) { log("  건축물대장 실패: " + e.message); }
+  try { await addBuildingInfo(onbidOnly(), cache, key, { log }); } catch (e) { log("  건축물대장 실패: " + e.message); }
   let compared = 0;
   for (const it of items) {
     if (!it.cat || !it.sggCd) { it.compare = it.cat ? { skip: "시군구 코드를 찾지 못했어요" } : null; continue; }
@@ -460,6 +494,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   try {
     const snap = await readJson("grade-snap.json", { items: {} }), day = nowKST().slice(0, 10);
     for (const it of slim) {
+      if (it.src === "court") continue;
       const c = it.compare && !it.compare.skip && !it.compare.pending ? it.compare : null;
       snap.items[it.id] = { d: day, t: String(it.title || "").slice(0, 50), cat: it.cat || null, u: String(it.usage || "").split(" > ").pop(), org: it.org || "",
         apsl: it.apsl || 0, minp: it.minp || 0, fails: it.fails || 0, sh: it.share ? 1 : 0,
@@ -471,12 +506,19 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
     await writeJson("grade-snap.json", snap, true);
   } catch (e) { log("  grade-snap 저장 실패: " + e.message); }
   // 회차별 입찰 일정은 상세 화면에서만 쓰므로 따로 저장 (목록 파일을 가볍게)
+  const courtSlim = slim.filter(it => it.src === "court");
+  if (courtSlim.length || courtN) await writeJson("court-list.json", {
+    source: "대법원 법원경매정보 · 국토교통부 실거래가", updatedAt: nowKST(), count: courtSlim.length,
+    note: "법원경매 물건은 매각기일 기준 앞으로 2주 치입니다. 사건 상세(권리관계·명세서)는 법원경매정보에서 확인하세요.",
+    stats: { items: courtSlim.length, compared: courtSlim.filter(it => it.compare && !it.compare.skip).length }, items: courtSlim
+  }, true);
+  const onbidSlim = slim.filter(it => it.src !== "court");
   await writeJson("auction-rounds.json", { updatedAt: nowKST(), rounds: Object.fromEntries(items.filter(it => it.rounds).map(it => [it.id, it.rounds])) }, true);
   await writeJson("auctions.json", {
     source: "한국자산관리공사 온비드 · 국토교통부 실거래가 (공공데이터포털)", updatedAt: nowKST(),
     note: `주변 시세 추정은 같은 동네·같은 종류의 최근 ${MONTHS}개월 실거래 ㎡당 중앙값에 물건 면적을 곱한 값입니다. 실제 시세나 낙찰가와 다를 수 있습니다.`,
-    stats: { items: items.length, compared, accuracy: acc, skips: items.reduce((m, it) => { const k = it.compare?.skip; if (k) m[k] = (m[k] || 0) + 1; return m; }, {}), rtmsCalls: calls, callsByApi, pending, apiErrors, urlErrors: Object.fromEntries(Object.entries(urlErrors).filter(([c]) => !workingUrl[c])), workingUrl },
-    items: slim
+    stats: { items: onbidSlim.length, compared, accuracy: acc, skips: items.reduce((m, it) => { const k = it.compare?.skip; if (k) m[k] = (m[k] || 0) + 1; return m; }, {}), rtmsCalls: calls, callsByApi, pending, apiErrors, urlErrors: Object.fromEntries(Object.entries(urlErrors).filter(([c]) => !workingUrl[c])), workingUrl },
+    items: onbidSlim
   }, true);
-  log(`auctions.json: 물건 ${items.length}건, 시세 비교 ${compared}건`);
+  log(`auctions.json: 물건 ${onbidSlim.length}건 · court-list.json: ${courtSlim.length}건, 시세 비교 ${compared}건`);
 }
