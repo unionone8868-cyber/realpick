@@ -49,7 +49,10 @@ export async function run(o) {
   dl.position.set(sun[0], sun[1], sun[2]); dl.target.position.set(sun[3], sun[4], sun[5]); scene.add(dl, dl.target);
 
   const camera = new THREE.PerspectiveCamera(cam.fov, width / height, .05, 500);
-  camera.position.fromArray(cam.pos); camera.quaternion.fromArray(cam.quat); camera.updateMatrixWorld();
+  camera.position.fromArray(cam.pos); camera.quaternion.fromArray(cam.quat);
+  if (o.dbg && o.dbg.includes('small')) { gltf.scene.scale.setScalar(.25); camera.position.multiplyScalar(.25); dl.position.multiplyScalar(.25); dl.target.position.multiplyScalar(.25); camera.near = .01; camera.updateProjectionMatrix(); }
+  if (o.dbg && o.dbg.includes('big')) { gltf.scene.scale.setScalar(4); camera.position.multiplyScalar(4); camera.far = 2000; camera.updateProjectionMatrix(); }
+  camera.updateMatrixWorld();
 
   const pt = new WebGLPathTracer(renderer);
   pt.tiles.set(o.tiles || 2, o.tiles || 2);
