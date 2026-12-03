@@ -211,7 +211,7 @@ details.more{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}d
   </section>
   <section class="card" id="saveCard" data-tab="res"><h2>저장·비교</h2>
     <div class="row" style="margin-top:0"><input id="svName" placeholder="이름 (예: A안)" aria-label="배치 이름"><button id="svBtn" style="flex:0 0 auto">저장</button></div>
-    <p class="small" id="svMsg">이 브라우저에 저장돼요. 두 개를 체크하면 나란히 비교해요.</p>
+    <p class="small" id="svMsg"></p>
     <ul class="saves" id="svList"></ul><div id="cmp" hidden></div>
   </section>
   <section class="card" id="leaseCard" data-tab="res" hidden><h2>계약서 요약</h2><dl class="lease" id="lease"></dl><p class="warn" id="leaseWarn" hidden></p></section>
@@ -717,7 +717,7 @@ function drawHL(){if(hl){hl.parent&&hl.parent.remove(hl);hl.geometry.dispose();h
 
 function buildRoom(){clearG(roomG);const{W,D,H}=S,{off}=frame();
  let fm=floorMat(floorKind(),W,D);
- if(S.planURL&&S.showPlan){if(!planTex||planTex._url!==S.planURL){planTex=new THREE.TextureLoader().load(S.planURL);planTex.encoding=THREE.sRGBEncoding;planTex._url=S.planURL}fm=new THREE.MeshStandardMaterial({map:planTex,roughness:.95})}
+ if(S.planURL&&S.showPlan){if(!planTex||planTex._url!==S.planURL){planTex=new THREE.TextureLoader().load(S.planURL);planTex.encoding=THREE.sRGBEncoding;planTex._url=S.planURL}{const b=S.planBox;if(b){planTex.repeat.set(b.x1-b.x0,b.y1-b.y0);planTex.offset.set(b.x0,1-b.y1)}else{planTex.repeat.set(1,1);planTex.offset.set(0,0)}planTex.needsUpdate=true}fm=new THREE.MeshStandardMaterial({map:planTex,roughness:.95})}
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,D).rotateX(-Math.PI/2),fm);fl.position.set(W/2,0,D/2);fl.receiveShadow=true;roomG.add(fl);
  if(!(S.planURL&&S.showPlan)){const pts=[];for(let x=1;x<W;x++)pts.push(x,.004,0,x,.004,D);for(let z=1;z<D;z++)pts.push(0,.004,z,W,.004,z);const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));roomG.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.05})))}
  const h=S.high?H:LOWH,dw=S.entry.w;WMe=[];S.ext={};for(const w of extWalls()){S.ext[w.side]=w;drawWall(roomG,w,h,'#f3f1ec',.15,WMe)}
@@ -1009,7 +1009,7 @@ async function addFiles(k,files){files=[...files];const pdfs=files.filter(f=>f.t
   for(const p of pdfs){try{const r=await pdfToImages(p,max);imgs.push(...r.imgs);if(r.pages>max)cut=Math.max(cut,r.pages)}catch(e){bad++}}
   showMsg(bad?'PDF를 읽지 못했어요. 암호가 걸려 있거나 손상된 파일인지 확인해 주세요.':cut?`PDF가 ${cut}쪽이라 앞 ${max}쪽만 읽었어요.`:'',!bad)}
  if(!imgs.length)return;
- if(k==='plan'){S.plan=imgs[0];if(S.planURL)URL.revokeObjectURL(S.planURL);S.planURL=URL.createObjectURL(imgs[0]);S.showPlan=true;buildRoom()}else S[k]=S[k].concat(imgs).slice(0,8);
+ if(k==='plan'){S.plan=imgs[0];if(S.planURL)URL.revokeObjectURL(S.planURL);S.planURL=URL.createObjectURL(imgs[0]);S.planBox=null;S.showPlan=true;buildRoom()}else S[k]=S[k].concat(imgs).slice(0,8);
  const th=$(`.drop[data-k="${k}"] .thumbs`);th.innerHTML='';for(const f of k==='plan'?[S.plan]:S[k]){const im=document.createElement('img');im.alt='';im.src=URL.createObjectURL(f);th.appendChild(im)}$('#sampleNote').hidden=true}
 $$('.drop').forEach(d=>{const k=d.dataset.k,inp=d.querySelector('input');inp.onchange=()=>{const fs=[...inp.files];inp.value='';addFiles(k,fs)};d.addEventListener('dragover',e=>{e.preventDefault();d.classList.add('over')});d.addEventListener('dragleave',()=>d.classList.remove('over'));d.addEventListener('drop',e=>{e.preventDefault();d.classList.remove('over');addFiles(k,[...e.dataTransfer.files])})});
 
@@ -1077,7 +1077,7 @@ $('#aiBtn').onclick=async()=>{if(!sample&&!keyMode)return;if(keyMode&&!CFG.aiPro
 "lease":{"address":"","area_m2":숫자|null,"deposit":"","rent":"","use":"","term":""}|null,
 "observations":["현장 사진·도면에서 확인한 사실 3~5개, 각 한 문장(창, 배관, 전기, 바닥, 천장, 기둥 등)"],
 "advice":["${cn} 배치·공사 시 이 현장에서 특히 챙길 점 3~4개, 각 한 문장"],
-"confidence":"high|medium|low"${hasL?`,
+"confidence":"high|medium|low"${hasP?`,"plan_bbox":{"x0":숫자,"y0":숫자,"x1":숫자,"y1":숫자},"concept_guess":"업종 키"`:''}${hasL?`,
 "layout":{"items":[{"type":"가구 종류","x_m":숫자,"z_m":숫자,"rot_deg":0|90|180|270,"len_m":숫자|null}],
  "rooms":[{"name":"안방","closed":true,"x0_m":숫자,"z0_m":숫자,"x1_m":숫자,"z1_m":숫자,"door":{"wall":"top|bottom|left|right","offset_m":숫자}|null}],
  "walls":[{"x0_m":숫자,"z0_m":숫자,"x1_m":숫자,"z1_m":숫자,"door_at_m":숫자|null}],
@@ -1089,7 +1089,11 @@ ${hasP?`도면이 있으므로 layout의 rooms·walls·openings를 도면 그대
 - openings: 바깥벽의 창(얇은 겹선 표시)과 문. 주 출입구(현관문)는 entrance에.
 - outside: 바깥 테두리를 직사각형으로 잡았을 때 실제 공간이 아닌 부분(ㄱ자로 들어간 곳, 건물 밖 계단·마당 등)을 직사각형으로. 직사각형 공간이면 [].
 - 예시: 위쪽 칸 치수가 3950·3172·2918이고 전체가 10270×7574인 도면이면 width_m 10.27, depth_m 7.57이고, 첫 칸 방의 x 범위는 0~3.95, 둘째 칸은 3.95~7.12, 셋째 칸은 7.12~10.27처럼 치수를 더한 경계를 그대로 씁니다. 왼쪽 칸 치수 2907·1550·3173이면 z 경계는 2.91, 4.46입니다.
-- items: 도면에 그려진 가구·설비만(침대, 소파, 변기, 세면대, 욕조, 싱크대, 가스레인지, TV 등) 그려진 위치·방향 그대로. 그려지지 않은 가구는 넣지 마세요(빈 방은 리얼픽이 자동으로 채웁니다).
+- items: 도면에 그려진 가구·설비를 하나도 빠짐없이 하나씩(테이블, 의자 묶음, 카운터, 진열대, 주방 기구 하나하나, 변기, 세면대, 침대, 소파 등). 그려진 위치·크기·방향 그대로. 그려지지 않은 가구는 넣지 마세요(빈 공간만 리얼픽이 자동으로 채웁니다). 이 배치가 실제 도면과 얼마나 똑같은지가 가장 중요합니다.
+  type은 다음 중 하나만: ${Object.entries(CAT).map(([k,c])=>k+'='+c.n+(c.w?'('+c.w+'×'+c.d+'m)':'(길이 len_m, 깊이 '+c.d+'m)')).join(', ')}. 의자는 따로 넣지 말고 테이블 종류로 고르세요(의자 2개 붙은 작은 테이블=table2, 4개=table4, 원형 4인=round4, 6인=table6, 높은 의자가 붙은 바 테이블=hightable). 카운터 길이가 그려져 있으면 len_m에. 주방 기구는 각각 따로: 가스렌지·화구=range, 작업대=worktable, 싱크대=ksink, 냉장고=fridge, 식기세척기=dishwasher, 유리문 냉장고=showcase, 선반=shelf, 튀김기=fryer, 제빙기=icemaker, 손 세정대=handsink, 커피머신=espresso. kitchen(통합 주방 라인)은 쓰지 마세요. 변기 칸=toiletbooth.
+  x_m,z_m은 가구 중심(바깥 전체 치수 기준 좌표). rot_deg: 가구 앞면(사람이 앉거나 서는 쪽)이 향하는 방향. 0=아래(+z), 90=오른쪽, 180=위, 270=왼쪽. 벽에 붙는 가구는 등이 벽에 닿게.
+- plan_bbox: 이미지 안에서 바깥 전체 치수(width_m×depth_m)에 해당하는 건물 바깥선 사각형의 위치를 이미지 가로·세로에 대한 비율(0~1)로 {"x0":왼쪽,"y0":위,"x1":오른쪽,"y1":아래}. 제목란·범례·치수선 바깥 여백은 빼고 벽 바깥선 기준.
+- concept_guess: 도면 글씨(HALL, KITCHEN, 방 이름 등)와 가구로 본 실제 용도. 다음 중 하나: ${Object.keys(CONCEPTS).join('|')}.
 `:''}${hasD?`인테리어 시안이 있으므로 layout을 꼭 채우세요. 시안·스케치에 그려지고 글씨로 적힌 것은 하나도 빠뜨리지 말고, 적힌 이름 그대로의 종류로, 그려진 위치와 크기 그대로 옮기세요. 임의로 가구를 더하거나 배치를 바꾸지 마세요. 시안이 비스듬한 3D 그림이면 바닥 평면으로 펴서 위치를 추정하고, 그림에 적힌 치수(예: 1286 x 828은 cm)를 width_m·depth_m에 쓰세요.
 - items: 시안의 가구를 하나씩. type은 다음 중 하나만: ${Object.entries(CAT).map(([k,c])=>k+'='+c.n+(c.w?'('+c.w+'×'+c.d+'m)':'(길이 len_m, 깊이 '+c.d+'m)')).join(', ')}. x_m,z_m은 가구 중심. 길이가 있는 가구는 그림에 그려진 길이를 len_m에. 주방 기구는 각각 따로: 가스렌지·화구=range, 작업대=worktable, 싱크대=ksink, 냉장고=fridge, 식기세척기=dishwasher, 숙성·음료·보온 냉장고처럼 유리문 냉장고=showcase, 선반=shelf, 튀김기=fryer, 제빙기=icemaker, 손 세정대=handsink, 커피머신=espresso. kitchen(통합 주방 라인)은 쓰지 마세요. 화장실 변기 칸은 toiletbooth, 칸막이·유리벽은 glasspart.
 - rot_deg: 가구 앞면(사람이 앉거나 서는 쪽)이 향하는 방향. 0=아래(+z), 90=오른쪽, 180=위, 270=왼쪽. 테이블은 0/180이면 긴 변이 가로, 90/270이면 긴 변이 세로. 벽에 붙는 가구는 등이 벽에 닿게.
@@ -1099,7 +1103,8 @@ ${hasP?`도면이 있으므로 layout의 rooms·walls·openings를 도면 그대
 `:''}${RES.has(S.concept)?"주거 공간이므로 observations에 방·욕실 개수, 발코니, 창 방향 등 평면 구성을 꼭 적고, 계약서가 매매계약서여도 lease에 면적·주소·용도를 같은 형식으로 넣으세요(가격은 deposit 자리에). ":""}규칙: JSON 안에 주석(//)이나 설명을 넣지 마세요. entrance.offset_m은 top/bottom 벽이면 왼쪽 끝부터, left/right 벽이면 위쪽 끝부터 입구 중심까지 거리입니다. 손그림이나 옆으로 돌아간 도면이면 글자가 바로 읽히는 방향으로 돌려 놓고 그 위쪽을 top으로 삼으세요. 치수가 cm 단위면 m로 바꾸세요. 도면 치수 표기를 최우선으로 쓰고, 없으면 계약서 전용면적과 사진 비율로 가로·세로를 추정해 observations에 "추정"이라고 밝히세요. 모르는 값은 null. 계약서의 임대인·임차인 이름, 주민등록번호, 연락처, 계좌는 절대 출력하지 마세요.`;
  try{if(S.plan)S.plan._big=1;S.drafts.forEach(f=>f._big=1);const imgs=await Promise.all(list.map(shrink));const keep=imgs.map((b,i)=>({b,l:lab[i]})).filter(x=>x.l==='도면'||/^인테리어 시안/.test(x.l));$('#aiRaw').hidden=true;const txt=await askAI(prompt,imgs);window._aiRaw=txt;const data=parseAI(txt);try{apply(data)}catch(err){throw{code:'apply',message:err&&err.message}}saveProject(data,keep);if(S.design&&S.design.rooms.length){$('#revBtn').hidden=false;$('#revStart').hidden=false}try{const rt=data.lease&&data.lease.rent;const mm=rt&&String(rt).replace(/,/g,'').match(/([\d.]+)\s*만/);if(mm&&S.rev&&!S.rev.custom){S.rev.rent=+mm[1];syncRev()}}catch(x){}const got=num(data.width_m)||num(data.area_m2)||(data.layout&&((data.layout.rooms||[]).length||(data.layout.items||[]).length)),homeLike=!RES.has(S.concept)&&data.layout&&(data.layout.rooms||[]).some(r=>/안방|침실|거실|방\s*\d|드레스룸/.test(r.name||''));
  if(!got){st.textContent='AI가 자료에서 치수나 방을 읽지 못했어요. 지금 화면은 기본 크기 자동 배치라 실제 도면과 달라요. 도면이 크고 선명하게 보이도록 다시 올려 주세요.';$('#aiRawText').textContent=String(txt||'').slice(0,6000);$('#aiRaw').hidden=false}
- else st.textContent=(homeLike?'도면이 주택 평면으로 보여요. 업종을 아파트나 단독주택으로 바꾸고 다시 누르면 방 구조대로 나와요. ':'')+(S.design?`${S.drafts.length?'시안':'도면'}을 읽어 방 ${S.design.rooms.length}개, 가구 ${S.design.items.length}개를 옮겼고, 빈 방은 자동으로 채웠어요. 위치가 다르면 끌어서 고쳐 주세요.`:'분석을 반영해 배치했습니다. 치수가 다르면 아래에서 고쳐 주세요.')}
+ else{setTimeout(()=>{if(!S.guess)return;const b=document.createElement('button');b.textContent=CONCEPTS[S.guess][0]+'(으)로 업종 바꾸기';b.style.marginTop='8px';b.onclick=()=>{S.concept=S.guess;S.guess=null;b.remove();syncChips();refresh();st.textContent='업종을 바꿨어요. 도면에 그려진 가구는 그대로 두고 빈 곳만 새 업종에 맞게 채웠어요.'};st.after(b)},0);}
+ st.textContent=got?(S.guess?`도면은 '${CONCEPTS[S.guess][0]}' 공간으로 보여요. 아래 버튼을 누르면 업종이 바뀌어요. `:homeLike?'도면이 주택 평면으로 보여요. 업종을 아파트나 단독주택으로 바꾸고 다시 누르면 방 구조대로 나와요. ':'')+(S.design?`${S.drafts.length?'시안':'도면'}을 읽어 방 ${S.design.rooms.length}개, 가구 ${S.design.items.length}개를 옮겼고, 빈 방은 자동으로 채웠어요. 위치가 다르면 끌어서 고쳐 주세요.`:'분석을 반영해 배치했습니다. 치수가 다르면 아래에서 고쳐 주세요.'):st.textContent}
  catch(e){clearInterval(aiTimer);if(e&&(e.code==='parse'||e.code==='apply'||e.code==='empty')){let d='';try{d=JSON.stringify(window._aiDiag||{})}catch(x){}$('#aiRawText').textContent='[진단] '+d+'\n\n'+String(window._aiRaw||'(빈 답)').slice(0,6000);$('#aiRaw').hidden=false}st.textContent=e&&e.code==='login'?'로그인이 필요해요. 리얼픽에 로그인한 뒤 다시 눌러 주세요.':e&&e.code==='img'?'올린 이미지를 읽지 못했어요(이미지가 비어 있음). 도면을 JPG·PNG로 다시 저장해서 올리거나, 화면을 캡처해서 올려 주세요.':e&&e.code==='empty'?'AI가 빈 답을 보냈어요. 아래 "AI 답 원문 보기"를 캡처해서 보내주시면 원인을 찾을 수 있어요.':e&&e.code==='parse'?'AI 답의 형식이 깨져서 반영하지 못했어요. 한 번 더 눌러 보세요. 계속 안 되면 모델을 Opus로 바꿔 보세요.':e&&e.code==='apply'?'분석 결과를 화면에 반영하다 오류가 났어요'+(e.message?': '+String(e.message).slice(0,120):'.'):e&&e.code==='timeout'?'4분이 지나도 답이 없어 멈췄어요. 이미지 수를 줄이거나 잠시 뒤 다시 시도해 주세요.':e&&e.code==='badkey'?'API 키가 올바르지 않거나 권한이 없어요. 키를 다시 확인해 주세요.':e&&e.code==='network'?(CFG.aiProxy?'AI 서버에 연결하지 못했어요. 인터넷 연결을 확인하고 잠시 뒤 다시 시도해 주세요.':'Anthropic API에 연결하지 못했어요. 인터넷 연결이나 회사 방화벽을 확인해 주세요.'):e&&e.code==='api'?'AI 요청이 거절됐어요'+(e.message?': '+String(e.message).slice(0,160):'.'):e&&e.code==='not_granted'?'AI 사용이 허용되지 않았어요. 치수를 직접 입력해 주세요.':e&&e.code==='rate_limited'?'요청이 많아 잠시 뒤에 다시 시도해 주세요.':'자료를 읽지 못했어요. 더 선명한 이미지로 다시 시도하거나 치수를 직접 입력해 주세요.'}
  clearInterval(aiTimer);btn.disabled=false};
 function apply(j){if(num(j.width_m))S.W=snap(clamp(j.width_m,3,60));if(num(j.depth_m))S.D=snap(clamp(j.depth_m,3,60));
@@ -1121,12 +1126,14 @@ function apply(j){if(num(j.width_m))S.W=snap(clamp(j.width_m,3,60));if(num(j.dep
    const st=h?(x0<=x1?x0:x1):(z0<=z1?z0:z1),ops=isFinite(w.door_at_m)&&w.door_at_m!==null&&b-a>1?[{t:'door',w:.9,s:clamp(st+(+w.door_at_m),a+.45,b-.45)}]:[];
    S.dWalls.push({h,c:h?sn((z0+z1)/2):sn((x0+x1)/2),a,b,lo:a,hi:b,inward:1,world:1,ops})}S.design.free=S.dWalls.slice(nRoomW)}
  if(Ly&&Array.isArray(Ly.openings)&&Ly.openings.length){const o={top:[],bottom:[],left:[],right:[]};for(const p of Ly.openings.slice(0,30))if(p&&o[p.wall]&&OP[p.type]&&isFinite(p.offset_m))o[p.wall].push({t:p.type,s:+p.offset_m,w:clamp(+p.width_m||OP[p.type].w,.4,30),label:p.label?String(p.label).slice(0,12):''});S.ops=o;S.opsAuto=false}
+S.planBox=null;const pb=j.plan_bbox;if(pb&&[pb.x0,pb.y0,pb.x1,pb.y1].every(v=>isFinite(v))){const x0=clamp(+pb.x0,0,1),x1=clamp(+pb.x1,0,1),y0=clamp(+pb.y0,0,1),y1=clamp(+pb.y1,0,1);if(x1-x0>.2&&y1-y0>.2)S.planBox={x0,y0,x1,y1}}
+ S.guess=CONCEPTS[j.concept_guess]&&j.concept_guess!==S.concept?j.concept_guess:null;
  refresh();setView('persp')}
 
 /* ---------- 리얼픽 저장 (동의한 회원만) ---------- */
 const RPsb=window.RP&&RP.sb;let RPuser=null,PROJ=null;
 if(CFG.aiProxy){
- const trainSync=()=>{const on=!!RPuser;$('#loginNote').hidden=on;$('#trainRow').hidden=$('#trainInfo').hidden=!on;$('#aiBtn').disabled=!on;$('#saveRow').hidden=!(on&&$('#trainOk').checked)};
+ const trainSync=()=>{const on=!!RPuser;try{if(typeof svRefresh==='function')svRefresh()}catch(e){}$('#loginNote').hidden=on;$('#trainRow').hidden=$('#trainInfo').hidden=!on;$('#aiBtn').disabled=!on;$('#saveRow').hidden=!(on&&$('#trainOk').checked)};
  if(LS.get('rp_space_train')==='1')$('#trainOk').checked=true;
  $('#trainOk').onchange=()=>{LS.set('rp_space_train',$('#trainOk').checked?'1':null);trainSync()};
  if(RPsb){RPsb.auth.getSession().then(({data})=>{RPuser=data.session?data.session.user:null;trainSync()});const subA=RPsb.auth.onAuthStateChange((_e,ses)=>{try{RPuser=ses?ses.user:null;trainSync()}catch(e){}});addEventListener('pagehide',()=>{try{subA.data.subscription.unsubscribe()}catch(e){}})}else trainSync();
@@ -1259,12 +1266,24 @@ addEventListener('keyup',e=>{WALK.keys[e.key.toLowerCase()]=false});
 $$('#walkBar .pad button').forEach(b=>{const k=b.dataset.k,on=v=>e=>{e.preventDefault();WALK.keys[k]=v};b.addEventListener('pointerdown',on(true));b.addEventListener('pointerup',on(false));b.addEventListener('pointerleave',on(false));b.addEventListener('pointercancel',on(false))});
 
 /* --- 저장·불러오기·비교 (이 브라우저) --- */
-const SVK='sps_saves';const svGet=()=>{try{return JSON.parse(LS.get(SVK)||'[]')}catch(e){return[]}};const svSet=a=>{try{localStorage.setItem(SVK,JSON.stringify(a));return true}catch(e){return false}};
+const SVK='sps_saves';const svLocal=()=>{try{return JSON.parse(LS.get(SVK)||'[]')}catch(e){return[]}};
+/* 저장·비교: 로그인하면 리얼픽 계정(space_saves)에, 아니면 이 브라우저에 저장 */
+var SV_CLOUD=null,SV_BUSY=false;const svCloudOn=()=>!!(RPsb&&RPuser);
+const svGet=()=>svCloudOn()&&SV_CLOUD?SV_CLOUD:svLocal();
+const svRow=r=>({id:r.id,name:r.name,ts:+new Date(r.created_at),thumb:r.thumb||'',m:r.meta||{},st:r.state,cloud:1});
+async function svRefresh(){if(!svCloudOn()){SV_CLOUD=null;svMsgBase();svRender();return}if(SV_BUSY)return;SV_BUSY=true;
+ try{// 로그인 전에 이 브라우저에 저장해 둔 배치를 계정으로 옮김
+  const loc=svLocal();if(loc.length){let moved=0;for(const x of loc.slice().reverse()){const{error}=await RPsb.from('space_saves').insert({name:x.name.slice(0,20),meta:x.m,state:x.st,thumb:x.thumb||null});if(!error)moved++;else break}
+   if(moved===loc.length){svSet([]);$('#svMsg').textContent=`이 브라우저에 있던 배치 ${moved}개를 계정으로 옮겼어요.`}}
+  const{data,error}=await RPsb.from('space_saves').select('id,name,meta,state,thumb,created_at').order('created_at',{ascending:false}).limit(30);
+  if(error)throw error;SV_CLOUD=(data||[]).map(svRow)}catch(e){SV_CLOUD=null;$('#svMsg').textContent='계정 저장 목록을 불러오지 못했어요. 잠시 후 다시 열어 주세요.'}
+ SV_BUSY=false;svRender()}
+function svMsgBase(){$('#svMsg').textContent=svCloudOn()?'리얼픽 계정에 저장돼요. 휴대폰·PC 어디서 로그인해도 보여요. 두 개를 체크하면 나란히 비교해요.':'이 브라우저에만 저장돼요. 로그인하면 계정에 저장돼 다른 기기에서도 보여요.'}const svSet=a=>{try{localStorage.setItem(SVK,JSON.stringify(a));return true}catch(e){return false}};
 let svPick=[];
 function snapState(){const strip=w=>{const{room,...o}=w;return o};return JSON.parse(JSON.stringify({W:S.W,D:S.D,H:S.H,door:S.door,off:S.off,entry:S.entry,concept:S.concept,chair:S.chair,cols:S.cols,ops:S.ops,opsAuto:S.opsAuto,design:S.design,dWalls:S.dWalls,uWalls:S.uWalls.map(strip),uRooms:S.uRooms,cut:S.cut,rev:S.rev,items:serial()}))}
 function svRender(){const a=svGet(),u=$('#svList');svPick=svPick.filter(id=>a.some(x=>x.id===id));
  u.innerHTML=a.length?a.map(x=>`<li><img src="${x.thumb||''}" alt=""><div><b>${esc(x.name)}</b><div class="m">${esc(x.m.concept)} · ${x.m.area.toFixed(1)}㎡ · ${x.m.seats}석${x.m.rev?' · 월 '+won(x.m.rev.sales):''}</div><div class="m">${new Date(x.ts).toLocaleString('ko-KR',{month:'numeric',day:'numeric',hour:'2-digit',minute:'2-digit'})}</div></div><div class="a"><input type="checkbox" data-pk="${x.id}" ${svPick.includes(x.id)?'checked':''} aria-label="${esc(x.name)} 비교"><button data-ld="${x.id}">불러오기</button><button data-dl="${x.id}" aria-label="${esc(x.name)} 삭제">삭제</button></div></li>`).join(''):'';
- $$('#svList [data-ld]').forEach(b=>b.onclick=()=>svLoad(b.dataset.ld));$$('#svList [data-dl]').forEach(b=>b.onclick=()=>{svSet(svGet().filter(x=>x.id!==b.dataset.dl));svRender()});
+ $$('#svList [data-ld]').forEach(b=>b.onclick=()=>svLoad(b.dataset.ld));$$('#svList [data-dl]').forEach(b=>b.onclick=async()=>{const id=b.dataset.dl;if(svCloudOn()&&SV_CLOUD){b.disabled=true;const{error}=await RPsb.from('space_saves').delete().eq('id',id);if(error){$('#svMsg').textContent='지우지 못했어요. 다시 시도해 주세요.';b.disabled=false;return}SV_CLOUD=SV_CLOUD.filter(x=>x.id!==id)}else svSet(svLocal().filter(x=>x.id!==id));svRender()});
  $$('#svList [data-pk]').forEach(c=>c.onchange=()=>{const id=c.dataset.pk;svPick=c.checked?[...svPick.filter(v=>v!==id),id].slice(-2):svPick.filter(v=>v!==id);svRender()});
  cmpRender(a)}
 function cmpRender(a){const box=$('#cmp');if(svPick.length<2){box.hidden=true;box.innerHTML='';return}const[A,B]=svPick.map(id=>a.find(x=>x.id===id));if(!A||!B){box.hidden=true;return}
@@ -1275,14 +1294,18 @@ function cmpRender(a){const box=$('#cmp');if(svPick.length<2){box.hidden=true;bo
   row('컨셉',esc(A.m.concept),esc(B.m.concept),'')+row('면적',A.m.area.toFixed(1)+'㎡',B.m.area.toFixed(1)+'㎡','')+row('좌석',A.m.seats+'석',B.m.seats+'석',cmp(A.m.seats,B.m.seats,1))+row('테이블',A.m.units+'개',B.m.units+'개',cmp(A.m.units,B.m.units,1))+
   row('예상 월 매출',ra.sales!=null?won(ra.sales)+'원':'–',rb.sales!=null?won(rb.sales)+'원':'–',cmp(ra.sales,rb.sales,1))+row('월 영업이익',ra.profit!=null?won(ra.profit)+'원':'–',rb.profit!=null?won(rb.profit)+'원':'–',cmp(ra.profit,rb.profit,1))+
   row('초기비용 회수',ra.months?ra.months.toFixed(1)+'개월':'–',rb.months?rb.months.toFixed(1)+'개월':'–',cmp(ra.months||null,rb.months||null,0))+row('점검 경고',A.m.warns+'건',B.m.warns+'건',cmp(A.m.warns,B.m.warns,0))+'</table><p class="small">초록 칸이 더 나은 쪽이에요.</p>';box.hidden=false}
-function svSave(){const a=svGet();let name=$('#svName').value.trim();if(!name)name=String.fromCharCode(65+(a.length%26))+'안';let thumb='';try{thumb=shot('top',300,200)}catch(e){}
+async function svSave(){const a=svGet();let name=$('#svName').value.trim();if(!name)name=String.fromCharCode(65+(a.length%26))+'안';let thumb='';try{thumb=shot('top',300,200)}catch(e){}
  const st=snapState();const m={concept:LAST.concept||CONCEPTS[S.concept][0],area:LAST.area||netArea(),seats:LAST.seats||0,units:LAST.units||0,warns:LAST.warns||0,rev:LAST.rev?{sales:LAST.rev.sales,profit:LAST.rev.profit,months:LAST.rev.months}:null};
+ if(svCloudOn()&&SV_CLOUD){const btn=$('#svBtn');btn.disabled=true;$('#svMsg').textContent='계정에 저장하는 중…';
+  const{data,error}=await RPsb.from('space_saves').insert({name:name.slice(0,20),meta:m,state:st,thumb:thumb||null}).select('id,name,meta,state,thumb,created_at').single();btn.disabled=false;
+  if(error){$('#svMsg').textContent=/30개/.test(error.message||'')?'저장은 30개까지예요. 오래된 배치를 지워 주세요.':'계정에 저장하지 못했어요. 잠시 후 다시 시도해 주세요.';return}
+  SV_CLOUD.unshift(svRow(data));$('#svName').value='';$('#svMsg').textContent=`'${name}'을(를) 계정에 저장했어요. 다른 기기에서도 보여요.`;svRender();return}
  a.unshift({id:Date.now().toString(36),name:name.slice(0,20),ts:Date.now(),thumb,m,st});while(a.length>12)a.pop();
  if(!svSet(a)){a.forEach((x,i)=>{if(i>3)x.thumb=''});if(!svSet(a)){$('#svMsg').textContent='브라우저 저장 공간이 부족해요. 오래된 배치를 지워 주세요.';return}}
  $('#svName').value='';$('#svMsg').textContent=`'${name}'을(를) 저장했어요.`;svRender()}
-function svLoad(id){const x=svGet().find(v=>v.id===id);if(!x)return;if(WALK.on)exitWalk();if(REV.on)endReview();const st=x.st,items=st.items;delete st.items;
+function svLoad(id){const x0=svGet().find(v=>v.id===id);if(!x0)return;const x=JSON.parse(JSON.stringify(x0));if(WALK.on)exitWalk();if(REV.on)endReview();const st=x.st,items=st.items;delete st.items;
  Object.assign(S,{design:null,dWalls:[],uWalls:[],uRooms:[],cut:[],chair:'auto'},st);syncChips();syncInputs();layout();restore(items);buildRoom();setView('persp');$('#svMsg').textContent=`'${x.name}'을(를) 불러왔어요.`}
-$('#svBtn').onclick=svSave;svRender();
+$('#svBtn').onclick=svSave;svMsgBase();svRender();
 
 /* --- 실제 3D 가구 모델 (KayKit Furniture Bits, CC0) --- */
 const MDL={files:{},rot:{},proto:{},ready:false};
