@@ -99,7 +99,7 @@ export function courtToItems(court, nowDigits = nowKstDigits()) {
       sggCd: c.sggCd || null, pnu: null, usage: `${land ? "토지" : "건물"} > ${c.usage || ""}`, cat, jimok: LAND_JIMOK[String(c.jimok || c.usage || "").trim()] || null,
       share: /지분/.test(`${c.title} ${c.struct || ""}`), bundle: false,
       landArea: cat === "land" ? c.area : null, bldArea: cat === "land" ? null : c.area,
-      apsl: c.apsl, minp: c.minp, ratio: c.ratio, fails: c.fails || 0, ...(c.fails ? { relist: 1 } : {}),
+      apsl: c.apsl, minp: c.minp, ratio: c.ratio, fails: c.fails || 0,
       prpt: "법원경매", org: [c.court, c.dept].filter(Boolean).join(" "), method: "매각", status: "입찰준비중",
       bidStart: `${c.saleDate} ${c.saleTime || "10:00"}`, bidEnd: `${c.saleDate} ${c.saleTime || "10:00"}`, rounds: null, link: null,
       caseNo: c.caseNo, itemNo: c.item, court: c.court, dept: c.dept, tel: c.tel, place: c.place, struct: c.struct || null,
