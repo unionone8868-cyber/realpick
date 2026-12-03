@@ -698,7 +698,7 @@ const toLocal=(x,z)=>furnG.worldToLocal(new THREE.Vector3(x,0,z));
 
 function clearG(g){for(const o of [...g.children]){g.remove(o);o.traverse(m=>{m.geometry&&m.geometry.dispose();if(m.material&&m.material.map){m.material.map.dispose();m.material.dispose()}})}}
 let planTex=null,WMe=[],WMi=[];
-const OP={void:{n:'(빈 벽)',w:1,top:99},window:{n:'창문',w:1.5,top:2.1},door:{n:'문',w:.9,top:2.1},glassdoor:{n:'유리문(여닫이)',w:1.6,top:2.2},autodoor:{n:'자동문(미닫이)',w:1.8,top:2.45},folding:{n:'폴딩도어',w:3,top:2.4},curtain:{n:'통유리',w:4,top:99},open:{n:'뚫린 개구부',w:1.2,top:2.2}};
+const OP={void:{n:'(빈 벽)',w:1,top:99},window:{n:'창문',w:1.5,top:2.1},door:{n:'문',w:.9,top:2.1},glassdoor:{n:'유리문(여닫이)',w:1.6,top:2.2},autodoor:{n:'자동문(미닫이)',w:1.8,top:2.45},folding:{n:'폴딩도어',w:3,top:2.4},curtain:{n:'통유리',w:4,top:99},shopwin:{n:'허리벽 쇼윈도',w:3,top:2.4},open:{n:'뚫린 개구부',w:1.2,top:2.2}};
 const SIDE={top:'위쪽',bottom:'아래쪽',left:'왼쪽',right:'오른쪽'};
 function extWalls(){const t=.15,{W,D}=S,LEN={top:W,bottom:W,left:D,right:D};
  return['top','bottom','left','right'].map(side=>{const len=LEN[side],ops=S.ops[side];for(const o of ops){o.w=Math.min(o.w,len);o.s=clamp(o.s,o.w/2,len-o.w/2)}const all=[...ops];for(const c of S.cut||[]){const hz=side==='top'||side==='bottom';if((side==='top'&&c.z0<.01)||(side==='bottom'&&c.z1>D-.01)||(side==='left'&&c.x0<.01)||(side==='right'&&c.x1>W-.01)){const L2=hz?W:D,a0=hz?c.x0:c.z0,b0=hz?c.x1:c.z1,a=a0<.01?-t-.01:a0,b=b0>L2-.01?L2+t+.01:b0;all.push({t:'void',s:(a+b)/2,w:b-a,cut:1})}}
@@ -717,7 +717,7 @@ function drawWall(g,w,h,col,th,list){const fr='#2f3338',base=w.h?0:-Math.PI/2;
  const seg=(p,q,y0,y1,c,o,ud,tk=th)=>{y1=Math.min(y1,h);if(q-p<.005||y1-y0<.005)return;const wo=o||(w.panel?{plaster:1,panel:w.panel}:{plaster:1}),m=w.h?box(g,q-p,y1-y0,tk,c,(p+q)/2,y0,w.c,wo):box(g,tk,y1-y0,q-p,c,w.c,y0,(p+q)/2,wo);if(!o&&y1-y0>1.6)m.castShadow=false;tag(m,ud);
   if(y0<.001&&!(o&&o.transparent)&&q-p>.08){/* 걸레받이 + 벽 밑 그늘 */const bb=w.h?box(g,q-p,.07,tk+.016,'#e9e6e0',(p+q)/2,0,w.c,{plain:1,roughness:.5}):box(g,tk+.016,.07,q-p,'#e9e6e0',w.c,0,(p+q)/2,{plain:1,roughness:.5});bb.castShadow=false;tag(bb,ud);
    for(const sd of IN){const k=.42,pl=new THREE.Mesh(new THREE.PlaneGeometry(w.h?q-p:k,w.h?k:q-p).rotateX(-Math.PI/2),aoMat(w.h?(sd>0?'s':'n'):(sd>0?'e':'w')));pl.position.set(w.h?(p+q)/2:w.c+sd*(tk/2+k/2),.003,w.h?w.c+sd*(tk/2+k/2):(p+q)/2);pl.renderOrder=1;g.add(pl)}}if(y1>=h-.001&&!(o&&o.transparent)){const cp=w.h?box(g,q-p,.012,tk+.004,'#3d424a',(p+q)/2,y1,w.c):box(g,tk+.004,.012,q-p,'#3d424a',w.c,y1,(p+q)/2);cp.castShadow=false;tag(cp,ud)}};
- const panels=(p,q,y0,y1,n,zig,ud,dark)=>{const cut=y1>h+.001;y1=Math.min(y1,h);const H=y1-y0;if(H<.05)return;const L=q-p,u=L/n,FR=dark?'#3a3f46':'#dfe4ea',GL=dark?{transparent:true,opacity:.26,roughness:.03,metalness:.2,envMapIntensity:1.6}:{transparent:true,opacity:.5,roughness:.05,metalness:.1,envMapIntensity:1.2};
+ const panels=(p,q,y0,y1,n,zig,ud,dark)=>{const cut=y1>h+.001;y1=Math.min(y1,h);const H=y1-y0;if(H<.05)return;const L=q-p,u=L/n,FR=dark?'#3a3f46':'#dfe4ea',GL=dark===2?{transparent:true,opacity:.72,roughness:.6,metalness:0,envMapIntensity:.6}:dark?{transparent:true,opacity:.26,roughness:.03,metalness:.2,envMapIntensity:1.6}:{transparent:true,opacity:.5,roughness:.05,metalness:.1,envMapIntensity:1.2};
   if(cut){/* 낮은 벽: 잘린 창문을 창틀·유리·창살로 또렷하게 */
    const P=(a,b,y,hh,dd,c,o,od)=>{const m=w.h?box(g,b-a,hh,dd,c,(a+b)/2,y,w.c+od,o):box(g,dd,hh,b-a,c,w.c+od,y,(a+b)/2,o);m.castShadow=false;tag(m,ud);return m};
    const FW='#fbfbfa',FE='#7d8794';
@@ -727,11 +727,14 @@ function drawWall(g,w,h,col,th,list){const fr='#2f3338',base=w.h?0:-Math.PI/2;
    const k=Math.max(2,n*2);for(let i=1;i<k;i++){const x=p+L*i/k;P(x-.018,x+.018,y0,H,.06,i%2?'#e9ecef':FW,undefined,0)}
    P(p,q,y1,.01,th+.02,FE,undefined,0);P(p,q,y1+.01,.006,.05,'#3f78c4',undefined,0);
    const s2=w.h?box(g,q-p+.1,.03,.12,FW,(p+q)/2,y0-.03,w.c+(w.inward||1)*(th/2+.04)):box(g,.12,.03,q-p+.1,FW,w.c+(w.inward||1)*(th/2+.04),y0-.03,(p+q)/2);s2.castShadow=false;tag(s2,ud);return}
-  for(let i=0;i<n;i++){const pg=new THREE.Group(),m=p+u*(i+.5);pg.position.set(w.h?m:w.c,y0,w.h?w.c:m);pg.rotation.y=base+(zig?(i%2?.2:-.2):0);box(pg,u-.04,H-.06,.02,dark?'#b9d3e3':'#a9cdf2',0,.03,0,GL);box(pg,.035,H,.06,FR,-u/2+.0175,0,0);box(pg,.035,H,.06,FR,u/2-.0175,0,0);box(pg,u,.035,.06,FR,0,0,0);box(pg,u,.035,.06,FR,0,H-.035,0);g.add(pg);tag(pg,ud)}};
+  for(let i=0;i<n;i++){const pg=new THREE.Group(),m=p+u*(i+.5);pg.position.set(w.h?m:w.c,y0,w.h?w.c:m);pg.rotation.y=base+(zig?(i%2?.2:-.2):0);box(pg,u-.04,H-.06,.02,dark===2?'#e4e7ea':dark?'#b9d3e3':'#a9cdf2',0,.03,0,GL);box(pg,.035,H,.06,FR,-u/2+.0175,0,0);box(pg,.035,H,.06,FR,u/2-.0175,0,0);box(pg,u,.035,.06,FR,0,0,0);box(pg,u,.035,.06,FR,0,H-.035,0);g.add(pg);tag(pg,ud)}};
  const ops=w.ops.map(o=>({o,p:o.s-o.w/2,q:o.s+o.w/2})).sort((x,y)=>x.p-y.p);
  let cur=w.a;for(const x of ops){seg(cur,Math.max(cur,x.p),0,h,col,undefined,{w});cur=Math.max(cur,x.q)}seg(cur,w.b,0,h,col,undefined,{w});
  for(const{o,p,q}of ops){if(o.t==='void')continue;const T=OP[o.t],ud={w,op:o},L=q-p,shop=w.ops.some(x=>x.t==='curtain')&&/glassdoor|autodoor/.test(o.t),arch=o.t==='door'&&!S.res&&ARCHC.has(S.concept)&&L<=1.3&&h>=2.3,aTop=arch?Math.min(h-.08,2.1+L*.32):0;if(arch){if(aTop<h)seg(p,q,aTop,h,col,undefined,ud)}else if(T.top<h){if(shop)panels(p,q,T.top,h,1,0,ud,1);else seg(p,q,T.top,h,col,undefined,ud)}
   if(o.t==='window'){seg(p,q,0,.9,col,undefined,ud);const sl=w.h?box(g,q-p+.06,.04,th+.1,'#e2ddd4',(p+q)/2,.9,w.c):box(g,th+.1,.04,q-p+.06,'#e2ddd4',w.c,.9,(p+q)/2);tag(sl,ud);panels(p,q,.94,2.1,Math.max(1,Math.round(L/1.2)),0,ud)}
+  else if(o.t==='shopwin'){const WS=FRONT[S.concept]||{},bh=Math.min(.9,h-.1);seg(p,q,0,bh,col,WS.base?{plaster:1,panel:WS.base}:undefined,ud);
+   const sl=w.h?box(g,q-p,.05,th+.06,'#33373d',(p+q)/2,bh,w.c,STEEL):box(g,th+.06,.05,q-p,'#33373d',w.c,bh,(p+q)/2,STEEL);sl.castShadow=false;tag(sl,ud);
+   if(h>bh+.1)panels(p,q,bh+.05,Math.min(2.4,h),Math.max(1,Math.round(L/1.1)),0,ud,WS.frost?2:1)}
   else if(o.t==='curtain'){panels(p,q,0,h,Math.max(1,Math.round(L/1.2)),0,ud,1);const sb=w.h?box(g,q-p,.1,th+.02,'#3a3f46',(p+q)/2,0,w.c,STEEL):box(g,th+.02,.1,q-p,'#3a3f46',w.c,0,(p+q)/2,STEEL);sb.castShadow=false;tag(sb,ud)}
   else if(o.t==='glassdoor'||o.t==='autodoor'){const H=Math.min(2.2,h),AL='#4a4f57',GL2={transparent:true,opacity:.32,roughness:.05,metalness:.15,envMapIntensity:1.2},cut=h<2.2;
    const mk=(at)=>{const hg=new THREE.Group();hg.position.set(w.h?at:w.c,0,w.h?w.c:at);hg.rotation.y=base;g.add(hg);return hg};
@@ -776,7 +779,7 @@ function buildRoom(){clearG(roomG);const{W,D,H}=S,{off}=frame();
  if(S.planURL&&S.showPlan){if(!planTex||planTex._url!==S.planURL){planTex=new THREE.TextureLoader().load(S.planURL);planTex.encoding=THREE.sRGBEncoding;planTex._url=S.planURL}{const b=S.planBox;if(b){planTex.repeat.set(b.x1-b.x0,b.y1-b.y0);planTex.offset.set(b.x0,1-b.y1)}else{planTex.repeat.set(1,1);planTex.offset.set(0,0)}planTex.needsUpdate=true}fm=new THREE.MeshStandardMaterial({map:planTex,roughness:.95})}
  const fl=new THREE.Mesh(new THREE.PlaneGeometry(W,D).rotateX(-Math.PI/2),fm);fl.position.set(W/2,0,D/2);fl.receiveShadow=true;roomG.add(fl);
  if(!(S.planURL&&S.showPlan)){const pts=[];for(let x=1;x<W;x++)pts.push(x,.004,0,x,.004,D);for(let z=1;z<D;z++)pts.push(0,.004,z,W,.004,z);const gg=new THREE.BufferGeometry();gg.setAttribute('position',new THREE.Float32BufferAttribute(pts,3));roomG.add(new THREE.LineSegments(gg,new THREE.LineBasicMaterial({color:0x000000,transparent:true,opacity:.05})))}
- const h=S.high?H:LOWH,dw=S.entry.w;WMe=[];S.ext={};S._face=faceSig();const BK={bottom:'top',top:'bottom',left:'right',right:'left'}[S.door];for(const w of extWalls()){S.ext[w.side]=w;w.panel=!S.res&&w.side===BK?ACCENT[S.concept]||0:0;const glassy=(w.ops||[]).filter(o=>o.t==='curtain').reduce((a,o)=>a+o.w,0)>=.5*Math.abs(w.b-w.a);drawWall(roomG,w,S.high||(!glassy&&S._face.includes(w.side[0]))?h:Math.max(h,Math.min(H,3)),'#f3f1ec',.15,WMe)}
+ const h=S.high?H:LOWH,dw=S.entry.w;WMe=[];S.ext={};S._face=faceSig();const BK={bottom:'top',top:'bottom',left:'right',right:'left'}[S.door];for(const w of extWalls()){S.ext[w.side]=w;w.panel=!S.res&&w.side===BK?ACCENT[S.concept]||0:0;const glassy=(w.ops||[]).filter(o=>o.t==='curtain'||o.t==='shopwin').reduce((a,o)=>a+o.w,0)>=.5*Math.abs(w.b-w.a);drawWall(roomG,w,S.high||(!glassy&&S._face.includes(w.side[0]))?h:Math.max(h,Math.min(H,3)),'#f3f1ec',.15,WMe)}
  for(const w of[...S.dWalls,...S.uWalls])drawWall(roomG,w,h,'#ecebe6',.1,WMe);
  drawCuts(h);
  if(!(S.planURL&&S.showPlan)){const n=Math.max(1,Math.round(W/2.4)),m=Math.max(1,Math.round(D/2.4)),inCut=(x,z)=>(S.cut||[]).some(r=>x>Math.min(r.x0,r.x1)-.3&&x<Math.max(r.x0,r.x1)+.3&&z>Math.min(r.z0,r.z1)-.3&&z<Math.max(r.z0,r.z1)+.3);
@@ -900,12 +903,14 @@ let hist=[];const pushHist=()=>{hist.push(serial());if(hist.length>60)hist.shift
 /* 앞면 통유리(쇼윈도) 업종 */
 const SHOPFRONT=new Set(['cafe','pizza','salon','conv','study']);
 /* 업종별 안쪽 포인트 벽 */
+/* 통유리가 아닌 업종의 앞면: 허리벽(마감) + 위 유리 */
+const FRONT={bbq:{base:'dslat',door:'glassdoor'},holdem:{base:'dslat',door:'door'},office:{door:'glassdoor'}};
 const ARCHC=new Set(['cafe','study','salon','pizza']);
 const ACCENT={cafe:'vpanel',study:'vpanel',salon:'vpanel',pizza:'brick',bbq:'dslat',holdem:'dslat'};
 function autoOps(){if(!S.opsAuto)return;const o={top:[],bottom:[],left:[],right:[]};frame();
  if(S.res){const back={bottom:'top',top:'bottom',left:'right',right:'left'}[S.door],hz=back==='top'||back==='bottom';
   for(const r of S.res.rooms.filter(r=>r.z0<.01&&!r.opensTo&&!r.bath)){const ww=snap(Math.min(r.x1-r.x0-.8,/거실/.test(r.n)?3.2:2));if(ww<.8)continue;const p=furnG.localToWorld(new THREE.Vector3((r.x0+r.x1)/2,0,0));o[back].push({t:'window',w:ww,s:snap(hz?p.x:p.z)})}}
- else{if(S.entry.auto)S.entry=SHOPFRONT.has(S.concept)?{t:'glassdoor',w:1.6,auto:1}:{t:'door',w:1.2,auto:1};const len=S.door==='top'||S.door==='bottom'?S.W:S.D,e=clamp(S.off,.6,len-.6),ew=(S.entry&&S.entry.w||1.6)/2,sf=SHOPFRONT.has(S.concept);for(const[a,b]of sf?[[.2,e-ew-.05],[e+ew+.05,len-.2]]:[[0,e-.9],[e+.9,len]]){const L=b-a;if(sf&&L>=.8)o[S.door].push({t:'curtain',w:+(L).toFixed(2),s:+((a+b)/2).toFixed(2)});else if(!sf&&L>=2)o[S.door].push({t:'window',w:snap(Math.min(L-.8,3)),s:snap((a+b)/2)})}}
+ else{if(S.entry.auto)S.entry=SHOPFRONT.has(S.concept)||(FRONT[S.concept]||{}).door==='glassdoor'?{t:'glassdoor',w:1.6,auto:1}:{t:'door',w:1.2,auto:1};const len=S.door==='top'||S.door==='bottom'?S.W:S.D,e=clamp(S.off,.6,len-.6),ew=(S.entry&&S.entry.w||1.6)/2,sf=SHOPFRONT.has(S.concept),fr=FRONT[S.concept];for(const[a,b]of sf?[[.2,e-ew-.05],[e+ew+.05,len-.2]]:fr?[[.35,e-ew-.25],[e+ew+.25,len-.35]]:[[0,e-.9],[e+.9,len]]){const L=b-a;if(sf&&L>=.8)o[S.door].push({t:'curtain',w:+(L).toFixed(2),s:+((a+b)/2).toFixed(2)});else if(fr&&L>=.9)o[S.door].push({t:'shopwin',w:+(L).toFixed(2),s:+((a+b)/2).toFixed(2)});else if(!sf&&L>=2)o[S.door].push({t:'window',w:snap(Math.min(L-.8,3)),s:snap((a+b)/2)})}}
  S.ops=o}
 const roomKind=n=>/안방|부부|마스터/.test(n)?'안방':/욕실|화장실|샤워|파우더/.test(n)?'bath':/주방|부엌|식당|다이닝/.test(n)?'kit':/현관/.test(n)?'hall':/거실|리빙|라운지/.test(n)?'거실':/드레스|옷방/.test(n)?'드레스룸':/세탁|다용도|보일러|유틸/.test(n)?'다용도실':/발코니|베란다|계단|수납|창고|팬트리|복도|테라스/.test(n)?'':/방|침실|룸/.test(n)?'침실':'';
 function furnishDesign(){const D=S.design,out=[],blk=[];
