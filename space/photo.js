@@ -80,14 +80,14 @@ export async function run(o) {
       try { pt.renderSample(); } catch (e) { stop = true; return res(-1); }
       onProgress && onProgress(Math.floor(pt.samples), samples);
       if (pt.samples >= samples) { stop = true; return res(pt.samples); }
-      raf = requestAnimationFrame(step);
+      raf = setTimeout(step, 8);
     };
     step();
   });
   return {
     done,
-    stop() { stop = true; cancelAnimationFrame(raf); },
-    dispose() { stop = true; cancelAnimationFrame(raf); try { pt.dispose(); } catch (e) { } renderer.dispose(); },
+    stop() { stop = true; clearTimeout(raf); },
+    dispose() { stop = true; clearTimeout(raf); try { pt.dispose(); } catch (e) { } renderer.dispose(); },
     samples: () => pt.samples,
   };
 }
