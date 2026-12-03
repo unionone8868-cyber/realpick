@@ -325,18 +325,19 @@ const TX={};function texOf(kind){if(TX[kind])return TX[kind];const c=document.cr
  if(kind.startsWith('wood')){const base=kind==='wood2'?[92,62,42]:[196,160,118];const rows=6,rh=N/rows;for(let r=0;r<rows;r++){let xx=-rr()*N*.5;while(xx<N){const L=N*(.45+rr()*.5),v=(rr()-.5)*26;x.fillStyle=`rgb(${base[0]+v},${base[1]+v*.8},${base[2]+v*.6})`;x.fillRect(xx,r*rh,L,rh);x.strokeStyle='rgba(60,35,15,.10)';for(let k=0;k<5;k++){x.beginPath();const yy=r*rh+rr()*rh;x.moveTo(xx,yy);x.bezierCurveTo(xx+L*.3,yy+rr()*6-3,xx+L*.6,yy+rr()*6-3,xx+L,yy);x.stroke()}x.fillStyle='rgba(40,25,10,.35)';x.fillRect(xx,r*rh,2,rh);xx+=L}x.fillStyle='rgba(40,25,10,.3)';x.fillRect(0,r*rh,N,2)}}
  else{const col={tile:'#d9d6d0',dtile:'#8a8682',btile:'#e6eaee',carpet:'#9aa1ad',stone:'#c9c3b8'}[kind]||'#ddd',n=kind==='btile'?4:kind==='carpet'?4:2;x.fillStyle=col;x.fillRect(0,0,N,N);for(let i=0;i<4000;i++){x.fillStyle=`rgba(${rr()<.5?0:255},${rr()<.5?0:255},${rr()<.5?0:255},.025)`;x.fillRect(rr()*N,rr()*N,2,2)}if(kind!=='carpet'){x.fillStyle='rgba(90,85,80,.45)';for(let i=0;i<=n;i++){x.fillRect(i*N/n-1.5,0,3,N);x.fillRect(0,i*N/n-1.5,N,3)}}}
  const t=new THREE.CanvasTexture(c);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.encoding=THREE.sRGBEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy?Math.min(8,R.capabilities.getMaxAnisotropy()):1;return TX[kind]=t}
-const TSZ={wood:1.6,wood2:1.6,tile:1.2,dtile:1.2,btile:1.2,carpet:2,stone:1.2};const FB={oak:'wood',herring:'wood',dwood:'wood2',ptile:'tile',conc:'stone'};
+const TSZ={wood:1.6,wood2:1.6,tile:1.2,dtile:1.2,btile:1.2,carpet:2,stone:1.2};const FB={ctile:'carpet',oak:'wood',herring:'wood',dwood:'wood2',ptile:'tile',conc:'stone'};
 /* 실사 재질 (space/tex): 색 + 결(노멀) + 거칠기. 불러오기 전엔 그림 재질로 먼저 보여줌 */
 const TEXIMG={};function texImg(n){return TEXIMG[n]||(TEXIMG[n]=new Promise(res=>{const i=new Image();i.onload=()=>res(i);i.onerror=()=>res(null);i.src='tex/'+n+'.jpg'}))}
 function mkTex(img,srgb,rx,ry){const t=new THREE.Texture(img);t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(rx,ry);t.encoding=srgb?THREE.sRGBEncoding:THREE.LinearEncoding;t.anisotropy=R.capabilities.getMaxAnisotropy?Math.min(8,R.capabilities.getMaxAnisotropy()):1;t.needsUpdate=true;return t}
-const TSZ2={wood:2.4,wood2:2.4,tile:2.4,dtile:2.4,btile:1.6,carpet:3,stone:2.4,oak:1.5,herring:1.3,dwood:2,ptile:1.2,conc:2.6};
+const TSZ2={wood:2.4,wood2:2.4,tile:2.4,dtile:2.4,btile:1.6,carpet:3,stone:2.4,oak:1.5,herring:1.3,dwood:2,ptile:1.2,conc:2.6,ctile:1};
 function floorMat(kind,w,d){const fk=FB[kind]||kind,t=texOf(fk).clone();t.needsUpdate=true;t.repeat.set(w/TSZ[fk],d/TSZ[fk]);const woody=/wood|oak|herring/.test(kind);
  const m=new THREE.MeshStandardMaterial({map:t,roughness:woody?.55:.7,metalness:0,envMapIntensity:.35});
+ if(kind==='carpet'||kind==='ctile'){m.roughness=1;m.envMapIntensity=.1}
  Promise.all([kind,kind+'_n',kind+'_r'].map(texImg)).then(([a,n,r])=>{if(!a)return;const rx=w/TSZ2[kind],ry=d/TSZ2[kind];
   m.map=mkTex(a,1,rx,ry);if(n){m.normalMap=mkTex(n,0,rx,ry);m.normalScale=new THREE.Vector2(.7,.7)}if(r){m.roughnessMap=mkTex(r,0,rx,ry);m.roughness=kind==='ptile'?.9:woody?.85:.9}
-  m.envMapIntensity=kind==='ptile'?.9:kind==='btile'||kind==='tile'||kind==='conc'?.6:.45;m.needsUpdate=true}).catch(()=>{});
+  if(kind==='carpet'||kind==='ctile'){m.roughness=1;m.envMapIntensity=.1}else m.envMapIntensity=kind==='ptile'?.9:kind==='btile'||kind==='tile'||kind==='conc'?.6:.45;m.needsUpdate=true}).catch(()=>{});
  return m}
-const floorKind=()=>S.floor&&S.floor!=='auto'?S.floor:({apt:'oak',house:'oak',cafe:'oak',holdem:'dwood',office:'carpet',salon:'ptile',conv:'ptile',study:'oak',bbq:'conc',pizza:'ptile'})[S.concept]||'ptile';
+const floorKind=()=>S.floor&&S.floor!=='auto'?S.floor:({apt:'oak',house:'oak',cafe:'oak',holdem:'dwood',office:'ctile',salon:'ptile',conv:'ptile',study:'oak',bbq:'conc',pizza:'ptile'})[S.concept]||'ptile';
 const STEEL={metalness:.55,roughness:.35},GLASS={transparent:true,opacity:.25,roughness:.1};
 const LOWH=1.45;/* 낮춘 벽 높이: 창문(0.9m부터)이 보이도록 */
 /* 상자 면마다 실제 크기만큼 재질이 반복되게(1m=재질 1장): 늘어난 나뭇결·천 무늬 방지 */
@@ -396,10 +397,10 @@ function hood(g,x,w,D,y0,z=0){box(g,w,.38,D,SS,x,y0+.08,z);box(g,w,.08,.03,SS,x,
 function uCab(g,x,w,D){box(g,w-.01,.78,D-.03,'#f1f2f4',x,.08,-.015);box(g,w-.03,.08,D-.08,'#2d2f33',x,0,-.04);const zf=D/2-.03;box(g,w-.02,.74,.004,'#8d939b',x,.09,zf+.002,{plain:1});
  const nd=w>.7?2:1,dw=(w-.02)/nd;for(let i=0;i<nd;i++){const dx=x-w/2+.01+dw*(i+.5);panel(g,dw-.006,.72,dx,.1,zf+.004,'#f1f2f4');hbarH(g,dx+(nd>1?(i?-1:1)*dw*.3:0),.78,zf+.026,.12)}box(g,w,.04,D,'#e8e6e1',x,.86,0,{roughness:.35})}
 /* ---------- 가정용 주방: 샤이커 도어·상판·타일 백스플래시·침니 후드·빌트인 오븐 ---------- */
-const KD='#8e99a7',KTOP='#e7dcc8',KO={plain:1,roughness:.55},CHR={metalness:.9,roughness:.18};
+const KD='#ebe8e2',KTOP='#d8d2c8',KO={plain:1,roughness:.55},CHR={metalness:.9,roughness:.18};
 function shaker(g,w,h,x,y,z){const f=Math.min(.06,w*.13,h*.2),t=.02;box(g,w-.006,h-.006,.008,KD,x,y+.003,z+.004,KO);
  box(g,w-.006,f,t,KD,x,y+.003,z+t/2,KO);box(g,w-.006,f,t,KD,x,y+h-.003-f,z+t/2,KO);for(const k of[-1,1])box(g,f,h-.006-2*f,t,KD,x+k*(w/2-.003-f/2),y+.003+f,z+t/2,KO);
- box(g,w-2*f-.012,h-2*f-.012,.004,'#7f8a98',x,y+f+.006-.003+.003,z+.01,KO)}
+ box(g,w-2*f-.012,h-2*f-.012,.004,'#e2ded6',x,y+f+.006-.003+.003,z+.01,KO)}
 function rHandle(g,x,y,z,h){cyl(g,.007,.007,h,'#d6dadf',x,y,z+.045,CHR,10);for(const yy of[y+.02,y+h-.04])cyl(g,.005,.005,.03,'#d6dadf',x,yy,z+.03,CHR,8).rotation.x=Math.PI/2}
 function rHandleH(g,x,y,z,w){const m=cyl(g,.007,.007,w,'#d6dadf',0,0,0,CHR,10);m.rotation.z=Math.PI/2;m.position.set(x,y,z+.045)}
 function rCarcass(g,x,w,D){box(g,w-.004,.76,D-.03,KD,x,.1,-.015,KO);box(g,w-.004,.1,D-.1,'#3a3d42',x,0,-.05,{plain:1})}
@@ -525,7 +526,7 @@ function deskCounter(g){const W=1.7,D=.7,BODY='#f2efe9',T='#efece6',o={plain:1,r
  const mx=.25;box(g,.16,.012,.12,'#1d1e20',mx,.77,-.12,{plain:1});box(g,.03,.22,.03,'#1d1e20',mx,.78,-.13,{plain:1});const sc=box(g,.4,.26,.02,'#1d1e20',mx,.95,-.1,{plain:1});sc.rotation.y=Math.PI;box(g,.37,.22,.004,'#3b6ea5',mx,.97,-.112,{emissive:'#3b6ea5',emissiveIntensity:.45,plain:1});
  box(g,.36,.015,.13,'#2a2c2f',mx,.77,.06,{plain:1});const pr=box(g,.14,.12,.18,'#e9eaec',-.15,.77,-.05,{plain:1});box(g,.07,.13,.035,'#1d1e20',.55,1.12,D/2-.14,{plain:1});box(g,.05,.04,.004,'#86c5ff',.55,1.21,D/2-.122,{emissive:'#86c5ff',emissiveIntensity:.6,plain:1})}
 /* ---------- 새 업종: 미용실 · 편의점 · 스터디카페 ---------- */
-const PCOL=['#d64541','#f2c14e','#3a86c8','#5aa469','#f08a24','#8e5ea2','#ece6d8','#2b2d42','#ef6f6c','#43b3ae'],LEA={plain:1,roughness:.38};
+const PCOL=['#c4493f','#e6c25e','#3d6fa8','#5e9a6a','#d98a3e','#7d6a92','#f1ede4','#f7f5f0','#2e3140','#c46a5b','#4f9d98','#e4dfd4','#8a5a3c','#f3f1ea'],LEA={plain:1,roughness:.38};
 function prodRow(g,x0,x1,y,z,dz,hmax,seed){let r=seed*131+7;const rr=()=>(r=(r*9301+49297)%233280)/233280;let x=x0+.01;while(x<x1-.06){const w=.07+rr()*.09,h=hmax*(.55+rr()*.45);if(x+w>x1)break;const c=PCOL[Math.floor(rr()*PCOL.length)];
  if(rr()<.3){const n=Math.max(1,Math.floor(w/.06));for(let k=0;k<n;k++)cyl(g,.026,.026,h,c,x+.03+k*.06,y,z,{plain:1,roughness:.3},10)}else box(g,w-.008,h,dz,c,x+w/2,y,z,{plain:1,roughness:.6});x+=w+.006}}
 function priceStrip(g,x,w,y,z){box(g,w,.035,.012,'#f4f4f2',x,y,z,{plain:1})}
@@ -568,15 +569,24 @@ function studyDeskMk(g){const W=.9,PN='#c7c9cc',zD=-.34;box(g,W-.04,.03,.6,'#d8c
  chair(g,0,.2,Math.PI,'#3b3f46')}
 /* ---------- 실사 가구 (Poly Haven, CC0) : space/pm/<이름>/ — 쓰는 것만 그때 받는다 ---------- */
 const PM={proto:{},busy:{},fail:{}};
-const PM_CHAIR={cafe:'basic',pizza:'dining_chair_02',bbq:'dining_chair_02',holdem:'dining_chair_02',office:'SchoolChair_01',study:'SchoolChair_01',apt:'dining_chair_02',house:'dining_chair_02'};
-const CHAIRS=[['auto','업종 추천'],['dining_chair_02','나무 의자'],['SchoolChair_01','철제 의자'],['plastic_monobloc_chair_01','플라스틱 의자'],['modern_arm_chair_01','암체어'],['basic','기본']];
+const PM_CHAIR={cafe:'basic',pizza:'dining_chair_02',bbq:'dining_chair_02',holdem:'dining_chair_02',office:'office',study:'basic',apt:'basic',house:'basic'};
+const CHAIRS=[['auto','업종 추천'],['office','사무용 의자'],['dining_chair_02','나무 의자'],['SchoolChair_01','철제 의자'],['plastic_monobloc_chair_01','플라스틱 의자'],['modern_arm_chair_01','암체어'],['basic','기본']];
 let PM_T=null;function pmRebuild(){clearTimeout(PM_T);PM_T=setTimeout(()=>{if(furnG.children.length)restore(serial())},60)}
 function pmGet(k){if(PM.proto[k])return PM.proto[k];if(PM.fail[k]||PM.busy[k]||!THREE.GLTFLoader||location.protocol==='file:')return null;PM.busy[k]=1;
  new THREE.GLTFLoader().load(new URL('pm/'+k+'/'+k+'_1k.gltf',location.href).href,g=>{const o=g.scene;o.traverse(m=>{if(m.isMesh){m.castShadow=true;m.receiveShadow=true;const ms=Array.isArray(m.material)?m.material:[m.material];ms.forEach(x=>{if(x){x.envMapIntensity=.6;if(x.map)x.map.encoding=THREE.sRGBEncoding}})}});PM.proto[k]={o,b:new THREE.Box3().setFromObject(o)};PM.busy[k]=0;pmRebuild()},undefined,()=>{PM.fail[k]=1;PM.busy[k]=0});return null}
 // 실제 크기 그대로 놓기 (fit이 있으면 그 크기에 맞춤: [가로, 높이, 세로])
 function pmPut(g,k,x,z,rotY=0,fit){const p=pmGet(k);if(!p)return false;const o=p.o.clone(true),sz=new THREE.Vector3(),c=new THREE.Vector3();p.b.getSize(sz);p.b.getCenter(c);
  const sx=fit?fit[0]/sz.x:1,sy=fit?fit[1]/sz.y:1,sz2=fit?fit[2]/sz.z:1;o.scale.set(sx,sy,sz2);o.position.set(-c.x*sx,-p.b.min.y*sy,-c.z*sz2);const w=new THREE.Group();w.add(o);w.position.set(x,0,z);w.rotation.y=rotY;g.add(w);return true}
-function chair(g,x,z,face,c='#3b3f46'){const cs=S.chair||'auto',pk=cs==='basic'?null:cs==='auto'?PM_CHAIR[S.concept]:cs;if(pk&&pmPut(g,pk,x,z,face))return;const ch=new THREE.Group(),LEG='#2b2d31';
+/* 사무용 의자: 5발 바퀴 받침·가스 실린더·메쉬 등받이·팔걸이 */
+function officeChair(g,x,z,face){const ch=new THREE.Group(),BK='#24262a',MESH='#3a3d43';
+ for(let i=0;i<5;i++){const a=i*Math.PI*2/5,leg=box(ch,.03,.03,.3,BK,Math.sin(a)*.14,.07,Math.cos(a)*.14,{roughness:.4});leg.rotation.y=a;cyl(ch,.025,.025,.04,'#1a1b1d',Math.sin(a)*.28,.0,Math.cos(a)*.28,{roughness:.6},10)}
+ cyl(ch,.05,.06,.05,BK,0,.08,0,{roughness:.4},12);cyl(ch,.022,.022,.26,'#aeb3b9',0,.12,0,STEEL,10);box(ch,.2,.04,.2,BK,0,.38,0,{roughness:.5});
+ soft(ch,.48,.08,.46,.03,'#2f3236',0,.41,.0);
+ const bk=new THREE.Group();bk.position.set(0,.5,-.2);bk.rotation.x=-.12;soft(bk,.46,.52,.05,.02,MESH,0,.05,0);box(bk,.48,.04,.06,BK,0,.03,0,{roughness:.5});box(bk,.48,.04,.06,BK,0,.56,0,{roughness:.5});ch.add(bk);
+ box(ch,.04,.32,.04,BK,0,.42,-.21,{roughness:.5});
+ for(const k of[-1,1]){box(ch,.03,.2,.03,BK,k*.25,.45,-.02,{roughness:.5});box(ch,.06,.025,.24,'#1f2023',k*.25,.65,-.02,{roughness:.6})}
+ ch.position.set(x,0,z);ch.rotation.y=face;g.add(ch)}
+function chair(g,x,z,face,c='#3b3f46'){const cs=S.chair||'auto',pk=cs==='basic'?null:cs==='auto'?PM_CHAIR[S.concept]:cs;if(pk==='office'){officeChair(g,x,z,face);return}if(pk&&pmPut(g,pk,x,z,face))return;const ch=new THREE.Group(),LEG='#2b2d31';
  for(const[a,b]of[[-.17,-.16],[.17,-.16],[-.17,.16],[.17,.16]])cyl(ch,.014,.011,.45,LEG,a,0,b,STEEL,8);
  for(const b of[-.16,.16])box(ch,.36,.018,.018,LEG,0,.16,b,STEEL);
  box(ch,.43,.025,.41,LEG,0,.44,0,STEEL);box(ch,.42,.055,.4,c,0,.462,.01,{roughness:.85});
@@ -714,7 +724,7 @@ const AOM={};function aoMat(dir){if(AOM[dir])return AOM[dir];const c=document.cr
  const t=new THREE.CanvasTexture(c);t.center.set(.5,.5);t.rotation={s:0,n:Math.PI,e:-Math.PI/2,w:Math.PI/2}[dir];/* 평면 위쪽(v=1)이 -z */
  return AOM[dir]=new THREE.MeshBasicMaterial({map:t,transparent:true,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-2,toneMapped:false})}
 /* 천장 다운라이트가 바닥에 만드는 둥근 빛 */
-let POOLM=null;function poolMat(){if(POOLM)return POOLM;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),gr=x.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,236,205,.22)');gr.addColorStop(.4,'rgba(255,232,200,.08)');gr.addColorStop(1,'rgba(255,230,200,0)');x.fillStyle=gr;x.fillRect(0,0,128,128);
+let POOLM=null;function poolMat(){if(POOLM)return POOLM;const c=document.createElement('canvas');c.width=c.height=128;const x=c.getContext('2d'),gr=x.createRadialGradient(64,64,0,64,64,64);gr.addColorStop(0,'rgba(255,236,205,.15)');gr.addColorStop(.4,'rgba(255,232,200,.05)');gr.addColorStop(1,'rgba(255,230,200,0)');x.fillStyle=gr;x.fillRect(0,0,128,128);
  return POOLM=new THREE.MeshBasicMaterial({map:new THREE.CanvasTexture(c),transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,polygonOffset:true,polygonOffsetFactor:-3,toneMapped:false})}
 function drawWall(g,w,h,col,th,list){const fr='#2f3338',base=w.h?0:-Math.PI/2;
  const tag=(m,ud)=>{m.traverse(x=>{if(x.isMesh){x.userData=ud;list.push(x)}})};
