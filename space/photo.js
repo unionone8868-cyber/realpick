@@ -28,7 +28,13 @@ export async function run(o) {
 
   const gltf = await new GLTFLoader().parseAsync(glb, '');
   const scene = new THREE.Scene();
-  scene.add(gltf.scene);
+  if (o.dbg && o.dbg.includes('mini')) {
+    const bb = new THREE.Box3().setFromObject(gltf.scene), c = bb.getCenter(new THREE.Vector3()), sz = bb.getSize(new THREE.Vector3());
+    const g = new THREE.Group(), wm = new THREE.MeshStandardMaterial({ color: 0xeeeeee, roughness: .9 });
+    const add = (w, h, d, x, y, z) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), wm); m.position.set(x, y, z); g.add(m); };
+    add(sz.x, .02, sz.z, c.x, -.01, c.z); add(sz.x, 3, .15, c.x, 1.5, bb.min.z); add(.15, 3, sz.z, bb.min.x, 1.5, c.z); add(.15, 3, sz.z, bb.max.x, 1.5, c.z); add(2, 1, 1, c.x, .5, c.z);
+    scene.add(g);
+  } else scene.add(gltf.scene);
   scene.traverse(m => {
     if (!m.isMesh) return;
     const mt = m.material;
@@ -62,7 +68,7 @@ export async function run(o) {
   pt.renderScale = o.dbg && o.dbg.includes('full') ? 1 : (o.scale || .6);
   pt.dynamicLowRes = false;
   pt.renderToCanvas = true;
-  pt.bounces = o.bounces || 5;
+  pt.bounces = o.dbg && o.dbg.includes('b1') ? 1 : (o.bounces || 5);
   pt.transmissiveBounces = 4;
   renderer.setClearColor(0xffffff, 0);
   // 잡티 줄이기: 경로 추적 결과에 가장자리 보존 블러(smart denoise)를 걸고 톤매핑
