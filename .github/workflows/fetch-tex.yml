@@ -1,0 +1,41 @@
+name: 재질 내려받기
+on:
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: 'Poly Haven 재질 id (쉼표로 구분, 비우면 목록만 출력)'
+        required: false
+        default: ''
+permissions:
+  contents: write
+jobs:
+  fetch:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: 목록
+        if: ${{ inputs.ids == '' }}
+        run: |
+          for c in floor wall plaster wood tiles concrete fabric; do
+            echo "== $c"; curl -s "https://api.polyhaven.com/assets?t=textures&c=$c" | jq -r 'keys|join(",")'
+          done
+      - name: 내려받기
+        if: ${{ inputs.ids != '' }}
+        run: |
+          mkdir -p space/tex/ph
+          IFS=',' read -ra A <<< "${{ inputs.ids }}"
+          for id in "${A[@]}"; do
+            j=$(curl -s "https://api.polyhaven.com/files/$id")
+            for m in Diffuse nor_gl Rough AO; do
+              u=$(echo "$j" | jq -r --arg m "$m" '.[$m]["1k"].jpg.url // empty')
+              k=$(echo $m | tr 'A-Z' 'a-z' | sed 's/diffuse/d/;s/nor_gl/n/;s/rough/r/;s/ao/ao/')
+              [ -n "$u" ] && curl -sL "$u" -o "space/tex/ph/${id}_$k.jpg" && echo "$id $m ok"
+            done
+          done
+          sudo apt-get -qq install -y jpegoptim >/dev/null && jpegoptim -q -m80 space/tex/ph/*.jpg || true
+          ls -la space/tex/ph
+      - name: 저장
+        if: ${{ inputs.ids != '' }}
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add space/tex/ph && git commit -m "재질 추가: ${{ inputs.ids }}" && git push || echo "변경 없음"
