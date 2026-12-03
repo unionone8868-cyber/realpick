@@ -1,6 +1,8 @@
 name: 법원경매 물건 수집
 on:
   workflow_dispatch:
+    inputs:
+      dry: { description: '시험 실행(저장 안 함)', required: false, default: '' }
   schedule:
     - cron: '7 20 * * *'   # 매일 05:07 (한국 시간)
 permissions:
@@ -16,6 +18,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm i --no-save playwright@1.49 proj4@2 && npx playwright install --with-deps chromium
       - run: node scripts/courtauction.mjs
+        env: { COURT_DRY: '${{ inputs.dry }}' }
       - name: 저장
         run: |
           git config user.name "github-actions"; git config user.email "actions@github.com"

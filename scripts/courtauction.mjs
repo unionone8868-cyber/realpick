@@ -54,7 +54,8 @@ async function search(page_, size, cort) {
 // 전국 한 번에 되는지, 한 페이지 몇 건까지 되는지 확인
 // 전국을 한 번에 넘기면 페이지 사이 순서가 흔들려 겹치거나 빠지는 물건이 생긴다 → 법원별로 나눠 받는다
 const SIZE = 50, t = {};
-const CORTS = await page.$$eval('#mf_wfm_mainFrame_sbx_rletCortOfc option', o => o.map(x => x.value).filter(v => /^B\d{6}$/.test(v)));
+let CORTS = await page.$$eval('#mf_wfm_mainFrame_sbx_rletCortOfc option', o => o.map(x => x.value).filter(v => /^B\d{6}$/.test(v)));
+if (!CORTS.length) CORTS = await page.evaluate(async () => { const r = await fetch('/pgj/pgjComm/selectCortOfcCdLst.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json' }, body: '{}' }); const j = await r.json(); return (j.data?.result || []).map(x => x.cortOfcCd).filter(v => /^B\d{6}$/.test(v)) }).catch(() => []);
 console.log('법원 수', CORTS.length);
 if (!CORTS.length) { console.error('법원 목록을 읽지 못했어요'); process.exit(1) }
 const out = new Map(); let calls = 0, blocked = false;
