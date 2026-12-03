@@ -73,6 +73,7 @@ export async function run(o) {
   pt.transmissiveBounces = 4;
   }
   if (!(o.dbg && o.dbg.includes('defaults'))) renderer.setClearColor(0xffffff, 0);
+  for (const kv of (new URLSearchParams(location.search).get('ptset') || '').split(',').filter(Boolean)) { const [k, v] = kv.split(':'); if (k === 'tiles') pt.tiles.set(+v, +v); else if (k === 'clear') renderer.setClearColor(0xffffff, +v); else pt[k] = isNaN(+v) ? v === 'true' : +v; }
   // 잡티 줄이기: 경로 추적 결과에 가장자리 보존 블러(smart denoise)를 걸고 톤매핑
   const dm = new DenoiseMaterial();
   dm.fragmentShader = dm.fragmentShader.replace('#include <colorspace_fragment>', '#include <tonemapping_fragment>\n#include <colorspace_fragment>');
