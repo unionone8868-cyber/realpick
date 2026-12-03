@@ -26,7 +26,8 @@ function map(r) {
   return {
     id: 'C' + (r.boCd || '') + '-' + (r.saNo || '') + '-' + (r.maemulSer || '1'), src: 'court',
     caseNo: strip(r.srnSaNo) || strip(r.printCsNo) || r.saNo, item: num(r.maemulSer) || 1, court: strip(r.jiwonNm), dept: strip(r.jpDeptNm), tel: strip(r.tel) || null,
-    title: full, addr, sido: sidoShort(sido), sgg: strip(r.hjguSigu), usage: strip(r.dspslUsgNm) || null, cat: catOf(r),
+    title: full, addr, sido: sidoShort(sido), sgg: strip(r.hjguSigu), emd: strip(r.hjguDong) || null, sggCd: (r.srchHjguSiguCd || r.daepyoSiguCd || '').slice(0, 5) || null,
+    usage: strip(r.dspslUsgNm) || null, uc: [r.lclsUtilCd, r.mclsUtilCd, r.sclsUtilCd], cat: catOf(r), jimok: strip(r.jimokList) || null,
     area: maxA || minA || null, struct: strip(r.pjbBuldList) || strip(r.jimokList) || null, unit: strip(r.buldList) || null,
     apsl, minp, ratio: apsl && minp ? Math.round(minp / apsl * 1000) / 10 : null, fails: num(r.yuchalCnt) || 0,
     saleDate: ymd(r.maeGiil), saleTime: hm(r.maeHh1), place: strip(r.maePlace) || null, status: r.mulStatcd || null,
