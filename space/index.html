@@ -971,7 +971,7 @@ async function photoGo(){if(PH.job)return;if(WALK.on)exitWalk();select(null);sel
   const n=await PH.job.done;txt.textContent=n<0?'이 기기에서는 사진 품질 계산이 멈췄어요. 다른 기기나 PC에서 시도해 주세요.':'완성됐어요. 이미지로 저장할 수 있어요.'}
  catch(e){console.error(e);txt.textContent='사진 품질 계산을 시작하지 못했어요. 인터넷 연결을 확인하거나 PC에서 시도해 주세요.';if(PH.job){PH.job.dispose();PH.job=null}}}
 function photoClose(){if(PH.job){PH.job.dispose();PH.job=null}$('#photo').hidden=true}
-$('#photoBtn').hidden=!/[?&]photo=1/.test(location.search);$('#photoBtn').onclick=photoGo;$('#photoClose').onclick=photoClose;
+$('#photoBtn').onclick=photoGo;$('#photoClose').onclick=photoClose;
 $('#photoSave').onclick=()=>{const a=document.createElement('a');a.href=$('#photoC').toDataURL('image/png');a.download='storefit-'+(S.concept||'space')+'.png';a.click()};
 (function loop(){if(WALK.on&&typeof walkStep==='function')walkStep();else ctl.update();draw(cam);requestAnimationFrame(loop)})();
 
