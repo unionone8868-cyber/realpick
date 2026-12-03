@@ -30,3 +30,14 @@ const ym = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7).replace('
 const cd = court && (court.cortOfcCd || court.code || Object.values(court).find(v => /^B\d{6}$/.test(v))) || 'B000210';
 const n = await post('/pgj/pgj143/selectRletDspslPbanc.on', { dma_srchDspslPbanc: { srchYmd: ym, cortOfcCd: cd, bidDvsCd: '000331', srchBtnYn: 'Y' } }, REF);
 console.log('notices', cd, ym, 'status', n.status, n.j ? JSON.stringify(shape(n.j)).slice(0, 1500) : n.raw);
+
+await sleep(3000);
+const first = n.j && n.j.data && n.j.data.dlt_rletDspslPbancLst && n.j.data.dlt_rletDspslPbancLst[0];
+if (first) {
+  const d = await post('/pgj/pgj143/selectRletDspslPbancDtl.on', { dma_srchGnrlPbanc: { ...first } }, REF);
+  console.log('detail status', d.status, d.j ? JSON.stringify(shape(d.j)).slice(0, 3000) : d.raw);
+  try {
+    const arrs = Object.entries(d.j.data).filter(([k, v]) => Array.isArray(v));
+    for (const [k, a] of arrs) { console.log('detail arr', k, a.length); if (a[0]) { const s0 = {}; for (const [kk, vv] of Object.entries(a[0])) s0[kk] = /Nm$|nm$|Name/.test(kk) && !/cort|Cort|lcl|Lcl|use|Use|dspsl|Dspsl|jdbn|Jdbn/.test(kk) ? '(이름 생략)' : (typeof vv === 'string' ? vv.slice(0, 40) : vv); console.log('detail sample', JSON.stringify(s0).slice(0, 2500)); } }
+  } catch (e) { console.log('detail parse err', e.message) }
+}
