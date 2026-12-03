@@ -3,11 +3,11 @@
 const B = 'https://www.courtauction.go.kr';
 const UA = 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
-let cookie = '';
+const jar = {}; let cookie = '';
+const eat = h => { for (const c of (h.getSetCookie ? h.getSetCookie() : [])) { const [kv] = c.split(';'); const i = kv.indexOf('='); jar[kv.slice(0, i)] = kv.slice(i + 1) } cookie = Object.entries(jar).map(([k, v]) => k + '=' + v).join('; ') };
 async function get(path) {
   const r = await fetch(B + path, { headers: { 'User-Agent': UA, 'Accept-Language': 'ko-KR,ko;q=0.9' }, redirect: 'manual' });
-  const sc = r.headers.getSetCookie ? r.headers.getSetCookie() : [];
-  if (sc.length) cookie = sc.map(c => c.split(';')[0]).join('; ');
+  eat(r.headers);
   const t = await r.text();
   return { status: r.status, len: t.length, head: t.slice(0, 120).replace(/\s+/g, ' ') };
 }
@@ -31,8 +31,8 @@ await sleep(3000); console.log('warmup 151', await get(REF2));
 const kst = d => new Date(Date.now() + 9 * 3600e3 + d * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
 async function search(cd, page, size) {
   const b = JSON.parse(JSON.stringify(BODY)); b.dma_pageInfo.pageNo = page; b.dma_pageInfo.pageSize = size; const q = b.dma_srchGdsDtlSrchInfo; q.cortOfcCd = cd; q.bidBgngYmd = kst(0); q.bidEndYmd = kst(14);
-  const r = await fetch(B + '/pgj/pgjsearch/searchControllerMain.on', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json; charset=UTF-8', 'Accept': 'application/json', 'Origin': B, 'Referer': B + REF2, 'Cookie': cookie, 'submissionid': 'mf_wfm_mainFrame_sbm_selectGdsDtlSrch' }, body: JSON.stringify(b) });
-  const t = await r.text(); let j = null; try { j = JSON.parse(t) } catch { } return { status: r.status, j, raw: t.slice(0, 300) };
+  const r = await fetch(B + '/pgj/pgjsearch/searchControllerMain.on', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json; charset=UTF-8', 'Accept': 'application/json, text/javascript, */*; q=0.01', 'Accept-Language': 'ko-KR,ko;q=0.9,en;q=0.8', 'Origin': B, 'Referer': B + REF2, 'Cookie': cookie, 'X-Requested-With': 'XMLHttpRequest', 'submissionid': 'mf_wfm_mainFrame_sbm_selectGdsDtlSrch', 'sc-userid': 'SYSTEM' }, body: JSON.stringify(b) });
+  eat(r.headers); const t = await r.text(); let j = null; try { j = JSON.parse(t) } catch { } return { status: r.status, j, raw: t.slice(0, 300).replace(/\s+/g, ' ') };
 }
 for (const cd of ['B000210', '']) {
   await sleep(3500);
