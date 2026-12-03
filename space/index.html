@@ -60,6 +60,7 @@ dl.lease{display:grid;grid-template-columns:6.5em 1fr;gap:6px 10px;margin:0;font
 ul.notes{margin:0;padding-left:18px;font-size:14px;display:grid;gap:6px}
 h3{font-size:14px;margin:14px 0 6px}
 .view{position:relative;background:var(--stage);overflow:hidden}
+.photo{position:absolute;inset:0;z-index:6;background:#f1f2f5;display:grid;place-items:center}.photo[hidden]{display:none}.photo canvas{position:static!important;width:100%!important;height:100%!important;object-fit:contain}.photo .pbar{position:absolute;left:50%;bottom:14px;transform:translateX(-50%);display:flex;gap:8px;align-items:center;background:#fff;border-radius:12px;padding:8px 10px;box-shadow:0 4px 18px rgba(20,30,60,.16);font-size:13px;white-space:nowrap}.photo .pbar span{padding:0 6px;color:#333}
 .view canvas{position:absolute;inset:0;width:100%;height:100%;touch-action:none;display:block}
 .tools{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
 .tools>*{pointer-events:auto;box-shadow:0 1px 3px #0002}
@@ -99,6 +100,7 @@ details.more{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}d
 </style>
 <script>window.sentryOnLoad=function(){Sentry.init({sendDefaultPii:false,environment:/github\.io$/.test(location.hostname)?'test':'production',release:'realpick-2026.11.30',ignoreErrors:['ResizeObserver loop','Non-Error promise rejection','Load failed','Failed to fetch','NetworkError'],beforeSend:function(e){try{if(e.request&&e.request.url)e.request.url=e.request.url.split('?')[0];if(e.user){delete e.user.email;delete e.user.username;delete e.user.ip_address}}catch(x){}return e}});Sentry.setTag('page','storefit');Sentry.setTag('mode',document.documentElement.classList.contains('app-ui')?'app':'web')};</script>
 <script src="https://js.sentry-cdn.com/8ac7257ba6364d4a90b5dd9aa2fa233e.min.js" crossorigin="anonymous"></script>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.187.0/build/three.module.js","three/examples/jsm/":"https://cdn.jsdelivr.net/npm/three@0.187.0/examples/jsm/","three-mesh-bvh":"https://cdn.jsdelivr.net/npm/three-mesh-bvh@0.10.0/build/index.module.js","three-gpu-pathtracer":"https://cdn.jsdelivr.net/npm/three-gpu-pathtracer@0.0.28/build/index.module.js"}}</script>
 </head><body><script>/* 업로드 위치 확인: 스토어핏은 space 폴더 안에만 있어야 함 */(function(){var p=location.pathname,h=location.hostname;if(!/github\.io$/.test(h))return;if(!/\/space\//.test(p)){document.addEventListener('DOMContentLoaded',function(){var d=document.createElement('div');d.setAttribute('role','alert');d.style.cssText='position:fixed;inset:0;z-index:99999;background:#fff;color:#111;display:grid;place-items:center;padding:24px;font:16px/1.6 "Noto Sans KR",sans-serif;text-align:center';d.innerHTML='<div><b style="font-size:20px">업로드 위치가 잘못됐어요</b><p>이 화면은 스토어핏(space 폴더용) 파일이에요. GitHub <b>맨 바깥</b>에는 리얼픽 메인 index.html을 다시 올려 주세요.</p></div>';document.body.appendChild(d)})}})();</script>
 <header class="strip"><h1 id="appName">공간 배치 스튜디오</h1><p>도면·현장 사진·계약서를 올리고 상가 업종이나 주거 형태를 고르면, 방과 가구를 배치해 3D로 보여줍니다.</p></header>
 <main class="app">
@@ -113,7 +115,9 @@ details.more{margin-top:12px;border-top:1px dashed var(--line);padding-top:8px}d
     <button id="drawCut">공간 잘라내기</button>
     <button id="revBtn" hidden>AI 결과 검수</button>
     <button id="walkBtn">걸어보기</button>
+    <button id="photoBtn">사진 품질로 보기</button>
   </div>
+  <div class="photo" id="photo" hidden><canvas id="photoC"></canvas><div class="pbar"><span id="photoTxt">준비하고 있어요</span><button id="photoSave" disabled>이미지 저장</button><button id="photoClose">닫기</button></div></div>
   <div class="drawbar" id="drawBar" hidden><span id="drawTxt"></span><input id="roomName" value="화장실" aria-label="방 이름" hidden><button id="drawOk" hidden>만들기</button><button id="drawCancel">그만 그리기</button></div>
   <div class="drawbar" id="walkBar" hidden><span>걸어보기 · 화면을 끌어 둘러보고, 바닥을 누르면 그곳으로 걸어가요</span><div class="pad"><button data-k="w" aria-label="앞으로">▲</button><button data-k="s" aria-label="뒤로">▼</button><button data-k="q" aria-label="왼쪽으로 돌기">↺</button><button data-k="e" aria-label="오른쪽으로 돌기">↻</button></div><button id="walkExit">나가기</button></div>
   <div class="drawbar" id="revBar" hidden><span>검수 · 파란 점을 끌어 도면의 벽 선에 맞추세요</span><button id="revRelay">가구 다시 배치</button><button id="revDone">검수 완료</button></div>
@@ -744,7 +748,7 @@ function buildRoom(){clearG(roomG);const{W,D,H}=S,{off}=frame();
  for(const side of['top','bottom','left','right'])for(const o of S.ops[side])if(o.label){const out=.9,p={top:[o.s,-out],bottom:[o.s,S.D+out],left:[-out,o.s],right:[S.W+out,o.s]}[side],l=label(o.label,0,.8);l.position.set(p[0],.3,p[1]);roomG.add(l)}
  for(const r of[...(S.design?S.design.rooms:[]),...S.uRooms]){const rw=r.x1-r.x0,rd=r.z1-r.z0;if(/화장실|욕실|샤워|세탁|현관/.test(r.n)){const fk=/현관/.test(r.n)?'stone':'btile',p=new THREE.Mesh(new THREE.PlaneGeometry(rw,rd).rotateX(-Math.PI/2),floorMat(fk,rw,rd));p.receiveShadow=true;p.position.set((r.x0+r.x1)/2,.005,(r.z0+r.z1)/2);roomG.add(p)}const l=label(r.n,0,.7);l.position.set((r.x0+r.x1)/2,.06,(r.z0+r.z1)/2);roomG.add(l)}
  const dp={bottom:[off,D,0,1],top:[off,0,0,-1],left:[0,off,-1,0],right:[W,off,1,0]}[S.door];
- const mat=box(roomG,S.door==='bottom'||S.door==='top'?dw:.5,.02,S.door==='bottom'||S.door==='top'?.5:dw,'#1240e0',dp[0]+dp[2]*.25,0,dp[1]+dp[3]*.25);mat.castShadow=false;
+ const mat=box(roomG,S.door==='bottom'||S.door==='top'?dw:.5,.02,S.door==='bottom'||S.door==='top'?.5:dw,'#1240e0',dp[0]+dp[2]*.25,0,dp[1]+dp[3]*.25);mat.castShadow=false;mat.userData.noPhoto=1;
  const el=label('입구',1);el.position.set(dp[0]+dp[2]*1.1,.3,dp[1]+dp[3]*1.1);roomG.add(el);
  for(const c of S.cols)box(roomG,c.w,H,c.d,'#bfbab2',c.x,0,c.z);
  const lw=label(W.toFixed(1)+' m');lw.position.set(W/2,.05,-.9);roomG.add(lw);const ld=label(D.toFixed(1)+' m');ld.position.set(-1.1,.05,D/2);roomG.add(ld);
@@ -951,6 +955,24 @@ const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if
 /* 카메라 쪽 바깥벽만 낮추고 뒤쪽 벽은 천장 높이로: 공간감 */
 function faceSig(){const p=cam.position,m=.2;return(p.z>S.D+m?'b':'')+(p.z<-m?'t':'')+(p.x<-m?'l':'')+(p.x>S.W+m?'r':'')}
 let faceT=0;ctl.addEventListener('change',()=>{if(S.high||WALK.on)return;clearTimeout(faceT);faceT=setTimeout(()=>{if(faceSig()!==S._face){buildRoom()}},120)});
+/* ---------- 사진 품질로 보기: 경로 추적 렌더 ---------- */
+const PH={job:null};
+function loadScript(u){return new Promise((ok,no)=>{const sc=document.createElement('script');sc.src=u;sc.onload=ok;sc.onerror=no;document.head.appendChild(sc)})}
+async function photoGo(){if(PH.job)return;if(WALK.on)exitWalk();select(null);selectWall(null);const box=$('#photo'),txt=$('#photoTxt'),sv=$('#photoSave');box.hidden=false;sv.disabled=true;txt.textContent='모형을 옮기는 중이에요';
+ try{if(!THREE.GLTFExporter)await loadScript('https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/exporters/GLTFExporter.js');
+  const hid=[];scene.traverse(o=>{if(!o.visible)return;const m=o.material,bad=o.isSprite||o.isLine||o.isLineSegments||o.isPoints||o.isLight||(o.userData&&o.userData.noPhoto)||(m&&(m.isMeshBasicMaterial||m.isShaderMaterial||m.blending===THREE.AdditiveBlending));if(bad){o.visible=false;hid.push(o)}});
+  if(helper)helper.visible=false;if(hl)hl.visible=false;
+  let glb;try{glb=await new Promise((ok,no)=>{try{new THREE.GLTFExporter().parse(scene,ok,{binary:true,onlyVisible:true,maxTextureSize:1024})}catch(e){no(e)}})}finally{hid.forEach(o=>o.visible=true);if(helper)helper.visible=true;if(hl)hl.visible=true}
+  txt.textContent='빛을 계산할 준비를 하는 중이에요';
+  const mod=await import('./photo.js'),c=$('#photoC'),v=view.getBoundingClientRect(),sc=Math.min(1.5,devicePixelRatio||1,1600/Math.max(v.width,v.height)),W=Math.round(v.width*sc),H=Math.round(v.height*sc);c.width=W;c.height=H;
+  const mob=Math.max(innerWidth,innerHeight)<1400&&/iPad|Android|Mobile|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>0,N=mob?220:360;
+  PH.job=await mod.run({canvas:c,glb,width:W,height:H,samples:+(new URLSearchParams(location.search).get('pts'))||N,tiles:mob?3:2,exposure:1.0,envI:1.1,dbg:new URLSearchParams(location.search).get('ptdbg'),cam:{pos:cam.position.toArray(),quat:cam.quaternion.toArray(),fov:cam.fov},sun:[sun.position.x,sun.position.y,sun.position.z,sun.target.position.x,sun.target.position.y,sun.target.position.z],
+   onProgress:(n,t)=>{txt.textContent=n<8?'빛을 계산하는 중이에요':`빛 계산 ${Math.round(n/t*100)}% · 멈춰도 지금 상태로 저장할 수 있어요`;if(n>=4)sv.disabled=false}});
+  const n=await PH.job.done;txt.textContent=n<0?'이 기기에서는 사진 품질 계산이 멈췄어요. 다른 기기나 PC에서 시도해 주세요.':'완성됐어요. 이미지로 저장할 수 있어요.'}
+ catch(e){console.error(e);txt.textContent='사진 품질 계산을 시작하지 못했어요. 인터넷 연결을 확인하거나 PC에서 시도해 주세요.';if(PH.job){PH.job.dispose();PH.job=null}}}
+function photoClose(){if(PH.job){PH.job.dispose();PH.job=null}$('#photo').hidden=true}
+$('#photoBtn').hidden=!/[?&]photo=1/.test(location.search);$('#photoBtn').onclick=photoGo;$('#photoClose').onclick=photoClose;
+$('#photoSave').onclick=()=>{const a=document.createElement('a');a.href=$('#photoC').toDataURL('image/png');a.download='storefit-'+(S.concept||'space')+'.png';a.click()};
 (function loop(){if(WALK.on&&typeof walkStep==='function')walkStep();else ctl.update();draw(cam);requestAnimationFrame(loop)})();
 
 /* ---------- 입력 ---------- */
