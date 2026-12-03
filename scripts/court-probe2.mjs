@@ -4,6 +4,7 @@ const B = 'https://www.courtauction.go.kr';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const b = await chromium.launch(); const ctx = await b.newContext({ locale: 'ko-KR', viewport: { width: 1400, height: 1000 } }); const pg = await ctx.newPage();
 let cap = null;
+pg.on('dialog', async d => { console.log('DIALOG', d.message().slice(0, 200)); await d.accept() });
 pg.on('request', r => { if (r.method() === 'POST' && r.url().includes('.on')) console.log('POST', r.url().replace(B, '')); if (r.url().includes('searchControllerMain')) cap = { headers: r.headers(), body: r.postData() }; });
 pg.on('response', async r => { if (r.url().includes('searchControllerMain')) { try { const j = await r.json(); const d = j.data || {}; console.log('RESP', r.status(), 'total', d.dma_pageInfo && d.dma_pageInfo.totalCnt, 'rows', (d.dlt_srchResult || []).length, 'ipcheck', d.ipcheck); if (d.dlt_srchResult && d.dlt_srchResult[0]) console.log('KEYS', Object.keys(d.dlt_srchResult[0]).join(',')); } catch (e) { console.log('RESP', r.status(), 'nonjson') } } });
 await pg.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00', { waitUntil: 'networkidle', timeout: 60000 });
@@ -14,4 +15,7 @@ const cands = await pg.$$('input[type=button][value="검색"]'); console.log('se
 for (const el of cands) { if (await el.isVisible()) { await el.click(); await sleep(7000); break } }
 if (!cap) { const l = pg.getByText('검색', { exact: true }); const n = await l.count(); console.log('text 검색 count', n); for (let i = 0; i < n && !cap; i++) { try { if (await l.nth(i).isVisible()) { await l.nth(i).click({ timeout: 3000 }); await sleep(6000) } } catch (e) { } } }
 if (cap) { console.log('REQ HEADERS', JSON.stringify(Object.fromEntries(Object.entries(cap.headers).filter(([k]) => !/cookie/i.test(k))))); console.log('REQ BODY', cap.body.slice(0, 4000)); }
+await pg.screenshot({ path: 'probe.png', fullPage: false });
+const sels = await pg.$$eval('select', els => els.map(e => ({ id: e.id, n: e.options.length, first: [...e.options].slice(0, 4).map(o => o.text) })));
+console.log('SELECTS', JSON.stringify(sels).slice(0, 3000));
 await b.close();
