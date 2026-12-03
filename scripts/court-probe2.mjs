@@ -11,11 +11,14 @@ await pg.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F
 await sleep(3000);
 const btns = await pg.$$eval('input[type=button],button,a', els => els.map(e => (e.value || e.textContent || '').trim()).filter(t => t && t.length < 8).slice(0, 80));
 console.log('BUTTONS', JSON.stringify(btns));
+await pg.selectOption('#mf_wfm_mainFrame_sbx_rletCortOfc', { index: 1 }); await sleep(2500);
 const cands = await pg.$$('input[type=button][value="검색"]'); console.log('search buttons', cands.length);
 for (const el of cands) { if (await el.isVisible()) { await el.click(); await sleep(7000); break } }
 if (!cap) { const l = pg.getByText('검색', { exact: true }); const n = await l.count(); console.log('text 검색 count', n); for (let i = 0; i < n && !cap; i++) { try { if (await l.nth(i).isVisible()) { await l.nth(i).click({ timeout: 3000 }); await sleep(6000) } } catch (e) { } } }
 if (cap) { console.log('REQ HEADERS', JSON.stringify(Object.fromEntries(Object.entries(cap.headers).filter(([k]) => !/cookie/i.test(k))))); console.log('REQ BODY', cap.body.slice(0, 4000)); }
-await pg.screenshot({ path: 'probe.png', fullPage: false });
+const txt = await pg.evaluate(() => [...document.querySelectorAll('div,span,p')].filter(e => e.offsetParent && e.children.length === 0 && /선택|입력|확인|기간|일자|조회/.test(e.textContent) && e.textContent.length < 80).map(e => e.textContent.trim()).slice(0, 30));
+console.log('VISIBLE', JSON.stringify(txt));
+const dates = await pg.$$eval('input[type=text]', els => els.filter(e => e.offsetParent).map(e => e.id + '=' + e.value).slice(0, 20)); console.log('INPUTS', JSON.stringify(dates));
 const sels = await pg.$$eval('select', els => els.map(e => ({ id: e.id, n: e.options.length, first: [...e.options].slice(0, 4).map(o => o.text) })));
 console.log('SELECTS', JSON.stringify(sels).slice(0, 3000));
 await b.close();
