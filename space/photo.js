@@ -29,6 +29,19 @@ export async function run(o) {
   const gltf = await new GLTFLoader().parseAsync(glb, '');
   const scene = new THREE.Scene();
   scene.add(gltf.scene);
+  // 경로 추적기는 재질의 반복(repeat)·오프셋을 무시하므로, 그 변환을 UV 좌표에 직접 굽는다(바닥 타일·마루 무늬가 사라지는 문제)
+  scene.traverse(m => {
+    if (!m.isMesh || !m.material || !m.geometry.attributes.uv) return;
+    const mt = m.material, keys = ['map', 'normalMap', 'roughnessMap', 'metalnessMap', 'aoMap', 'emissiveMap'];
+    const t = keys.map(k => mt[k]).find(x => x && (x.repeat.x !== 1 || x.repeat.y !== 1 || x.offset.x || x.offset.y || x.rotation));
+    if (!t) return;
+    t.updateMatrix(); const e = t.matrix.elements, g = m.geometry.clone(), uv = g.attributes.uv;
+    for (let i = 0; i < uv.count; i++) { const u = uv.getX(i), v = uv.getY(i); uv.setXY(i, e[0] * u + e[3] * v + e[6], e[1] * u + e[4] * v + e[7]); }
+    uv.needsUpdate = true; m.geometry = g;
+    const nm = mt.clone();
+    for (const k of keys) if (nm[k]) { const c = nm[k].clone(); c.repeat.set(1, 1); c.offset.set(0, 0); c.rotation = 0; c.wrapS = c.wrapT = THREE.RepeatWrapping; c.needsUpdate = true; nm[k] = c; }
+    m.material = nm;
+  });
   scene.traverse(m => {
     if (!m.isMesh) return;
     const mt = m.material;
