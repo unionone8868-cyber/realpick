@@ -9,7 +9,7 @@ import proj4 from 'proj4';
 const KATEC = '+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 +ellps=bessel +units=m +no_defs +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43';
 const toWgs = (x, y) => { try { const [lo, la] = proj4(KATEC, 'WGS84', [x, y]); return la > 33 && la < 39 && lo > 124 && lo < 132 ? [+la.toFixed(6), +lo.toFixed(6)] : null } catch { return null } };
 const B = 'https://www.courtauction.go.kr';
-const DAYS = +(process.env.COURT_DAYS || 14), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 400);
+const DAYS = +(process.env.COURT_DAYS || 14), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 80);
 const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
 const kst = d => new Date(Date.now() + 9 * 3600e3 + d * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
 const strip = v => typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() : v;
@@ -52,27 +52,28 @@ async function search(page_, size, cort) {
   }, b);
 }
 // 전국 한 번에 되는지, 한 페이지 몇 건까지 되는지 확인
-let SIZE = 50, CORTS = [''];
-await pause(); let t = await search(1, SIZE, '');
-if (t.s !== 200 || !t.j?.data?.dlt_srchResult) {
-  console.log('전국 검색 불가 → 법원별로', t.s); const opts = await page.$$eval('#mf_wfm_mainFrame_sbx_rletCortOfc option', o => o.map(x => x.value).filter(v => v && v !== '전체'));
-  CORTS = opts.length ? opts : []; console.log('법원 수', CORTS.length);
-}
+// 전국을 한 번에 넘기면 페이지 사이 순서가 흔들려 겹치거나 빠지는 물건이 생긴다 → 법원별로 나눠 받는다
+const SIZE = 50, t = {};
+const CORTS = await page.$$eval('#mf_wfm_mainFrame_sbx_rletCortOfc option', o => o.map(x => x.value).filter(v => /^B\d{6}$/.test(v)));
+console.log('법원 수', CORTS.length);
+if (!CORTS.length) { console.error('법원 목록을 읽지 못했어요'); process.exit(1) }
 const out = new Map(); let calls = 0, blocked = false;
 for (const cort of CORTS) {
   let pg = 1, total = null;
   while (pg <= MAXP) {
-    let r = pg === 1 && cort === '' && t.j?.data?.dlt_srchResult ? t : (await pause(), await search(pg, SIZE, cort)); calls++;
+    await pause(); const r = await search(pg, SIZE, cort); calls++;
     const d = r.j?.data; if (d && d.ipcheck === false || /차단/.test(r.j?.message || '')) { blocked = true; console.log('차단 신호 → 멈춤'); break }
     if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); break }
     total = num(d.dma_pageInfo?.totalCnt); const rows = d.dlt_srchResult || [];
     for (const row of rows) { const m = map(row); out.set(m.id, m) }
-    if (pg === 1) console.log('법원', cort || '전국', '총', total, '건');
+    if (pg === 1) process.stdout.write(`${cort}:${total} `);
     if (!rows.length || pg * SIZE >= (total || 0)) break; pg++;
-    if (DRY && pg > 2) break;
+    if (DRY && pg > 1) break;
   }
   if (blocked) break;
+  if (DRY && CORTS.indexOf(cort) >= 2) break;
 }
+console.log('');
 await browser.close();
 const items = [...out.values()].sort((a, b) => (a.saleDate || '').localeCompare(b.saleDate || ''));
 const geo = items.filter(i => i.la).length;
