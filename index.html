@@ -1363,13 +1363,13 @@ footer{background:var(--sunk);border-top:0}
   <a href="#home" data-tab="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>홈</a>
   <a href="#listings" data-tab="listings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>지도</a>
   <a href="#" data-tab="ai" data-open-chat class="at-ai"><span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3l1.8 4.7L18.5 9.5 13.8 11.3 12 16l-1.8-4.7L5.5 9.5l4.7-1.8z"/></svg></span>AI 상담</a>
-  <a href="#auctions" data-tab="auctions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 4 6 6M11 7l6 6M12.5 5.5l-6 6 3 3 6-6"/><path d="m9.5 14.5-6 6M14 20h7"/></svg>공매</a>
+  <a href="#auctions" data-tab="auctions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 4 6 6M11 7l6 6M12.5 5.5l-6 6 3 3 6-6"/><path d="m9.5 14.5-6 6M14 20h7"/></svg>경공매</a>
   <a href="#my" data-tab="my"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/></svg>마이</a>
 </nav>
 <nav class="tabbar" aria-label="하단 메뉴">
   <a href="#home" data-nav="home"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V21h14V9.5"/><path d="M10 21v-6h4v6"/></svg>홈</a>
   <a href="#listings" data-nav="listings"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2z"/><path d="M9 4v14M15 6v14"/></svg>지도</a>
-  <a href="#auctions" data-nav="auctions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 4 6 6M11 7l6 6M12.5 5.5l-6 6 3 3 6-6"/><path d="m9.5 14.5-6 6M14 20h7"/></svg>공매</a>
+  <a href="#auctions" data-nav="auctions"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 4 6 6M11 7l6 6M12.5 5.5l-6 6 3 3 6-6"/><path d="m9.5 14.5-6 6M14 20h7"/></svg>경공매</a>
   <a href="#community" data-nav="community"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z"/><path d="M8 9h8M8 12h5"/></svg>커뮤니티</a>
   <a href="#insight" data-nav="insight"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5a2 2 0 0 1 2-2h13v16H6a2 2 0 0 0-2 2z"/><path d="M4 21V5"/><path d="M8 7h7M8 11h5"/></svg>인사이트</a>
 </nav>
@@ -4587,7 +4587,7 @@ document.addEventListener('click',e=>{
 /* ---------- 라우터 ---------- */
 /* ================= 앱 전용 화면 (홈 화면에 설치해서 열었을 때) ================= */
 const APP_UI=document.documentElement.classList.contains('app-ui');
-const APP_TITLES=[['auctions','공매'],['listings','지도'],['market','시장 리포트'],['calc','수익률 계산기'],['analyze','경매 분석기'],['space','스토어핏'],['community','커뮤니티'],['insight','인사이트'],['support','정부지원금'],['rates','금리'],['my','마이'],['login','로그인'],['signup','회원가입'],['join','가입 마무리'],['terms','이용약관'],['privacy','개인정보처리방침'],['agent','중개사 센터'],['admin','관리자'],['listing-new','매물 등록'],['write','글쓰기'],['auc-','공매 상세'],['l-','매물 상세'],['h-','분양·임대'],['post-','게시글'],['ins-','인사이트'],['notice-','지원사업 공고'],['edit-','매물 수정']];
+const APP_TITLES=[['auctions','경공매'],['listings','지도'],['market','시장 리포트'],['calc','수익률 계산기'],['analyze','경매 분석기'],['space','스토어핏'],['community','커뮤니티'],['insight','인사이트'],['support','정부지원금'],['rates','금리'],['my','마이'],['login','로그인'],['signup','회원가입'],['join','가입 마무리'],['terms','이용약관'],['privacy','개인정보처리방침'],['agent','중개사 센터'],['admin','관리자'],['listing-new','매물 등록'],['write','글쓰기'],['auc-','공매 상세'],['l-','매물 상세'],['h-','분양·임대'],['post-','게시글'],['ins-','인사이트'],['notice-','지원사업 공고'],['edit-','매물 수정']];
 function appTitle(r){const t=APP_TITLES.find(([k])=>k.endsWith('-')?r.startsWith(k):r===k||r.startsWith(k+'?'));return t?t[1]:''}
 function paintAppTop(r){
   const el=document.getElementById('apptop');if(!el)return;
@@ -4629,7 +4629,7 @@ function viewAppHome(){
       <form class="hm-search" id="appSearch">${svg('search')}<input name="q" placeholder="지역, 가격, 종류로 찾아보세요" autocomplete="off" enterkeyhint="search" aria-label="공매 찾기"></form>
       <dl class="hm-stat"><div><dt>평균 낙찰가율</dt><dd class="num">${mk!=null?mk.toFixed(1)+'%':'-'}</dd></div><div><dt>3일 안에 마감</dt><dd class="num">${soon.length.toLocaleString()}건</dd></div><a href="#rates"><dt>기준금리</dt><dd class="num">${rate!=null?rate+'%':'-'}</dd></a></dl>
     </div>
-    <div class="hs"><nav class="hq-grid" aria-label="바로가기">${q('#listings','map','지도','#2f6bff')}${q('#auctions','gavel','공매','#f2622e')}${q('#market','trend','시장 리포트','#12a150')}${q('#calc','coin','수익 계산','#e5a000')}${q('#ai','ai','AI 상담','#7a5cff')}${q('#community','chat','커뮤니티','#0aa5c2')}${q('#support','book','지원사업','#e0457b')}${q('#space','cube','스토어핏','#4b5cf0')}</nav></div>
+    <div class="hs"><nav class="hq-grid" aria-label="바로가기">${q('#listings','map','지도','#2f6bff')}${q('#auctions','gavel','경공매','#f2622e')}${q('#market','trend','시장 리포트','#12a150')}${q('#calc','coin','수익 계산','#e5a000')}${q('#ai','ai','AI 상담','#7a5cff')}${q('#community','chat','커뮤니티','#0aa5c2')}${q('#support','book','지원사업','#e0457b')}${q('#space','cube','스토어핏','#4b5cf0')}</nav></div>
     ${cheap.length?`<div class="hs"><div class="hh"><h2>시세보다 싸게 나온 물건</h2><a href="#auctions">전체보기</a></div>
       <div class="hc-row">${cheap.map(ccard).join('')}</div></div>`:''}
     ${soon.length?`<div class="hs"><div class="hh"><h2>곧 마감돼요</h2><a href="#auctions">전체보기</a></div><div class="hl">${uniq(soon,5).map(i=>{const [d,t]=aucDue(i);return `<a href="#auc-${esc(i.id)}"><span class="hl-when"><b>${d}</b>${t}</span><span class="hl-tt"><b>${esc(i.title)}</b><small>${esc(i.sgg||i.sido||'')} · 최저 ${wonKRW(i.minp)}${i.ratio?` (감정가의 ${Math.round(i.ratio)}%)`:''}</small></span></a>`}).join('')}</div></div>`:''}
