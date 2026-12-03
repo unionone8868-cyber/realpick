@@ -4,8 +4,12 @@
 // - 사람 이름(채무자·소유자 등)과 비고란은 저장하지 않는다.
 import { chromium } from 'playwright';
 import fs from 'node:fs';
+import proj4 from 'proj4';
+/* 목록의 WGS84 좌표는 정수로 잘려 오므로, 함께 오는 KATEC(TM) 좌표를 변환해 쓴다 */
+const KATEC = '+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 +ellps=bessel +units=m +no_defs +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43';
+const toWgs = (x, y) => { try { const [lo, la] = proj4(KATEC, 'WGS84', [x, y]); return la > 33 && la < 39 && lo > 124 && lo < 132 ? [+la.toFixed(6), +lo.toFixed(6)] : null } catch { return null } };
 const B = 'https://www.courtauction.go.kr';
-const DAYS = +(process.env.COURT_DAYS || 30), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 400);
+const DAYS = +(process.env.COURT_DAYS || 14), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 400);
 const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
 const kst = d => new Date(Date.now() + 9 * 3600e3 + d * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
 const strip = v => typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() : v;
@@ -14,7 +18,7 @@ const ymd = v => /^\d{8}$/.test(v || '') ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${
 const hm = v => /^\d{4}$/.test(v || '') ? `${v.slice(0, 2)}:${v.slice(2)}` : null;
 const SIDO = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '강원도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라북도': '전북', '전라남도': '전남', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
 const sidoShort = s => SIDO[s] || (s || '').replace(/(특별자치도|특별자치시|특별시|광역시|도)$/, '').slice(0, 2);
-function catOf(r) { const u = (strip(r.dspslUsgNm) || '') + ' ' + (r.lclsUtilCd || ''); if (/아파트|다세대|연립|빌라|주택|다가구|오피스텔|도시형/.test(u)) return 'res'; if (/근린|상가|점포|사무|업무|숙박|공장|창고|의료|교육|종교|판매|운동|위락|주유/.test(u)) return 'com'; if (/^0000*1|토지|대지|전|답|임야|잡종|과수|목장|도로|구거/.test(u)) return 'land'; return 'etc' }
+function catOf(r) { const u = strip(r.dspslUsgNm) || ''; if (/근린|상가|점포|사무|업무|숙박|공장|창고|의료|교육|종교|판매|운동|위락|주유/.test(u)) return 'com'; if (/아파트|다세대|연립|빌라|주택|다가구|오피스텔|도시형/.test(u)) return 'res'; if (r.lclsUtilCd === '10000' || /토지|대지|전|답|임야|잡종|과수|목장|도로|구거/.test(u)) return 'land'; return 'etc' }
 function map(r) {
   const minA = num(r.minArea), maxA = num(r.maxArea), apsl = num(r.gamevalAmt), minp = num(r.minmaePrice);
   const sido = strip(r.hjguSido), addr = [sido, strip(r.hjguSigu), strip(r.hjguDong)].filter(Boolean).join(' ');
@@ -23,10 +27,10 @@ function map(r) {
     id: 'C' + (r.boCd || '') + '-' + (r.saNo || '') + '-' + (r.maemulSer || '1'), src: 'court',
     caseNo: strip(r.srnSaNo) || strip(r.printCsNo) || r.saNo, item: num(r.maemulSer) || 1, court: strip(r.jiwonNm), dept: strip(r.jpDeptNm), tel: strip(r.tel) || null,
     title: full, addr, sido: sidoShort(sido), sgg: strip(r.hjguSigu), usage: strip(r.dspslUsgNm) || null, cat: catOf(r),
-    area: maxA || minA || null, areaTxt: strip(r.areaList) || null, bld: strip(r.buldList) || null,
+    area: maxA || minA || null, struct: strip(r.pjbBuldList) || strip(r.jimokList) || null, unit: strip(r.buldList) || null,
     apsl, minp, ratio: apsl && minp ? Math.round(minp / apsl * 1000) / 10 : null, fails: num(r.yuchalCnt) || 0,
     saleDate: ymd(r.maeGiil), saleTime: hm(r.maeHh1), place: strip(r.maePlace) || null, status: r.mulStatcd || null,
-    la: num(r.wgs84Ycordi), lo: num(r.wgs84Xcordi), geo: r.wgs84Ycordi ? 'c' : null
+    ...(() => { const w = num(r.xCordi) && num(r.yCordi) ? toWgs(num(r.xCordi), num(r.yCordi)) : null; return w ? { la: w[0], lo: w[1], geo: 'c' } : {} })()
   };
 }
 const browser = await chromium.launch();
@@ -62,7 +66,6 @@ for (const cort of CORTS) {
     if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); break }
     total = num(d.dma_pageInfo?.totalCnt); const rows = d.dlt_srchResult || [];
     for (const row of rows) { const m = map(row); out.set(m.id, m) }
-    if (DRY && pg === 1) for (const row of rows.slice(0, 3)) console.log('RAW', JSON.stringify(Object.fromEntries(['wgs84Xcordi','wgs84Ycordi','xCordi','yCordi','minArea','maxArea','areaList','buldList','pjbBuldList','jimokList','dspslUsgNm','lclsUtilCd','mclsUtilCd','sclsUtilCd','mulStatcd','jinstatCd','maeAmt','inqCnt','gwansMulRegCnt','maegyuljGiil','ipgiganFday','ipgiganTday','stopsaGbncd'].map(k => [k, typeof row[k] === 'string' ? row[k].slice(0, 120) : row[k]]))));
     if (pg === 1) console.log('법원', cort || '전국', '총', total, '건');
     if (!rows.length || pg * SIZE >= (total || 0)) break; pg++;
     if (DRY && pg > 2) break;
