@@ -2481,7 +2481,7 @@ let AUC={updatedAt:null,items:[],note:'',loaded:false};
 /* 법원경매 물건(court-list.json): 파일이 커서 '법원경매' 탭이나 법원경매 물건을 열 때만 받는다 */
 let COURT={loaded:false,loading:false,count:null,updatedAt:null,failed:false};
 async function loadCourt(){if(COURT.loaded||COURT.loading)return;COURT.loading=true;
-  try{const r=await fetch('court-list.json',{cache:'no-cache'});if(r.ok){const j=await r.json();const its=(j.items||[]).map(it=>({...it,src:'court',_noAI:true}));AUC.items=AUC.items.filter(i=>i.src!=='court').concat(its);COURT={loaded:true,loading:false,count:its.length,updatedAt:j.updatedAt}}else COURT.failed=true}catch(e){COURT.failed=true}
+  try{const r=await fetch('court-list.json',{cache:'no-cache'});if(r.ok){const j=await r.json();const its=(j.items||[]).map(it=>({prpt:'법원경매',method:'매각',status:'입찰준비중',bidStart:it.bidEnd,org:[it.court,it.dept].filter(Boolean).join(' '),landArea:it.landArea??(it.land||it.cat==='land'?it.area:null),bldArea:it.bldArea??(it.land||it.cat==='land'?null:it.area),...it,src:'court',_noAI:true}));AUC.items=AUC.items.filter(i=>i.src!=='court').concat(its);COURT={loaded:true,loading:false,count:its.length,updatedAt:j.updatedAt}}else COURT.failed=true}catch(e){COURT.failed=true}
   COURT.loading=false;COURT.loaded=true;softRender()}
 const COURT_CASE_URL='https://www.courtauction.go.kr/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00';
 async function loadAuctions(){

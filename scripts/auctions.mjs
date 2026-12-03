@@ -506,7 +506,8 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
     await writeJson("grade-snap.json", snap, true);
   } catch (e) { log("  grade-snap 저장 실패: " + e.message); }
   // 회차별 입찰 일정은 상세 화면에서만 쓰므로 따로 저장 (목록 파일을 가볍게)
-  const courtSlim = slim.filter(it => it.src === "court");
+  // 법원경매 목록은 물건이 많아 늘 같은 값(출처·처분 방식 등)은 빼고 화면에서 채운다
+  const courtSlim = slim.filter(it => it.src === "court").map(it => { const o = { ...it }; for (const k of ["src", "prpt", "method", "status", "bidStart", "link", "org", "landArea", "bldArea"]) delete o[k]; if (it.cat === "land") o.land = 1; return o; });
   if (courtSlim.length || courtN) await writeJson("court-list.json", {
     source: "대법원 법원경매정보 · 국토교통부 실거래가", updatedAt: nowKST(), count: courtSlim.length,
     note: "법원경매 물건은 매각기일 기준 앞으로 2주 치입니다. 사건 상세(권리관계·명세서)는 법원경매정보에서 확인하세요.",
