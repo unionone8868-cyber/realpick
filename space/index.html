@@ -964,9 +964,9 @@ async function photoGo(){if(PH.job)return;if(WALK.on)exitWalk();select(null);sel
   if(helper)helper.visible=false;if(hl)hl.visible=false;
   let glb;try{glb=await new Promise((ok,no)=>{try{new THREE.GLTFExporter().parse(scene,ok,{binary:true,onlyVisible:true,maxTextureSize:1024})}catch(e){no(e)}})}finally{hid.forEach(o=>o.visible=true);if(helper)helper.visible=true;if(hl)hl.visible=true}
   txt.textContent='빛을 계산할 준비를 하는 중이에요';
-  const mod=await import('./photo.js?v=10'),c=$('#photoC'),v=view.getBoundingClientRect(),sc=Math.min(1.5,devicePixelRatio||1,1600/Math.max(v.width,v.height)),W=Math.round(v.width*sc),H=Math.round(v.height*sc);c.width=W;c.height=H;
+  const mod=await import('./photo.js?v=11'),c=$('#photoC'),v=view.getBoundingClientRect(),sc=Math.min(1.5,devicePixelRatio||1,1600/Math.max(v.width,v.height)),W=Math.round(v.width*sc),H=Math.round(v.height*sc);c.width=W;c.height=H;
   const mob=Math.max(innerWidth,innerHeight)<1400&&/iPad|Android|Mobile|Macintosh/.test(navigator.userAgent)&&navigator.maxTouchPoints>0,N=mob?220:360;
-  PH.job=await mod.run({canvas:c,glb,width:W,height:H,samples:+(new URLSearchParams(location.search).get('pts'))||N,tiles:mob?3:2,exposure:1.0,envI:1.1,scale:mob?.7:1,cam:{pos:cam.position.toArray(),quat:cam.quaternion.toArray(),fov:cam.fov},sun:[sun.position.x,sun.position.y,sun.position.z,sun.target.position.x,sun.target.position.y,sun.target.position.z],
+  PH.job=await mod.run({canvas:c,glb,width:W,height:H,samples:+(new URLSearchParams(location.search).get('pts'))||N,tiles:mob?3:2,exposure:1.0,envI:.75,sunI:2.6,scale:mob?.7:1,cam:{pos:cam.position.toArray(),quat:cam.quaternion.toArray(),fov:cam.fov},sun:[sun.position.x,sun.position.y,sun.position.z,sun.target.position.x,sun.target.position.y,sun.target.position.z],
    onProgress:(n,t)=>{txt.textContent=n<8?'빛을 계산하는 중이에요':`빛 계산 ${Math.round(n/t*100)}% · 멈춰도 지금 상태로 저장할 수 있어요`;if(n>=4)sv.disabled=false}});
   const n=await PH.job.done;txt.textContent=n<0?'이 기기에서는 사진 품질 계산이 멈췄어요. 다른 기기나 PC에서 시도해 주세요.':'완성됐어요. 이미지로 저장할 수 있어요.'}
  catch(e){console.error(e);txt.textContent='사진 품질 계산을 시작하지 못했어요. 인터넷 연결을 확인하거나 PC에서 시도해 주세요.';if(PH.job){PH.job.dispose();PH.job=null}}}
