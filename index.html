@@ -3050,7 +3050,7 @@ function aucAnalyze(it){
   const disc=est?(minp/est-1)*100:null;
   // 권리 위험
   const L=x?.detail?.lists||{}, S=x?.detail?.scalars||{};
-  const rights=it._rights||{level:x?(x.detail?'low':'unknown'):'loading',why:[]};
+  const rights=it._rights||{level:it.src==='court'?'unknown':x?(x.detail?'low':'unknown'):'loading',why:[]};
   if(!it._rights&&x?.detail){
     const blob=JSON.stringify([L.rgstPrmrInfList,L.leasInfList,L.ocpyRelList,S.cltrEtcCont,S.icdlCdtnCont]||'');
     const hard=['가처분','가등기','유치권','법정지상권','예고등기','선순위','대항력','인수'].filter(k=>blob.includes(k));

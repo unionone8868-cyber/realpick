@@ -95,14 +95,14 @@ export function courtToItems(court, nowDigits = nowKstDigits()) {
   return (court?.items || []).filter(c => c.saleDate && c.saleDate >= today).map(c => {
     const cat = courtCat(c), land = c.uc?.[0] === "10000";
     return {
-      id: c.id, src: "court", title: [c.title, c.unit].filter(Boolean).join(" "), addr: c.addr || "", sido: c.sido || "", sgg: c.sgg || "", emd: c.emd || "",
+      id: c.id, src: "court", title: c.unit && !String(c.title || "").replace(/\s/g, "").includes(String(c.unit).replace(/\s/g, "")) ? `${c.title} ${c.unit}` : (c.title || ""), addr: c.addr || "", sido: c.sido || "", sgg: c.sgg || "", emd: c.emd || "",
       sggCd: c.sggCd || null, pnu: null, usage: `${land ? "토지" : "건물"} > ${c.usage || ""}`, cat, jimok: LAND_JIMOK[String(c.jimok || c.usage || "").trim()] || null,
       share: /지분/.test(`${c.title} ${c.struct || ""}`), bundle: false,
       landArea: cat === "land" ? c.area : null, bldArea: cat === "land" ? null : c.area,
       apsl: c.apsl, minp: c.minp, ratio: c.ratio, fails: c.fails || 0,
       prpt: "법원경매", org: [c.court, c.dept].filter(Boolean).join(" "), method: "매각", status: "입찰준비중",
       bidStart: `${c.saleDate} ${c.saleTime || "10:00"}`, bidEnd: `${c.saleDate} ${c.saleTime || "10:00"}`, rounds: null, link: null,
-      caseNo: c.caseNo, itemNo: c.item, court: c.court, dept: c.dept, tel: c.tel, place: c.place, struct: c.struct || null,
+      caseNo: c.caseNo, itemNo: c.item, court: c.court, dept: c.dept, tel: c.tel, place: c.place, struct: c.struct ? String(c.struct).slice(0, 120) : null,
       ...(c.la ? { la: c.la, lo: c.lo, geo: "c" } : {})
     };
   });
