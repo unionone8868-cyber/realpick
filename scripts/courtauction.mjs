@@ -47,9 +47,8 @@ async function search(page_, size, cort) {
   }, b);
 }
 // 전국 한 번에 되는지, 한 페이지 몇 건까지 되는지 확인
-let SIZE = 100, CORTS = [''];
+let SIZE = 50, CORTS = [''];
 await pause(); let t = await search(1, SIZE, '');
-if (t.s !== 200 || !t.j?.data?.dlt_srchResult) { console.log('전국 100건 실패', t.s, t.raw || ''); SIZE = 50; await pause(); t = await search(1, SIZE, ''); }
 if (t.s !== 200 || !t.j?.data?.dlt_srchResult) {
   console.log('전국 검색 불가 → 법원별로', t.s); const opts = await page.$$eval('#mf_wfm_mainFrame_sbx_rletCortOfc option', o => o.map(x => x.value).filter(v => v && v !== '전체'));
   CORTS = opts.length ? opts : []; console.log('법원 수', CORTS.length);
@@ -63,6 +62,7 @@ for (const cort of CORTS) {
     if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); break }
     total = num(d.dma_pageInfo?.totalCnt); const rows = d.dlt_srchResult || [];
     for (const row of rows) { const m = map(row); out.set(m.id, m) }
+    if (DRY && pg === 1) for (const row of rows.slice(0, 3)) console.log('RAW', JSON.stringify(Object.fromEntries(['wgs84Xcordi','wgs84Ycordi','xCordi','yCordi','minArea','maxArea','areaList','buldList','pjbBuldList','jimokList','dspslUsgNm','lclsUtilCd','mclsUtilCd','sclsUtilCd','mulStatcd','jinstatCd','maeAmt','inqCnt','gwansMulRegCnt','maegyuljGiil','ipgiganFday','ipgiganTday','stopsaGbncd'].map(k => [k, typeof row[k] === 'string' ? row[k].slice(0, 120) : row[k]]))));
     if (pg === 1) console.log('법원', cort || '전국', '총', total, '건');
     if (!rows.length || pg * SIZE >= (total || 0)) break; pg++;
     if (DRY && pg > 2) break;
