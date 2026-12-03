@@ -4,13 +4,14 @@ const B = 'https://www.courtauction.go.kr';
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 const b = await chromium.launch(); const ctx = await b.newContext({ locale: 'ko-KR', viewport: { width: 1400, height: 1000 } }); const pg = await ctx.newPage();
 let cap = null;
-pg.on('request', r => { if (r.url().includes('searchControllerMain')) cap = { headers: r.headers(), body: r.postData() }; });
+pg.on('request', r => { if (r.method() === 'POST' && r.url().includes('.on')) console.log('POST', r.url().replace(B, '')); if (r.url().includes('searchControllerMain')) cap = { headers: r.headers(), body: r.postData() }; });
 pg.on('response', async r => { if (r.url().includes('searchControllerMain')) { try { const j = await r.json(); const d = j.data || {}; console.log('RESP', r.status(), 'total', d.dma_pageInfo && d.dma_pageInfo.totalCnt, 'rows', (d.dlt_srchResult || []).length, 'ipcheck', d.ipcheck); if (d.dlt_srchResult && d.dlt_srchResult[0]) console.log('KEYS', Object.keys(d.dlt_srchResult[0]).join(',')); } catch (e) { console.log('RESP', r.status(), 'nonjson') } } });
 await pg.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00', { waitUntil: 'networkidle', timeout: 60000 });
 await sleep(3000);
 const btns = await pg.$$eval('input[type=button],button,a', els => els.map(e => (e.value || e.textContent || '').trim()).filter(t => t && t.length < 8).slice(0, 80));
 console.log('BUTTONS', JSON.stringify(btns));
-const el = await pg.$('input[value="검색"], button:has-text("검색"), a:has-text("검색")');
-if (el) { await el.click(); await sleep(6000); } else console.log('no search button');
+const cands = await pg.$$('input[type=button][value="검색"]'); console.log('search buttons', cands.length);
+for (const el of cands) { if (await el.isVisible()) { await el.click(); await sleep(7000); break } }
+if (!cap) { const l = pg.getByText('검색', { exact: true }); const n = await l.count(); console.log('text 검색 count', n); for (let i = 0; i < n && !cap; i++) { try { if (await l.nth(i).isVisible()) { await l.nth(i).click({ timeout: 3000 }); await sleep(6000) } } catch (e) { } } }
 if (cap) { console.log('REQ HEADERS', JSON.stringify(Object.fromEntries(Object.entries(cap.headers).filter(([k]) => !/cookie/i.test(k))))); console.log('REQ BODY', cap.body.slice(0, 4000)); }
 await b.close();
