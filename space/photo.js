@@ -32,17 +32,20 @@ export async function run(o) {
   scene.traverse(m => {
     if (!m.isMesh) return;
     const mt = m.material;
-    if (o.dbg === 'notex' && mt) { mt.map = mt.normalMap = mt.roughnessMap = mt.metalnessMap = null; mt.needsUpdate = true; }
+    if (o.dbg && o.dbg.includes('notex') && mt) { mt.map = mt.normalMap = mt.roughnessMap = mt.metalnessMap = null; mt.needsUpdate = true; }
     if (o.dbg === 'nonorm' && mt) { mt.normalMap = null; mt.needsUpdate = true; }
+    if (o.dbg && o.dbg.includes('noglass') && mt && mt.transparent) { m.visible = false; return; }
     if (mt && mt.transparent && mt.opacity < .7) { // 유리: 투과 재질로
       const g = new THREE.MeshPhysicalMaterial({ color: mt.color, roughness: .02, metalness: 0, transmission: 1, ior: 1.5, thickness: .01, transparent: false });
       g.color.lerp(new THREE.Color(1, 1, 1), .6); m.material = g;
     }
   });
   scene.environment = skyTex();
+  if (o.dbg && o.dbg.includes('flat')) { const d = new Float32Array(16 * 8 * 4).fill(1); const e = new THREE.DataTexture(d, 16, 8, THREE.RGBAFormat, THREE.FloatType); e.mapping = THREE.EquirectangularReflectionMapping; e.needsUpdate = true; scene.environment = e; }
   scene.environmentIntensity = o.envI || .9;
   scene.background = new THREE.Color().setRGB(1.75, 1.77, 1.84);
   const dl = new THREE.DirectionalLight(0xfff1dc, o.sunI || 1.6);
+  if (o.dbg && o.dbg.includes('nosun')) dl.intensity = 0;
   dl.position.set(sun[0], sun[1], sun[2]); dl.target.position.set(sun[3], sun[4], sun[5]); scene.add(dl, dl.target);
 
   const camera = new THREE.PerspectiveCamera(cam.fov, width / height, .05, 500);
@@ -50,10 +53,10 @@ export async function run(o) {
 
   const pt = new WebGLPathTracer(renderer);
   pt.tiles.set(o.tiles || 2, o.tiles || 2);
-  if (o.dbg === 'tile1') pt.tiles.set(1, 1);
+  if (o.dbg && o.dbg.includes('tile1')) pt.tiles.set(1, 1);
   pt.filterGlossyFactor = .5;
   pt.minSamples = 1;
-  pt.renderScale = o.scale || .6;
+  pt.renderScale = o.dbg && o.dbg.includes('full') ? 1 : (o.scale || .6);
   pt.dynamicLowRes = false;
   pt.renderToCanvas = true;
   pt.bounces = o.bounces || 5;
@@ -70,7 +73,7 @@ export async function run(o) {
     dm.uniforms.sigma.value = 5.0; dm.uniforms.kSigma.value = 2.0; dm.uniforms.threshold.value = Math.max(.035, 1.0 / Math.sqrt(n));
     const ac = r.autoClear; r.autoClear = false; dq.render(r); r.autoClear = ac;
   };
-  if (o.dbg === 'plain') pt.renderToCanvasCallback = (t, r, q) => { const ac = r.autoClear; r.autoClear = false; q.render(r); r.autoClear = ac; };
+  if (o.dbg && o.dbg.includes('plain')) pt.renderToCanvasCallback = (t, r, q) => { const ac = r.autoClear; r.autoClear = false; q.render(r); r.autoClear = ac; };
   window.__pt = pt; window.__ptT0 = performance.now();
   pt.setScene(scene, camera);
 
