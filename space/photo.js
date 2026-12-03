@@ -23,7 +23,7 @@ export async function run(o) {
   const { canvas, glb, cam, sun, width, height, samples = 400, onProgress } = o;
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: false, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(width, height, false);
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = o.exposure || 1.0;
+  if (!(o.dbg && o.dbg.includes('notm'))) renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = o.exposure || 1.0;
   renderer.outputColorSpace = THREE.SRGBColorSpace;
 
   const gltf = await new GLTFLoader().parseAsync(glb, '');
@@ -61,6 +61,7 @@ export async function run(o) {
   camera.updateMatrixWorld();
 
   const pt = new WebGLPathTracer(renderer);
+  if (!(o.dbg && o.dbg.includes('defaults'))) {
   pt.tiles.set(o.tiles || 2, o.tiles || 2);
   if (o.dbg && o.dbg.includes('tile1')) pt.tiles.set(1, 1);
   pt.filterGlossyFactor = .5;
@@ -70,7 +71,8 @@ export async function run(o) {
   pt.renderToCanvas = true;
   pt.bounces = o.dbg && o.dbg.includes('b1') ? 1 : (o.bounces || 5);
   pt.transmissiveBounces = 4;
-  renderer.setClearColor(0xffffff, 0);
+  }
+  if (!(o.dbg && o.dbg.includes('defaults'))) renderer.setClearColor(0xffffff, 0);
   // 잡티 줄이기: 경로 추적 결과에 가장자리 보존 블러(smart denoise)를 걸고 톤매핑
   const dm = new DenoiseMaterial();
   dm.fragmentShader = dm.fragmentShader.replace('#include <colorspace_fragment>', '#include <tonemapping_fragment>\n#include <colorspace_fragment>');
