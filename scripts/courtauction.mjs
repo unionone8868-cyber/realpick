@@ -1,0 +1,78 @@
+// 법원경매정보(courtauction.go.kr) 부동산 경매 물건 수집 → court-auctions.json
+// - 브라우저(Playwright)로 물건상세검색 화면을 열고, 그 화면 안에서 사이트와 같은 검색 요청을 보낸다.
+// - 호출 사이 2.5~3.5초 쉬고, 차단(ipcheck=false) 신호가 오면 즉시 멈춘다.
+// - 사람 이름(채무자·소유자 등)과 비고란은 저장하지 않는다.
+import { chromium } from 'playwright';
+import fs from 'node:fs';
+const B = 'https://www.courtauction.go.kr';
+const DAYS = +(process.env.COURT_DAYS || 30), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 400);
+const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
+const kst = d => new Date(Date.now() + 9 * 3600e3 + d * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
+const strip = v => typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() : v;
+const num = v => { const n = +String(v ?? '').replace(/[^\d.-]/g, ''); return isFinite(n) && String(v ?? '').trim() !== '' ? n : null };
+const ymd = v => /^\d{8}$/.test(v || '') ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6)}` : null;
+const hm = v => /^\d{4}$/.test(v || '') ? `${v.slice(0, 2)}:${v.slice(2)}` : null;
+const SIDO = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '강원도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라북도': '전북', '전라남도': '전남', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
+const sidoShort = s => SIDO[s] || (s || '').replace(/(특별자치도|특별자치시|특별시|광역시|도)$/, '').slice(0, 2);
+function catOf(r) { const u = (strip(r.dspslUsgNm) || '') + ' ' + (r.lclsUtilCd || ''); if (/아파트|다세대|연립|빌라|주택|다가구|오피스텔|도시형/.test(u)) return 'res'; if (/근린|상가|점포|사무|업무|숙박|공장|창고|의료|교육|종교|판매|운동|위락|주유/.test(u)) return 'com'; if (/^0000*1|토지|대지|전|답|임야|잡종|과수|목장|도로|구거/.test(u)) return 'land'; return 'etc' }
+function map(r) {
+  const minA = num(r.minArea), maxA = num(r.maxArea), apsl = num(r.gamevalAmt), minp = num(r.minmaePrice);
+  const sido = strip(r.hjguSido), addr = [sido, strip(r.hjguSigu), strip(r.hjguDong)].filter(Boolean).join(' ');
+  const full = strip(r.printSt) || strip(r.convAddr) || [addr, strip(r.hjguRd), strip(r.daepyoLotno), strip(r.buldNm)].filter(Boolean).join(' ');
+  return {
+    id: 'C' + (r.boCd || '') + '-' + (r.saNo || '') + '-' + (r.maemulSer || '1'), src: 'court',
+    caseNo: strip(r.srnSaNo) || strip(r.printCsNo) || r.saNo, item: num(r.maemulSer) || 1, court: strip(r.jiwonNm), dept: strip(r.jpDeptNm), tel: strip(r.tel) || null,
+    title: full, addr, sido: sidoShort(sido), sgg: strip(r.hjguSigu), usage: strip(r.dspslUsgNm) || null, cat: catOf(r),
+    area: maxA || minA || null, areaTxt: strip(r.areaList) || null, bld: strip(r.buldList) || null,
+    apsl, minp, ratio: apsl && minp ? Math.round(minp / apsl * 1000) / 10 : null, fails: num(r.yuchalCnt) || 0,
+    saleDate: ymd(r.maeGiil), saleTime: hm(r.maeHh1), place: strip(r.maePlace) || null, status: r.mulStatcd || null,
+    la: num(r.wgs84Ycordi), lo: num(r.wgs84Xcordi), geo: r.wgs84Ycordi ? 'c' : null
+  };
+}
+const browser = await chromium.launch();
+const page = await (await browser.newContext({ locale: 'ko-KR' })).newPage();
+let tmpl = null;
+page.on('request', q => { if (q.url().includes('searchControllerMain') && !tmpl) tmpl = JSON.parse(q.postData()) });
+await page.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00', { waitUntil: 'networkidle', timeout: 90000 });
+await sleep(2500);
+await page.selectOption('#mf_wfm_mainFrame_sbx_rletCortOfc', { index: 1 }); await sleep(2000);
+await page.click('input[type=button][value="검색"]'); await sleep(6000);
+if (!tmpl) { console.error('검색 요청 형식을 잡지 못했어요'); process.exit(1) }
+async function search(page_, size, cort) {
+  const b = JSON.parse(JSON.stringify(tmpl)); Object.assign(b.dma_pageInfo, { pageNo: page_, pageSize: size, totalYn: 'Y' });
+  Object.assign(b.dma_srchGdsDtlSrchInfo, { cortOfcCd: cort, bidBgngYmd: kst(0), bidEndYmd: kst(DAYS) });
+  return page.evaluate(async body => {
+    const r = await fetch('/pgj/pgjsearch/searchControllerMain.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json', 'submissionid': 'mf_wfm_mainFrame_sbm_selectGdsDtlSrch', 'sc-userid': 'SYSTEM' }, body: JSON.stringify(body) });
+    const t = await r.text(); try { return { s: r.status, j: JSON.parse(t) } } catch { return { s: r.status, raw: t.slice(0, 200) } }
+  }, b);
+}
+// 전국 한 번에 되는지, 한 페이지 몇 건까지 되는지 확인
+let SIZE = 100, CORTS = [''];
+await pause(); let t = await search(1, SIZE, '');
+if (t.s !== 200 || !t.j?.data?.dlt_srchResult) { console.log('전국 100건 실패', t.s, t.raw || ''); SIZE = 50; await pause(); t = await search(1, SIZE, ''); }
+if (t.s !== 200 || !t.j?.data?.dlt_srchResult) {
+  console.log('전국 검색 불가 → 법원별로', t.s); const opts = await page.$$eval('#mf_wfm_mainFrame_sbx_rletCortOfc option', o => o.map(x => x.value).filter(v => v && v !== '전체'));
+  CORTS = opts.length ? opts : []; console.log('법원 수', CORTS.length);
+}
+const out = new Map(); let calls = 0, blocked = false;
+for (const cort of CORTS) {
+  let pg = 1, total = null;
+  while (pg <= MAXP) {
+    let r = pg === 1 && cort === '' && t.j?.data?.dlt_srchResult ? t : (await pause(), await search(pg, SIZE, cort)); calls++;
+    const d = r.j?.data; if (d && d.ipcheck === false || /차단/.test(r.j?.message || '')) { blocked = true; console.log('차단 신호 → 멈춤'); break }
+    if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); break }
+    total = num(d.dma_pageInfo?.totalCnt); const rows = d.dlt_srchResult || [];
+    for (const row of rows) { const m = map(row); out.set(m.id, m) }
+    if (pg === 1) console.log('법원', cort || '전국', '총', total, '건');
+    if (!rows.length || pg * SIZE >= (total || 0)) break; pg++;
+    if (DRY && pg > 2) break;
+  }
+  if (blocked) break;
+}
+await browser.close();
+const items = [...out.values()].sort((a, b) => (a.saleDate || '').localeCompare(b.saleDate || ''));
+const geo = items.filter(i => i.la).length;
+console.log('수집', items.length, '건 · 좌표', geo, '· 호출', calls, blocked ? '· 차단으로 중단' : '');
+if (DRY) { console.log('예시', JSON.stringify(items.slice(0, 2))); process.exit(0) }
+if (!items.length || blocked && items.length < 100) { console.log('결과가 비어 기존 파일을 유지해요'); process.exit(0) }
+fs.writeFileSync('court-auctions.json', JSON.stringify({ source: '대법원 법원경매정보(courtauction.go.kr)', updatedAt: new Date().toISOString(), window: [kst(0), kst(DAYS)], note: '매각기일 기준 오늘부터 ' + DAYS + '일. 사람 이름·비고는 저장하지 않음.', count: items.length, items }));
