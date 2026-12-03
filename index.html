@@ -170,6 +170,9 @@ section.block:first-child{margin-top:0}
 
 /* insight hub */
 .subnav{display:flex;gap:2px;border-bottom:1px solid var(--line);margin-bottom:22px;overflow-x:auto}
+/* 경매 목록: 구분 탭(공매·신탁·예보·법원경매)이 좁은 화면에서 밀려 안 보이지 않게, 도구 링크는 휴대폰에서 아래 줄로 */
+.auc-sp{flex:1 0 12px}.auc-tools{display:none}
+@media (max-width:760px){.subnav .auc-tool,.subnav .auc-sp{display:none}.auc-tools{display:flex;gap:6px;overflow-x:auto;scrollbar-width:none;margin:10px 0 14px}.auc-tools::-webkit-scrollbar{display:none}.subnav a[data-aucmode]{padding-left:10px;padding-right:10px;font-size:15px}.auc-tools a{flex:none;font-size:13px;font-weight:600;color:var(--sub);background:var(--surface,#f4f6fa);border:1px solid var(--line);border-radius:99px;padding:6px 11px;white-space:nowrap}}
 .subnav a{padding:10px 16px;font-weight:700;color:var(--muted);border-bottom:2px solid transparent;margin-bottom:-1px;white-space:nowrap}
 .subnav a[aria-current="page"]{color:var(--fg);border-color:var(--fg)}
 .cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px}
@@ -2588,7 +2591,7 @@ function viewAuctions(){
   const u=AF.unit==='py'?'평':'㎡';
   const isC=AF.mode==='court';if(isC&&!COURT.loaded)AFTER.push(loadCourt);
   return `<section class="block">${secHead(isC?'대법원 법원경매 · 매일 자동 갱신':'온비드 공매 · 매일 자동 갱신','경매·공매 물건')}
-    <nav class="subnav" aria-label="공매 구분">${[['all','공매 전체',AUC.items.filter(i=>i.src!=='court'&&aucDday(i)[1]!=='closed').length],['trust','신탁공매',trusts.reduce((s,[,n])=>s+n,0)],['kdic','예보공매',kdicN],['court','법원경매',COURT.loaded&&!COURT.failed?AUC.items.filter(i=>i.src==='court'&&aucDday(i)[1]!=='closed').length:null]].map(([k,t,n])=>`<a href="#auctions" data-aucmode="${k}" ${AF.mode===k?'aria-current="page"':''}>${t}${n!=null?` <span class="num" style="opacity:.55;font-weight:600">${n.toLocaleString()}</span>`:''}</a>`).join('')}<a href="#analyze" style="margin-left:auto">🔎 경매 물건 분석기</a><a href="#market">📊 시장 리포트</a><a href="#calc">🧮 수익률 계산기</a></nav>
+    <nav class="subnav" aria-label="공매 구분">${[['all','공매 전체',AUC.items.filter(i=>i.src!=='court'&&aucDday(i)[1]!=='closed').length],['court','법원경매',COURT.loaded&&!COURT.failed?AUC.items.filter(i=>i.src==='court'&&aucDday(i)[1]!=='closed').length:null],['trust','신탁공매',trusts.reduce((s,[,n])=>s+n,0)],['kdic','예보공매',kdicN]].map(([k,t,n])=>`<a href="#auctions" data-aucmode="${k}" ${AF.mode===k?'aria-current="page"':''}>${t}${n!=null?` <span class="num" style="opacity:.55;font-weight:600">${n.toLocaleString()}</span>`:''}</a>`).join('')}<span class="auc-sp" aria-hidden="true"></span><a class="auc-tool" href="#analyze">🔎 경매 물건 분석기</a><a class="auc-tool" href="#market">📊 시장 리포트</a><a class="auc-tool" href="#calc">🧮 수익률 계산기</a></nav><nav class="auc-tools" aria-label="경매 도구"><a href="#analyze">🔎 물건 분석기</a><a href="#market">📊 시장 리포트</a><a href="#calc">🧮 수익률 계산기</a></nav>
     ${AF.mode==='trust'?`<div class="trustbar"><span class="note" style="font-weight:700">신탁회사</span>${[['전체',trusts.reduce((s,[,n])=>s+n,0)],...trusts].map(([t,n])=>`<button type="button" class="tchip" aria-pressed="${AF.trust===t}" data-auctrust="${esc(t)}">${esc(t)} <span class="num">${n}</span></button>`).join('')}</div>`:''}
     ${AF.mode==='kdic'&&!kdicN?'<div class="empty" style="margin-bottom:14px">지금 온비드에 올라온 예금보험공사 공매 물건이 없어요. 새로 올라오면 자동으로 여기에 모입니다.</div>':''}
     ${isC&&!COURT.loaded||isC&&COURT.loading?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 불러오는 중이에요…</div>':isC&&COURT.failed?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 아직 준비하지 못했어요. 매일 새벽에 자동으로 모으니 잠시 뒤 다시 확인해 주세요.</div>':''}
