@@ -25,19 +25,21 @@ await sleep(2500);
 const c = await post('/pgj/pgjComm/selectCortOfcCdLst.on', {}, REF);
 console.log('courts status', c.status, c.j ? JSON.stringify(shape(c.j)).slice(0, 800) : c.raw);
 let court = null; try { const arr = Object.values(c.j.data).find(Array.isArray); court = arr[0]; console.log('court sample keys', Object.keys(court), 'count', arr.length); } catch (e) { }
-await sleep(3000);
-const ym = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 7).replace('-', '');
-const cd = court && (court.cortOfcCd || court.code || Object.values(court).find(v => /^B\d{6}$/.test(v))) || 'B000210';
-const n = await post('/pgj/pgj143/selectRletDspslPbanc.on', { dma_srchDspslPbanc: { srchYmd: ym, cortOfcCd: cd, bidDvsCd: '000331', srchBtnYn: 'Y' } }, REF);
-console.log('notices', cd, ym, 'status', n.status, n.j ? JSON.stringify(shape(n.j)).slice(0, 1500) : n.raw);
-
-await sleep(3000);
-const first = n.j && n.j.data && n.j.data.dlt_rletDspslPbancLst && n.j.data.dlt_rletDspslPbancLst[0];
-if (first) {
-  const d = await post('/pgj/pgj143/selectRletDspslPbancDtl.on', { dma_srchGnrlPbanc: { ...first } }, REF);
-  console.log('detail status', d.status, d.j ? JSON.stringify(shape(d.j)).slice(0, 3000) : d.raw);
-  try {
-    const arrs = Object.entries(d.j.data).filter(([k, v]) => Array.isArray(v));
-    for (const [k, a] of arrs) { console.log('detail arr', k, a.length); if (a[0]) { const s0 = {}; for (const [kk, vv] of Object.entries(a[0])) s0[kk] = /Nm$|nm$|Name/.test(kk) && !/cort|Cort|lcl|Lcl|use|Use|dspsl|Dspsl|jdbn|Jdbn/.test(kk) ? '(이름 생략)' : (typeof vv === 'string' ? vv.slice(0, 40) : vv); console.log('detail sample', JSON.stringify(s0).slice(0, 2500)); } }
-  } catch (e) { console.log('detail parse err', e.message) }
+const BODY = {"dma_pageInfo": {"pageNo": 1, "pageSize": 10, "bfPageNo": "", "startRowNo": "", "totalCnt": "", "totalYn": "Y", "groupTotalCount": ""}, "dma_srchGdsDtlSrchInfo": {"rletDspslSpcCondCd": "", "bidDvsCd": "000331", "mvprpRletDvsCd": "00031R", "cortAuctnSrchCondCd": "0004601", "rprsAdongSdCd": "", "rprsAdongSggCd": "", "rprsAdongEmdCd": "", "rdnmSdCd": "", "rdnmSggCd": "", "rdnmNo": "", "mvprpDspslPlcAdongSdCd": "", "mvprpDspslPlcAdongSggCd": "", "mvprpDspslPlcAdongEmdCd": "", "rdDspslPlcAdongSdCd": "", "rdDspslPlcAdongSggCd": "", "rdDspslPlcAdongEmdCd": "", "cortOfcCd": "B000210", "jdbnCd": "", "execrOfcDvsCd": "", "lclDspslGdsLstUsgCd": "", "mclDspslGdsLstUsgCd": "", "sclDspslGdsLstUsgCd": "", "cortAuctnMbrsId": "", "aeeEvlAmtMin": "", "aeeEvlAmtMax": "", "lwsDspslPrcRateMin": "", "lwsDspslPrcRateMax": "", "flbdNcntMin": "", "flbdNcntMax": "", "objctArDtsMin": "", "objctArDtsMax": "", "mvprpArtclKndCd": "", "mvprpArtclNm": "", "mvprpAtchmPlcTypCd": "", "notifyLoc": "off", "lafjOrderBy": "", "pgmId": "PGJ151F01", "csNo": "", "cortStDvs": "1", "statNum": 1, "bidBgngYmd": "20260508", "bidEndYmd": "20260522", "dspslDxdyYmd": "", "fstDspslHm": "", "scndDspslHm": "", "thrdDspslHm": "", "fothDspslHm": "", "dspslPlcNm": "", "lwsDspslPrcMin": "", "lwsDspslPrcMax": "", "grbxTypCd": "", "gdsVendNm": "", "fuelKndCd": "", "carMdyrMax": "", "carMdyrMin": "", "carMdlNm": "", "sideDvsCd": ""}};
+const REF2 = '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00';
+await sleep(3000); console.log('warmup 151', await get(REF2));
+const kst = d => new Date(Date.now() + 9 * 3600e3 + d * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
+async function search(cd, page, size) {
+  const b = JSON.parse(JSON.stringify(BODY)); b.dma_pageInfo.pageNo = page; b.dma_pageInfo.pageSize = size; const q = b.dma_srchGdsDtlSrchInfo; q.cortOfcCd = cd; q.bidBgngYmd = kst(0); q.bidEndYmd = kst(14);
+  const r = await fetch(B + '/pgj/pgjsearch/searchControllerMain.on', { method: 'POST', headers: { 'User-Agent': UA, 'Content-Type': 'application/json; charset=UTF-8', 'Accept': 'application/json', 'Origin': B, 'Referer': B + REF2, 'Cookie': cookie, 'submissionid': 'mf_wfm_mainFrame_sbm_selectGdsDtlSrch' }, body: JSON.stringify(b) });
+  const t = await r.text(); let j = null; try { j = JSON.parse(t) } catch { } return { status: r.status, j, raw: t.slice(0, 300) };
+}
+for (const cd of ['B000210', '']) {
+  await sleep(3500);
+  const r = await search(cd, 1, 100);
+  const d = r.j && r.j.data; const list = d && d.dlt_srchResult || [];
+  console.log('search', JSON.stringify(cd), 'status', r.status, 'ipcheck', d && d.ipcheck, 'total', d && d.dma_pageInfo && d.dma_pageInfo.totalCnt, 'rows', list.length, r.j ? '' : r.raw);
+  if (list[0] && cd) { const s0 = {}; for (const [k, v] of Object.entries(list[0])) s0[k] = typeof v === 'string' ? v.replace(/<[^>]*>/g, '').slice(0, 30) : v; console.log('row keys', Object.keys(list[0]).join(','));
+    const pick = ['saNo','srnSaNo','maemulSer','mokmulSer','gamevalAmt','minmaePrice','yuchalCnt','mulStatcd','jinstatCd','maeGiil','lclsUtilCd','mclsUtilCd','sclsUtilCd','hjguSido','hjguSigu','hjguDong','buldNm','wgs84Xcordi','wgs84Ycordi','areaList','buldList','jiwonNm','mulBigo','docid'];
+    console.log('row sample', JSON.stringify(Object.fromEntries(pick.map(k => [k, s0[k]])))); }
 }
