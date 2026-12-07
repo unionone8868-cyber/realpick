@@ -2783,7 +2783,7 @@ function aucPhotosHtml(id){
       ${n>1?`<button type="button" class="aph-nav prev" data-aphstep="-1" data-aphid="${esc(id)}" aria-label="이전 사진">${ICO_L}</button><button type="button" class="aph-nav next" data-aphstep="1" data-aphid="${esc(id)}" aria-label="다음 사진">${ICO_R}</button>`:''}
       <button type="button" class="aph-zoom" data-aphopen="${i}" data-aphid="${esc(id)}" aria-label="확대해서 보기">${ICO_Z}</button>
       <span class="aph-cnt num">${i+1} / ${n}</span></div>${thumbs}</div>
-    <p class="note" style="margin:6px 0 0">사진: 한국자산관리공사 온비드 · 사진을 누르면 크게 보고 확대할 수 있어요</p>`;
+    <p class="note" style="margin:6px 0 0">사진: ${/^C/.test(id)?'대법원 법원경매정보(감정평가서·현황조사서 첨부 사진)':'한국자산관리공사 온비드'} · 사진을 누르면 크게 보고 확대할 수 있어요</p>`;
 }
 function aphSet(id,i){
   const n=AUCX[id]?.photos?.length||0; if(!n) return;
@@ -3142,6 +3142,7 @@ function viewCourtAuction(it){
   <div class="dgrid"><div style="min-width:0">
     <div class="dhead"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="dday ${dc}">${dl}</span><span class="reg" style="font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px">${esc(it.sido)} ${esc(it.sgg)}</span><span style="font-size:12px;font-weight:700;color:var(--accent)">${esc(it.usage)}</span><span class="chip-s">법원경매</span>${it.share?'<span class="dday soon">지분</span>':''}</div>
       <h1>${esc(it.title)}</h1><p class="note" style="margin:4px 0 0">${esc(it.court||'')} · <b class="num">${esc(it.caseNo||'')}</b>${it.itemNo>1?` (물건번호 ${it.itemNo})`:''}</p></div>
+    ${AUCX[it.id]?.photos?.length?`<div id="aucPhotos">${aucPhotosHtml(it.id)}</div>`:''}
     <div class="dsec" id="rvSec" hidden style="padding:0;overflow:hidden"><div id="rvBox" style="height:300px;background:#eef1f5"></div><p class="note" style="margin:0;padding:8px 14px">카카오 로드뷰 · 물건에서 가장 가까운 촬영 지점이에요. 촬영 시기가 지금과 다를 수 있어요.</p></div>
     <div class="ticket"><div><div class="k">최저매각가격</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가</div><div class="v num">${it.apsl?wonKRW(it.apsl):'-'}</div></div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio?it.ratio+'%':'-'}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails||0}회</div></div></div>
     <div id="aucReport">${aucReportHtml(it)}</div>
