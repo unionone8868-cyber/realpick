@@ -1622,7 +1622,7 @@ function viewHome(){
   <section class="block"><div class="duo">
     <div class="panel">${secHead('커뮤니티','베스트 게시글','#community')}
       <div class="tabs" id="homeTabs">${(sb?['전체',...CCATS]:['전체','투자후기','Q&A','시장분석']).map((t,i)=>`<button type="button" aria-pressed="${i===0}" data-cat="${t}">${t}</button>`).join('')}</div>
-      <div id="homePosts">${sb?'<div class="note" style="padding:14px 0">불러오는 중…</div>':POSTS.slice(0,4).map(postItem).join('')}</div>${sb?`<div style="margin-top:10px"><a class="btn sm" href="#write">글쓰기</a></div>`:''}</div>
+      <div id="homePosts">${sb?(HOMEPC['전체']?.html||'<div class="note" style="padding:14px 0">불러오는 중…</div>'):POSTS.slice(0,4).map(postItem).join('')}</div>${sb?`<div style="margin-top:10px"><a class="btn sm" href="#write">글쓰기</a></div>`:''}</div>
     <div class="panel">${secHead('전문가 인사이트','정부지원금 최신 공고','#support')}
       ${latest.length?latest.map(noticeMini).join(''):'<div class="note">공고 피드를 불러오는 중입니다.</div>'}
       <div class="note" style="margin-top:10px">${FEED.updatedAt?'기업마당 공고 · '+fmtTime(FEED.updatedAt)+' 동기화':''}</div></div>
@@ -3137,6 +3137,8 @@ function showRoadview(it){const sec=$('#rvSec'),box=$('#rvBox');if(!sec||!box||!
       kakao.maps.event.addListener(rv,'init',()=>{const p=rv.getPosition(),y1=p.getLat()*Math.PI/180,y2=it.la*Math.PI/180,dl=(it.lo-p.getLng())*Math.PI/180;const pan=(Math.atan2(Math.sin(dl)*Math.cos(y2),Math.cos(y1)*Math.sin(y2)-Math.sin(y1)*Math.cos(y2)*Math.cos(dl))*180/Math.PI+360)%360;rv.setViewpoint({pan,tilt:0,zoom:0});setTimeout(()=>{try{rv.relayout()}catch(e){}},300)})})})}
 /* 법원경매 사진: 물건을 열 때만 서버(court-photos)가 법원경매정보에서 받아 전달 (저장하지 않음) */
 const CPH_URL='https://yyfpkwxqgmwqslsdbilf.supabase.co/functions/v1/court-photos';
+/* 물건 카드를 누르거나(휴대폰) 마우스를 올리는(PC) 순간 사진을 미리 받기 시작한다 */
+['pointerdown','mouseover'].forEach(ev=>document.addEventListener(ev,e=>{const a=e.target.closest?.('a[href^="#auc-C"]');if(!a)return;const id=decodeURIComponent(a.getAttribute('href').slice(5));const it=AUC.items.find(x=>x.id===id);if(it)loadCourtPhotos(it)},{passive:true}));
 async function loadCourtPhotos(it){const id=it.id;if(AUCX[id]?.photos?.length||AUCX[id]?.none||AUCX[id]?.cphLoading)return;AUCX[id]={...(AUCX[id]||{}),cphLoading:true};
   let ph=[];try{const r=await fetch(CPH_URL+'?id='+encodeURIComponent(id));if(r.ok){const j=await r.json();ph=(j.photos||[]).map(p=>p.src)}}catch(e){}
   AUCX[id]=ph.length?{photos:ph}:{none:true};const el=$('#aucPhotos');if(el&&route()==='auc-'+id)el.innerHTML=ph.length?aucPhotosHtml(id):''}
@@ -4075,14 +4077,17 @@ function viewCommunity(){
 }
 
 /* 메인 화면 베스트 글 */
+const HOMEPC={};
 async function loadHomePosts(cat){
   const box=$('#homePosts'); if(!box||!sb) return;
+  const ck=cat||'전체',hit=HOMEPC[ck];if(hit&&Date.now()-hit.at<60e3){if(!box.dataset.k||box.dataset.k!==ck+hit.at){box.dataset.k=ck+hit.at;box.innerHTML=hit.html}return}
   const since=new Date(Date.now()-30*864e5).toISOString();
   const base=()=>{let q=sb.from('posts').select('id,category,title,body,author_nick,author_badge,views,like_count,comment_count,created_at,pinned,photos').eq('status','active').neq('category','공지');if(cat&&cat!=='전체')q=q.eq('category',cat);return q};
   let {data}=await base().gt('created_at',since).order('like_count',{ascending:false}).order('comment_count',{ascending:false}).order('created_at',{ascending:false}).limit(4);
   if(!data?.length) ({data}=await base().order('created_at',{ascending:false}).limit(4));
   const b=$('#homePosts'); if(!b) return;
-  b.innerHTML=data?.length?data.map(postRow).join(''):`<div class="note" style="padding:14px 0">아직 글이 없어요. <a href="#write" style="color:var(--accent);font-weight:700">첫 글 쓰기</a></div>`;
+  const html=data?.length?data.map(postRow).join(''):`<div class="note" style="padding:14px 0">아직 글이 없어요. <a href="#write" style="color:var(--accent);font-weight:700">첫 글 쓰기</a></div>`;
+  HOMEPC[ck]={at:Date.now(),html};b.dataset.k=ck+HOMEPC[ck].at;b.innerHTML=html;
 }
 
 /* 글 상세 */

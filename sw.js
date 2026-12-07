@@ -1,9 +1,9 @@
 /* 리얼픽 서비스워커
- * - 화면(HTML)과 데이터(JSON)는 항상 인터넷에서 먼저 받고, 연결이 끊겼을 때만 저장해 둔 것을 보여줘요.
+ * - 데이터(JSON)는 저장본을 바로 보여주고 뒤에서 새로 받아요(빠른 첫 화면). 화면(HTML)은 1.5초 안에 오면 새 것, 늦으면 저장본.
  * - 아이콘처럼 잘 안 바뀌는 파일만 먼저 저장본을 써요.
  * - 로그인·AI·서버 기능(Supabase)은 절대 저장하지 않아요.
  */
-const VERSION = "rp-v1";
+const VERSION = "rp-v2";
 const SHELL = ["./", "./index.html", "./config.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./offline.html"];
 
 self.addEventListener("install", (e) => {
@@ -20,11 +20,26 @@ self.addEventListener("fetch", (e) => {
   const isPage = req.mode === "navigate";
   const isData = url.pathname.endsWith(".json") || url.pathname.endsWith("config.js") || url.pathname.endsWith("index.html") || isPage;
   if (isData) {
-    // 인터넷 먼저 → 실패하면 저장본 → 그래도 없으면 오프라인 안내
-    e.respondWith(fetch(req).then((res) => {
-      if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); }
-      return res;
-    }).catch(async () => (await caches.match(req, { ignoreSearch: true })) || (isPage ? caches.match("./offline.html") : Response.error())));
+    const save = (res) => { if (res.ok) { const copy = res.clone(); caches.open(VERSION).then((c) => c.put(req, copy)); } return res; };
+    const net = fetch(req).then(save);
+    if (isPage) {
+      // 화면: 인터넷이 1.5초 안에 오면 새 화면, 늦으면 저장본을 먼저 보여주고 새 화면은 다음 방문 때
+      e.respondWith((async () => {
+        const hit = await caches.match(req, { ignoreSearch: true }) || await caches.match("./index.html");
+        if (!hit) return net.catch(() => caches.match("./offline.html"));
+        const t = new Promise((r) => setTimeout(() => r(null), 1500));
+        return (await Promise.race([net.catch(() => null), t])) || hit;
+      })());
+      return;
+    }
+    // 데이터(JSON): 저장본이 있으면 바로 보여주고 뒤에서 새로 받아 둔다 (하루 한 번 바뀌는 자료라 다음 화면부터 새 자료)
+    e.respondWith((async () => {
+      const hit = await caches.match(req, { ignoreSearch: true });
+      const age = hit ? Date.now() - new Date(hit.headers.get("date") || 0).getTime() : Infinity;
+      if (hit && age < 6 * 3600e3) { e.waitUntil(net.catch(() => null)); return hit; }
+      if (hit) return net.catch(() => hit);   // 6시간 넘은 저장본은 새로 받은 뒤 보여준다
+      return net.catch(() => Response.error());
+    })());
     return;
   }
   // 아이콘 등: 저장본 먼저
