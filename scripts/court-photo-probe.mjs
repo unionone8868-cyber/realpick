@@ -12,7 +12,7 @@ pg.on('response', async r => {
     seen.push('POST ' + u.replace(B, '') + ' body=' + (r.request().postData() || '').slice(0, 300) + ' KEYS:' + keys.slice(0, 1200));
   }
 });
-await pg.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00', { waitUntil: 'networkidle', timeout: 90000 });
+await pg.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00', { waitUntil: 'domcontentloaded', timeout: 90000 }); await sleep(8000);
 await sleep(2000); await pg.selectOption('#mf_wfm_mainFrame_sbx_rletCortOfc', { index: 1 }); await sleep(1500);
 await pg.click('input[type=button][value="검색"]'); await sleep(7000);
 seen.length = 0;
