@@ -12,7 +12,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm i --no-save playwright@1.49 && npx playwright install --with-deps chromium
       - run: node scripts/court-photo-demo.mjs
-        env: { DEMO_IDS: '${{ inputs.ids }}' }
+        env: { DEMO_IDS: '${{ inputs.ids }}', DEMO_DUMP: '1' }
       - uses: actions/upload-artifact@v4
         if: always()
         with: { name: demo, path: demo, retention-days: 1 }
