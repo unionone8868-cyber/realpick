@@ -3134,7 +3134,7 @@ const RISK_TXT={low:['낮음','ok'],mid:['확인 필요','warn'],high:['높음',
 function showRoadview(it){const sec=$('#rvSec'),box=$('#rvBox');if(!sec||!box||!it.la)return;
   ensureKakao().then(ok=>{if(!ok||!window.kakao?.maps?.Roadview)return;const pos=new kakao.maps.LatLng(it.la,it.lo);
     new kakao.maps.RoadviewClient().getNearestPanoId(pos,80,pid=>{if(!pid||!document.body.contains(box))return;sec.hidden=false;const rv=new kakao.maps.Roadview(box);rv.setPanoId(pid,pos);
-      kakao.maps.event.addListener(rv,'init',()=>{const p=rv.getPosition(),y1=p.getLat()*Math.PI/180,y2=it.la*Math.PI/180,dl=(it.lo-p.getLng())*Math.PI/180;const pan=(Math.atan2(Math.sin(dl)*Math.cos(y2),Math.cos(y1)*Math.sin(y2)-Math.sin(y1)*Math.cos(y2)*Math.cos(dl))*180/Math.PI+360)%360;rv.setViewpoint({pan,tilt:0,zoom:0})})})})}
+      kakao.maps.event.addListener(rv,'init',()=>{const p=rv.getPosition(),y1=p.getLat()*Math.PI/180,y2=it.la*Math.PI/180,dl=(it.lo-p.getLng())*Math.PI/180;const pan=(Math.atan2(Math.sin(dl)*Math.cos(y2),Math.cos(y1)*Math.sin(y2)-Math.sin(y1)*Math.cos(y2)*Math.cos(dl))*180/Math.PI+360)%360;rv.setViewpoint({pan,tilt:0,zoom:0});setTimeout(()=>{try{rv.relayout()}catch(e){}},300)})})})}
 function viewCourtAuction(it){
   AFTER.push(()=>loadAucAI(it.id));AFTER.push(()=>showRoadview(it));
   const [dl,dc]=aucDday(it), c=it.compare, per=a=>a?Math.round(a/10000).toLocaleString()+'만/㎡':'-';
