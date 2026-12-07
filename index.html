@@ -3130,13 +3130,19 @@ function aucAnalyze(it){
 const GRADE_TXT={A:'좋은 조건',B:'괜찮은 편',C:'보통',D:'주의',E:'위험','-':'판단 보류'};
 const RISK_TXT={low:['낮음','ok'],mid:['확인 필요','warn'],high:['높음','hot'],unknown:['정보 없음','mute'],loading:['불러오는 중','mute']};
 /* 법원경매 물건 상세: 온비드 전용 정보(사진·회차·AI) 대신 사건번호·법원·매각기일 */
+/* 카카오 로드뷰: 물건 좌표에서 가장 가까운 촬영 지점을 물건 쪽으로 돌려 보여준다 (사진이 없는 법원경매 물건용) */
+function showRoadview(it){const sec=$('#rvSec'),box=$('#rvBox');if(!sec||!box||!it.la)return;
+  ensureKakao().then(ok=>{if(!ok||!window.kakao?.maps?.Roadview)return;const pos=new kakao.maps.LatLng(it.la,it.lo);
+    new kakao.maps.RoadviewClient().getNearestPanoId(pos,80,pid=>{if(!pid||!document.body.contains(box))return;sec.hidden=false;const rv=new kakao.maps.Roadview(box);rv.setPanoId(pid,pos);
+      kakao.maps.event.addListener(rv,'init',()=>{const p=rv.getPosition(),y1=p.getLat()*Math.PI/180,y2=it.la*Math.PI/180,dl=(it.lo-p.getLng())*Math.PI/180;const pan=(Math.atan2(Math.sin(dl)*Math.cos(y2),Math.cos(y1)*Math.sin(y2)-Math.sin(y1)*Math.cos(y2)*Math.cos(dl))*180/Math.PI+360)%360;rv.setViewpoint({pan,tilt:0,zoom:0})})})})}
 function viewCourtAuction(it){
-  AFTER.push(()=>loadAucAI(it.id));
+  AFTER.push(()=>loadAucAI(it.id));AFTER.push(()=>showRoadview(it));
   const [dl,dc]=aucDday(it), c=it.compare, per=a=>a?Math.round(a/10000).toLocaleString()+'만/㎡':'-';
   return `<a class="back" href="#auctions">← 경매·공매 목록</a>
   <div class="dgrid"><div style="min-width:0">
     <div class="dhead"><div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap"><span class="dday ${dc}">${dl}</span><span class="reg" style="font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px">${esc(it.sido)} ${esc(it.sgg)}</span><span style="font-size:12px;font-weight:700;color:var(--accent)">${esc(it.usage)}</span><span class="chip-s">법원경매</span>${it.share?'<span class="dday soon">지분</span>':''}</div>
       <h1>${esc(it.title)}</h1><p class="note" style="margin:4px 0 0">${esc(it.court||'')} · <b class="num">${esc(it.caseNo||'')}</b>${it.itemNo>1?` (물건번호 ${it.itemNo})`:''}</p></div>
+    <div class="dsec" id="rvSec" hidden style="padding:0;overflow:hidden"><div id="rvBox" style="height:300px;background:#eef1f5"></div><p class="note" style="margin:0;padding:8px 14px">카카오 로드뷰 · 물건에서 가장 가까운 촬영 지점이에요. 촬영 시기가 지금과 다를 수 있어요.</p></div>
     <div class="ticket"><div><div class="k">최저매각가격</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가</div><div class="v num">${it.apsl?wonKRW(it.apsl):'-'}</div></div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio?it.ratio+'%':'-'}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails||0}회</div></div></div>
     <div id="aucReport">${aucReportHtml(it)}</div>
     <div class="dsec aisum"><h2>주변 실거래 비교</h2>
