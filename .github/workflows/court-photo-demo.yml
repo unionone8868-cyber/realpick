@@ -14,4 +14,5 @@ jobs:
       - run: node scripts/court-photo-demo.mjs
         env: { DEMO_IDS: '${{ inputs.ids }}' }
       - uses: actions/upload-artifact@v4
+        if: always()
         with: { name: demo, path: demo, retention-days: 1 }

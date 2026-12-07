@@ -9,10 +9,11 @@ const meta = {};
 for (const id of ids) {
   const m = id.match(/^C(B\d{6})-(\d+)-(\d+)$/); if (!m) continue;
   await sleep(3000);
-  const res = await pg.evaluate(async ([cort, cs, seq]) => {
+  let res = [];
+  for (let tr = 0; tr < 3 && !res.length; tr++) { try { res = await pg.evaluate(async ([cort, cs, seq]) => {
     const r = await fetch('/pgj/pgj15B/selectAuctnCsSrchRslt.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json', 'submissionid': 'mf_wfm_mainFrame_sbm_selectGdsDtlSrchDtlInfo', 'sc-userid': 'SYSTEM' }, body: JSON.stringify({ dma_srchGdsDtlSrch: { csNo: cs, cortOfcCd: cort, dspslGdsSeq: seq, pgmId: 'PGJ151F01', srchInfo: {} } }) });
     const j = await r.json(); return (j.data?.dma_result?.csPicLst || []).map(p => ({ t: p.cortAuctnPicDvsCd, f: p.picFile }));
-  }, [m[1], m[2], m[3]]);
+  }, [m[1], m[2], m[3]]); } catch (e) { console.log(id, '재시도', e.message.slice(0, 60)); await sleep(8000) } }
   const NAME = { '000241': '전경도', '000244': '위치도', '000245': '관련사진', '000247': '개황도' };
   meta[id] = [];
   res.slice(0, 8).forEach((p, k) => { const ext = p.f.startsWith('/9j') ? 'jpg' : p.f.startsWith('R0lG') ? 'gif' : p.f.startsWith('iVBOR') ? 'png' : 'bin'; const fn = `${id}_${k}.${ext}`; fs.writeFileSync('demo/' + fn, Buffer.from(p.f, 'base64')); meta[id].push({ t: NAME[p.t] || p.t, fn }) });
