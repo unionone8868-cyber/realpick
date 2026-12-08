@@ -217,7 +217,9 @@ async function writeCourtHome(items) {
   const now = Date.now(), open = (i) => i.bidEnd && Date.parse(i.bidEnd.replace(" ", "T") + ":00+09:00") > now;
   const cheap = items.filter((i) => open(i) && i.compare && !i.compare.skip && !i.compare.bundle && i.compare.count >= 5 && i.compare.minVsEst <= -30 && i.compare.minVsEst > -60)
     .sort((a, b) => a.compare.minVsEst - b.compare.minVsEst).slice(0, 60);
-  await writeJson("court-home.json", { updatedAt: nowKST(), count: cheap.length, items: cheap }, true);
+  // 홈 배너 숫자: 매각 전 전체 건수, 시세보다 30% 이상 싸게 시작하는 건수
+  const live = items.filter(open), n30 = live.filter((i) => i.compare && !i.compare.skip && !i.compare.bundle && i.compare.minVsEst <= -30).length;
+  await writeJson("court-home.json", { updatedAt: nowKST(), open: live.length, cheap: n30, count: cheap.length, items: cheap }, true);
 }
 async function packAuctions() {
   const a = await readJson("auctions.json", null);
