@@ -168,7 +168,9 @@ export async function buildMarket(rawKey, { readJson, writeJson, nowKST, log = c
     v: VERSION, source: "한국자산관리공사 온비드 입찰결과 (공공데이터포털)", updatedAt: nowKST(), op, fields: fields || prev?.fields || null, sample,
     fb: FB, rb: RB, cats: CATS, months,
     recent: recentAll.length ? recentAll.filter(r => r.rate != null).slice(0, 400) : (prev?.recent || []),
-    calls, errors
+    calls, errors,
+    // 법원경매 통계는 buildCourtMarket이 채운다 (여기서는 지우지 않고 그대로 둔다)
+    ...(prev?.monthsC ? { monthsC: prev.monthsC, recentC: prev.recentC || [], sourceC: prev.sourceC, updatedAtC: prev.updatedAtC } : {})
   };
   await writeJson("market.json", out, true);
   // 등급 검증용 결과 모음: [물건번호, 개찰일, 낙찰1/유찰0, 낙찰가, 최저가, 감정가, 응찰자] (200일 보관)

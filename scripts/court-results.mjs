@@ -8,7 +8,7 @@ import { chromium } from 'playwright';
 import fs from 'node:fs';
 import { courtCat } from './auctions.mjs';
 const B = 'https://www.courtauction.go.kr';
-const DRY = !!process.env.COURT_DRY, KEEP_DAYS = 60, SIZE = 50, MAXP = 120;
+const DRY = !!process.env.COURT_DRY, KEEP_DAYS = 60, SIZE = 50, MAXP = 200;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
 const num = v => { const n = +String(v ?? '').replace(/[^\d.-]/g, ''); return isFinite(n) && String(v ?? '').trim() !== '' ? n : null };
 const ymd = v => /^\d{8}$/.test(v || '') ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6)}` : null;
