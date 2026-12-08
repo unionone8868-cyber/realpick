@@ -3152,7 +3152,8 @@ async function loadCourtPhotos(it){const id=it.id;if(AUCX[id]?.photos?.length||A
   const ci=$('#courtInfo');if(ci)ci.innerHTML=courtInfoHtml(id);
   const rp=$('#aucReport');if(rp&&info)rp.innerHTML=aucReportHtml(it)}
 /* 매각물건명세서 요약으로 권리 위험을 정한다: 인수 권리·법정지상권이 적혀 있으면 높음, 없으면 '확인 필요'(임차인 대항력은 원문 확인) */
-function courtRights(it,info){const sp=info.spec||{};const keep=sp.keepRights||sp.superficies;
+const cEmpty=t=>!t||/^[\s\-–—.·]*(해당\s*사항\s*없음|해당\s*없음|없\s*음|무|-)?[\s\-–—.·]*$/.test(t);
+function courtRights(it,info){const sp=info.spec||{};for(const k of ['keepRights','superficies','remark'])if(cEmpty(sp[k]))sp[k]=null;const keep=sp.keepRights||sp.superficies;
   it._rights=keep?{level:'high',why:['매각물건명세서에 매각으로 없어지지 않는 권리'+(sp.superficies?'(법정지상권 포함)':'')+'가 적혀 있어요']}
     :{level:'mid',court:1,why:['명세서에 인수되는 권리 표시는 없어요. 임차인 대항력은 명세서 원문으로 확인하세요']}}
 function courtInfoHtml(id){
