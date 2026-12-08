@@ -1,13 +1,14 @@
 // 법원경매 매각결과(낙찰·유찰) 수집 → court-results.json
 // - 법원경매정보 '매각결과검색' 화면을 열고, 그 화면 안에서 사이트와 같은 검색 요청을 보낸다.
 // - 전국 × 용도(중분류) × 결과(매각/유찰)로 최근 매각기일 결과를 받는다. 매일 돌면 날마다 새 기일 결과가 쌓인다.
+// - 한 페이지 최대 50건(사이트 제한). 물건 수집과 다른 시간(저녁)에 따로 돌린다.
 // - 호출 사이 2.5~3.5초 쉬고, 차단(ipcheck=false) 신호가 오면 즉시 멈춘다.
 // - 사람 이름과 비고란은 저장하지 않는다. 60일치만 보관한다 (월별 통계는 market.json에 따로 남는다).
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import { courtCat } from './auctions.mjs';
 const B = 'https://www.courtauction.go.kr';
-const DRY = !!process.env.COURT_DRY, KEEP_DAYS = 60, SIZE = 200, MAXP = 40;
+const DRY = !!process.env.COURT_DRY, KEEP_DAYS = 60, SIZE = 50, MAXP = 120;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
 const num = v => { const n = +String(v ?? '').replace(/[^\d.-]/g, ''); return isFinite(n) && String(v ?? '').trim() !== '' ? n : null };
 const ymd = v => /^\d{8}$/.test(v || '') ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${v.slice(6)}` : null;
