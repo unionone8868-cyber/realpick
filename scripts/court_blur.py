@@ -18,6 +18,7 @@ DRY = bool(os.environ.get("BLUR_DRY"))
 ORDER = ["000241", "000245", "000243", "000242", "000247", "000244", "000246"]
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
 MAXPIC = 10
+NOPEOPLE = {"000244", "000246", "000247"}   # 위치도·지적도·개황도: 그림이라 사람·차가 없다
 
 # ---------- 모델 ----------
 from ultralytics import YOLO
@@ -100,7 +101,7 @@ def pictures(cid):
     rank = lambda c: ORDER.index(c) if c in ORDER else 99
     # court-photos 서버와 같은 순서 (종류 순서 → 번호 순서)
     L.sort(key=lambda p: (rank(p.get("cortAuctnPicDvsCd")), int(p.get("cortAuctnPicSeq") or 0)))
-    return [p["picFile"] for p in L[:MAXPIC]]
+    return [(p["picFile"], p.get("cortAuctnPicDvsCd")) for p in L[:MAXPIC]]
 
 # ---------- 보관함 ----------
 def oidc():
@@ -137,11 +138,13 @@ def main():
         if k not in seen and k not in done: seen.add(k); todo.append(k)
     todo = todo[:LIMIT]
     print("이번에 처리", len(todo), "/ 남은 물건", len([k for k in live if k not in done]))
-    warm(); n = nb = nfail = 0
+    warm(); n = nb = nfail = 0; t_last = 0
     def save_index():
         store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(done), "ids": done}, separators=(",", ":")).encode())}]})
     for cid in todo:
-        time.sleep(GAP + random.random() * 2)
+        wait = GAP + random.random() * 2 - (time.time() - t_last)   # 사진 처리에 걸린 시간만큼 덜 쉰다
+        if wait > 0: time.sleep(wait)
+        t_last = time.time()
         try:
             try: pics = pictures(cid)
             except requests.exceptions.ConnectionError:   # 법원 서버가 쉬는 연결을 끊은 경우: 새 연결로 한 번 더
@@ -153,11 +156,13 @@ def main():
             if nfail >= 8: print("실패가 많아 멈춤"); break
             warm(); continue
         P = []; thumb = None
-        for i, s in enumerate(pics):
+        for i, (s, code) in enumerate(pics):
             try:
                 img = cv2.imdecode(np.frombuffer(base64.b64decode(s), np.uint8), cv2.IMREAD_COLOR)
                 if img is None: P.append({"len": len(s), "b": None}); continue
-                bx = detect(img); nb += len(bx); P.append({"len": len(s), "b": bx})
+                if max(img.shape[:2]) > 1280:
+                    sc = 1280 / max(img.shape[:2]); img = cv2.resize(img, (int(img.shape[1] * sc), int(img.shape[0] * sc)), interpolation=cv2.INTER_AREA)
+                bx = [] if code in NOPEOPLE else detect(img); nb += len(bx); P.append({"len": len(s), "b": bx})
                 if i == 0:
                     t = mosaic(img, bx); h, w = t.shape[:2]; sc = min(1, 480 / w)
                     t = cv2.resize(t, (int(w * sc), int(h * sc)), interpolation=cv2.INTER_AREA)
