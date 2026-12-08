@@ -3105,7 +3105,7 @@ function aucAnalyze(it){
   else if(it.relist&&+it.ratio<=70){score+=5;pros.push(`이전 공고에서 유찰돼 감정가의 ${Math.round(+it.ratio)}%로 다시 나온 물건이에요`)}
   if(it.apsl&&it.minp>it.apsl*1.05) cons.push(`최저가가 감정가보다 ${Math.round((it.minp/it.apsl-1)*100)}% 높아요${/신탁/.test(it.org||'')?' (신탁공매는 채무·분양가 기준으로 최저가를 정하기도 해요)':''}`);
   if(rights.level==='high'){score-=30;cons.push('권리 관계에 위험 신호가 있어요')}
-  else if(rights.level==='mid'){score-=10;cons.push('권리·명도 확인이 필요해요')}
+  else if(rights.level==='mid'){if(!rights.court)score-=10;cons.push('권리·명도 확인이 필요해요')}
   else if(rights.level==='low') pros.push(it._rights?(it._rck?'내가 체크한 명세서 내용상 권리 문제가 적어요':'입력하신 명세서 내용상 권리 문제가 적어요'):'공고상 권리 문제가 적어 보여요');
   else if(rights.level==='unknown'&&it._rights) score-=12;
   if(x?.building?.useAprDay){const y=+String(x.building.useAprDay).slice(0,4);if(y&&new Date().getFullYear()-y>=30){score-=5;cons.push(`사용승인 ${y}년 — 30년 넘은 건물`)}}
@@ -3145,9 +3145,40 @@ const CPH_URL='https://yyfpkwxqgmwqslsdbilf.supabase.co/functions/v1/court-photo
 /* 물건 카드를 누르거나(휴대폰) 마우스를 올리는(PC) 순간 사진을 미리 받기 시작한다 */
 ['pointerdown','mouseover'].forEach(ev=>document.addEventListener(ev,e=>{const a=e.target.closest?.('a[href^="#auc-C"]');if(!a)return;const id=decodeURIComponent(a.getAttribute('href').slice(5));const it=AUC.items.find(x=>x.id===id);if(it)loadCourtPhotos(it)},{passive:true}));
 async function loadCourtPhotos(it){const id=it.id;if(AUCX[id]?.photos?.length||AUCX[id]?.none||AUCX[id]?.cphLoading)return;AUCX[id]={...(AUCX[id]||{}),cphLoading:true};
-  let ph=[];try{const r=await fetch(CPH_URL+'?id='+encodeURIComponent(id));if(r.ok){const j=await r.json();ph=(j.photos||[]).map(p=>p.src)}}catch(e){}
-  AUCX[id]=ph.length?{photos:ph}:{none:true};const el=$('#aucPhotos');if(el&&route()==='auc-'+id)el.innerHTML=ph.length?aucPhotosHtml(id):''}
+  let ph=[],info=null;try{const r=await fetch(CPH_URL+'?id='+encodeURIComponent(id));if(r.ok){const j=await r.json();ph=(j.photos||[]).map(p=>p.src);info=j.info||null}}catch(e){}
+  AUCX[id]=ph.length?{photos:ph,cinfo:info}:{none:true,cinfo:info};if(info)courtRights(it,info);
+  if(route()!=='auc-'+id)return;
+  const el=$('#aucPhotos');if(el)el.innerHTML=ph.length?aucPhotosHtml(id):'';
+  const ci=$('#courtInfo');if(ci)ci.innerHTML=courtInfoHtml(id);
+  const rp=$('#aucReport');if(rp&&info)rp.innerHTML=aucReportHtml(it)}
+/* 매각물건명세서 요약으로 권리 위험을 정한다: 인수 권리·법정지상권이 적혀 있으면 높음, 없으면 '확인 필요'(임차인 대항력은 원문 확인) */
+function courtRights(it,info){const sp=info.spec||{};const keep=sp.keepRights||sp.superficies;
+  it._rights=keep?{level:'high',why:['매각물건명세서에 매각으로 없어지지 않는 권리'+(sp.superficies?'(법정지상권 포함)':'')+'가 적혀 있어요']}
+    :{level:'mid',court:1,why:['명세서에 인수되는 권리 표시는 없어요. 임차인 대항력은 명세서 원문으로 확인하세요']}}
+function courtInfoHtml(id){
+  const x=AUCX[id];
+  if(!x||x.cphLoading) return '<div class="dsec"><h2>매각물건명세서 요약</h2><p class="note">법원경매정보에서 불러오는 중…</p></div>';
+  const i=x.cinfo; if(!i) return '<div class="dsec"><h2>매각물건명세서 요약</h2><p class="note">명세서 정보를 받지 못했어요. 법원경매정보에서 원문을 확인하세요.</p></div>';
+  const sp=i.spec||{}, cs=i.cs||{}, M=v=>v?wonKRW(v):'-', D=d=>d?d.slice(2).replace(/-/g,'.'):'-';
+  const row=(k,v,warn)=>v?`<dt>${k}</dt><dd${warn?' style="color:var(--hot,#d93025);font-weight:700"':''}>${esc(v)}</dd>`:'';
+  const spec=`<div class="dsec"><h2>매각물건명세서 요약</h2>
+    <dl class="facts" style="background:transparent;padding:0;gap:8px 16px">
+      ${row('사건 종류',cs.name)}${cs.claim?`<dt>청구금액</dt><dd class="num">${M(cs.claim)}</dd>`:''}${row('경매 개시',cs.started&&D(cs.started))}${row('배당요구 종기',sp.demandEnd&&D(sp.demandEnd))}
+      ${row('최선순위 설정',sp.baseRight)}
+      <dt>인수되는 권리</dt><dd${sp.keepRights?' style="color:var(--hot,#d93025);font-weight:700"':''}>${sp.keepRights?esc(sp.keepRights):'명세서에 표시 없음'}</dd>
+      <dt>법정지상권</dt><dd${sp.superficies?' style="color:var(--hot,#d93025);font-weight:700"':''}>${sp.superficies?esc(sp.superficies):'명세서에 표시 없음'}</dd>
+      ${row('비고',sp.remark)}${sp.depositRate?`<dt>입찰보증금</dt><dd>최저매각가격의 ${sp.depositRate}%</dd>`:''}${row('매각결정기일',sp.decision&&D(sp.decision))}
+    </dl>
+    <p class="note" style="margin-top:10px">${sp.writtenAt?`명세서 작성일 ${D(sp.writtenAt)} · `:''}임차인 현황과 대항력 여부는 요약에 없어요. 입찰 전에 법원경매정보에서 <b>매각물건명세서 원문과 현황조사서</b>를 꼭 확인하세요. 개인 이름은 가렸어요.</p></div>`;
+  const ds=(i.dates||[]).filter(d=>d.date);
+  const dates=ds.length?`<div class="dsec"><h2>기일 내역</h2><div class="tablewrap"><table class="mtable" style="min-width:440px"><thead><tr><th>날짜</th><th>구분</th><th class="r">최저매각가격</th><th>결과</th></tr></thead><tbody>
+    ${ds.map(d=>`<tr><td class="num">${D(d.date)}${d.time?' '+esc(d.time):''}</td><td>${esc(d.kind||'')}</td><td class="r num">${d.minp?M(d.minp):'-'}</td><td>${d.amt?`<b>매각 ${M(d.amt)}</b>`:esc(d.result||'-')}</td></tr>`).join('')}
+    </tbody></table></div><p class="note" style="margin-top:8px">유찰될 때마다 다음 기일의 최저가가 내려가요. 일정은 바뀔 수 있으니 매각기일 전에 법원경매정보에서 다시 확인하세요.</p></div>`:'';
+  const ap=(i.appraisal||[]).length?`<details class="dsec"><summary style="cursor:pointer"><h2 style="display:inline">감정평가 요점</h2> <span class="note">펼쳐 보기</span></summary><dl class="facts" style="background:transparent;padding:0;gap:8px 16px;margin-top:10px">${i.appraisal.map(a=>`<dt>${esc(a.k)}</dt><dd style="white-space:pre-line">${esc(a.t)}</dd>`).join('')}${(i.bld||[]).map(b=>`<dt>건물 ${esc(b.k)}</dt><dd style="white-space:pre-line">${esc(b.t)}</dd>`).join('')}${(i.land||[]).filter(l=>l.area).map(l=>`<dt>대지 ${esc(l.k)}</dt><dd>${esc(l.jimok||'')} ${esc(l.area)}${l.share?' 중 '+esc(l.share)+' 지분':''}</dd>`).join('')}</dl></details>`:'';
+  return spec+dates+ap;
+}
 function viewCourtAuction(it){
+  if(AUCX[it.id]?.cinfo&&!it._rights)courtRights(it,AUCX[it.id].cinfo);
   AFTER.push(()=>loadAucAI(it.id));AFTER.push(()=>showRoadview(it));AFTER.push(()=>loadCourtPhotos(it));
   const [dl,dc]=aucDday(it), c=it.compare, per=a=>a?Math.round(a/10000).toLocaleString()+'만/㎡':'-';
   return `<a class="back" href="#auctions">← 경매·공매 목록</a>
@@ -3163,6 +3194,7 @@ function viewCourtAuction(it){
       <dl class="facts" style="margin-top:12px"><dt>비교 기준</dt><dd>${esc(c.basis)}</dd><dt>㎡당 중앙값</dt><dd class="num">${per(c.perM2)}</dd><dt>물건 면적</dt><dd class="num">${(+c.area).toLocaleString()}㎡ (${pyeong(c.area)}평)</dd><dt>주변 시세 추정</dt><dd class="num">${wonKRW(c.est)}</dd></dl>
       ${c.samples?.length?`<div class="tablewrap" style="margin-top:12px"><table class="mtable" style="min-width:480px"><thead><tr><th>거래일</th><th>동</th><th class="r">면적</th><th class="r">거래가</th><th class="r">㎡당</th></tr></thead><tbody>${c.samples.map(s=>`<tr><td class="num">${esc(s.date)}</td><td>${esc(s.dong)}${s.tag?` <span class="note">${esc(s.tag)}</span>`:''}</td><td class="num r">${(+s.area).toLocaleString()}㎡</td><td class="num r">${wonKRW(s.amount)}</td><td class="num r">${per(s.amount/s.area)}</td></tr>`).join('')}</tbody></table></div>`:''}
       <p class="note" style="margin-top:10px">같은 동네·같은 종류 거래의 ㎡당 중앙값으로 계산한 참고치예요. 호실 위치·건물 상태·권리관계는 반영하지 못합니다.</p>`}</div>
+    <div id="courtInfo">${courtInfoHtml(it.id)}</div>
     <div class="dsec"><h2>매각 정보</h2><dl class="facts" style="background:transparent;padding:0;gap:8px 16px"><dt>사건번호</dt><dd class="num">${esc(it.caseNo||'-')}${it.itemNo>1?` · 물건번호 ${it.itemNo}`:''}</dd><dt>소재지</dt><dd>${esc(it.title)}</dd>${it.struct?`<dt>구조·면적</dt><dd>${esc(it.struct)}</dd>`:''}${it.area?`<dt>면적</dt><dd class="num">${(+it.area).toLocaleString()}㎡ (${pyeong(it.area)}평)</dd>`:''}<dt>매각기일</dt><dd class="num">${esc(it.bidEnd||'-')}</dd><dt>매각장소</dt><dd>${esc(it.place||'-')}</dd><dt>담당</dt><dd>${esc(it.org||'-')}${it.tel?` · <span class="num">${esc(it.tel)}</span>`:''}</dd></dl>
       <p class="note" style="margin-top:10px">권리관계(선순위 임차인·유치권 등)는 목록에 없어요. 입찰 전에 법원경매정보에서 <b>매각물건명세서·현황조사서·감정평가서</b>를 꼭 확인하세요.</p></div>
   </div>
