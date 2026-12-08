@@ -212,6 +212,13 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 }
 
 // 목록 파일 가볍게: 상세 화면에서만 쓰는 '최근 거래 사례'는 auction-samples.json으로 빼고, 사진 주소의 공통 앞부분을 줄인다
+// 홈 화면용 법원경매 후보: 아직 매각 전이고 주변 시세보다 30~60% 싸게 시작하는 물건 (전체 목록은 커서 홈에서 받지 않는다)
+async function writeCourtHome(items) {
+  const now = Date.now(), open = (i) => i.bidEnd && Date.parse(i.bidEnd.replace(" ", "T") + ":00+09:00") > now;
+  const cheap = items.filter((i) => open(i) && i.compare && !i.compare.skip && !i.compare.bundle && i.compare.count >= 5 && i.compare.minVsEst <= -30 && i.compare.minVsEst > -60)
+    .sort((a, b) => a.compare.minVsEst - b.compare.minVsEst).slice(0, 60);
+  await writeJson("court-home.json", { updatedAt: nowKST(), count: cheap.length, items: cheap }, true);
+}
 async function packAuctions() {
   const a = await readJson("auctions.json", null);
   if (!a?.items?.length) return;
@@ -231,6 +238,7 @@ async function packAuctions() {
     for (const it of c.items) { const k = it.compare; if (k?.samples?.length) { cs[it.id] = k.samples; delete k.samples; } else if (k && Array.isArray(k.samples)) delete k.samples; }
     await writeJson("court-samples.json", { updatedAt: nowKST(), samples: cs }, true);
     await writeJson("court-list.json", c, true);
+    await writeCourtHome(c.items);
   }
   console.log(`목록 파일 정리: ${(before / 1e6).toFixed(1)}MB → ${(JSON.stringify(a).length / 1e6).toFixed(1)}MB (거래 사례 ${Object.keys(samples).length}건 분리)`);
 }

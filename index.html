@@ -1608,12 +1608,17 @@ function viewHome(){
     // 같은 건물 호실이 여러 장 나오지 않게 건물당 1개만
     const pick=(list,n=4)=>{const seen=new Set();return [...list.filter(hasPh),...list.filter(i=>!hasPh(i))].filter(i=>{const b=aucBldg(i.title);if(seen.has(b))return false;seen.add(b);return true}).slice(0,n)};
     // 기준을 먼저 통과한 물건(시세보다 30% 이상 싸게 시작)만 후보로 두고, 그 안에서 사진 있는 것을 먼저 보여준다
-    const cheapL=open.filter(i=>cheapOK(i)&&i.compare.count>=5&&i.compare.minVsEst<=-30&&i.compare.minVsEst>-60).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst);
+    const cheapF=i=>cheapOK(i)&&i.compare.count>=5&&i.compare.minVsEst<=-30&&i.compare.minVsEst>-60;
+    // 법원경매 추천: 시세보다 30% 이상 싸고, 사진은 카드가 보일 때 법원경매정보에서 1장만 받아온다
+    const courtL=open.filter(i=>i.src==='court'&&cheapF(i)).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst);
+    const court=pick(courtL), card=i=>aucCard(i,{thumb:1});
+    const cheapL=open.filter(i=>i.src!=='court'&&cheapF(i)).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst);
     // 마감 임박: 7일 안에 입찰이 끝나는 물건만 후보
     const wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
-    const soonL=open.filter(i=>i.bidEnd&&i.bidEnd.slice(0,10)<=wk).sort((a,b)=>a.bidEnd.localeCompare(b.bidEnd));
+    const soonL=open.filter(i=>i.src!=='court'&&i.bidEnd&&i.bidEnd.slice(0,10)<=wk).sort((a,b)=>a.bidEnd.localeCompare(b.bidEnd));
     const cheap=pick(cheapL), soon=pick(soonL.filter(i=>!cheap.includes(i)));
-    return (cheap.length?`<section class="block">${secHead('온비드 공매 · 실거래 비교','주변 시세보다 30% 이상 싸게 나온 공매','#auctions','전체 보기')}<div class="rail">${cheap.map(aucCard).join('')}</div></section>`:'')
+    return (court.length?`<section class="block">${secHead('법원경매 · 실거래 비교','주변 시세보다 30% 이상 싸게 나온 경매','#auctions','전체 보기').replace('class="more"','class="more" data-gomode="court"')}<div class="rail">${court.map(card).join('')}</div></section>`:'')
+      +(cheap.length?`<section class="block">${secHead('온비드 공매 · 실거래 비교','주변 시세보다 30% 이상 싸게 나온 공매','#auctions','전체 보기').replace('class="more"','class="more" data-gomode="all"')}<div class="rail">${cheap.map(aucCard).join('')}</div></section>`:'')
       +homeHousing()
       +(soon.length?`<section class="block">${secHead('온비드 공매','7일 안에 입찰 마감되는 공매','#auctions','전체 보기')}<div class="rail">${soon.map(aucCard).join('')}</div></section>`:'')
       +homeDeals();
@@ -2483,13 +2488,18 @@ const textHit=(hay,words)=>words.every(w=>hay.includes(w));
 let AUC={updatedAt:null,items:[],note:'',loaded:false};
 /* 법원경매 물건(court-list.json): 파일이 커서 '법원경매' 탭이나 법원경매 물건을 열 때만 받는다 */
 let COURT={loaded:false,loading:false,count:null,updatedAt:null,failed:false};
+const courtX=it=>({prpt:'법원경매',method:'매각',status:'입찰준비중',bidStart:it.bidEnd,org:[it.court,it.dept].filter(Boolean).join(' '),landArea:it.landArea??(it.land||it.cat==='land'?it.area:null),bldArea:it.bldArea??(it.land||it.cat==='land'?null:it.area),...it,src:'court'});
+/* 홈 화면용 법원경매 추천 후보(court-home.json, 수십 건): 전체 목록을 받기 전에도 홈 카드와 상세가 바로 뜨게 */
+let COURTH=[];
+function mergeCourtH(){if(COURT.loaded||!COURTH.length)return;const have=new Set(AUC.items.map(i=>i.id));AUC.items=AUC.items.concat(COURTH.filter(i=>!have.has(i.id)))}
+async function loadCourtHome(){try{const r=await fetch('court-home.json',{cache:'no-cache'});if(r.ok){const j=await r.json();COURTH=(j.items||[]).map(courtX);mergeCourtH();softRender()}}catch(e){}}
 async function loadCourt(){if(COURT.loaded||COURT.loading)return;COURT.loading=true;
-  try{const r=await fetch('court-list.json',{cache:'no-cache'});if(r.ok){const j=await r.json();const its=(j.items||[]).map(it=>({prpt:'법원경매',method:'매각',status:'입찰준비중',bidStart:it.bidEnd,org:[it.court,it.dept].filter(Boolean).join(' '),landArea:it.landArea??(it.land||it.cat==='land'?it.area:null),bldArea:it.bldArea??(it.land||it.cat==='land'?null:it.area),...it,src:'court'}));AUC.items=AUC.items.filter(i=>i.src!=='court').concat(its);COURT={loaded:true,loading:false,count:its.length,updatedAt:j.updatedAt}}else COURT.failed=true}catch(e){COURT.failed=true}
+  try{const r=await fetch('court-list.json',{cache:'no-cache'});if(r.ok){const j=await r.json();const its=(j.items||[]).map(courtX);AUC.items=AUC.items.filter(i=>i.src!=='court').concat(its);COURT={loaded:true,loading:false,count:its.length,updatedAt:j.updatedAt}}else COURT.failed=true}catch(e){COURT.failed=true}
   COURT.loading=false;COURT.loaded=true;softRender()}
 const COURT_CASE_URL='https://www.courtauction.go.kr/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00';
 async function loadAuctions(){
   try{const [r]=await Promise.all([fetch('auctions.json',{cache:'no-cache'}),loadMkt()]);if(r.ok){const j=await r.json();if(Array.isArray(j.items))AUC={...j,loaded:true}}}catch(e){}
-  AUC.loaded=true; softRender();
+  AUC.loaded=true; mergeCourtH(); softRender();
 }
 function onbidUrl(it){
   if(it.url) return safeUrl(it.url);
@@ -2633,7 +2643,7 @@ function viewAuctions(){
 function aucDday(it){
   if(!it.bidEnd) return ['일정 확인','closed'];
   const end=Date.parse(it.bidEnd.replace(' ','T')+':00+09:00'), start=it.bidStart?Date.parse(it.bidStart.replace(' ','T')+':00+09:00'):0, now=Date.now();
-  if(start&&start>now) return ['입찰 예정','upcoming'];
+  if(start&&start>now&&it.src!=='court') return ['입찰 예정','upcoming'];
   const d=Math.floor((Date.parse(it.bidEnd.slice(0,10)+'T00:00:00+09:00')-TODAY)/864e5);
   if(end<now) return ['마감','closed'];
   return [d<=0?'오늘 마감':'D-'+d, d<=2?'soon':'open'];
@@ -2712,12 +2722,12 @@ function aucGroupCard(g){
     .replace(/<div class="price">[\s\S]*?<\/div>/,`<div class="price"><b class="num">${lo===hi?wonKRW(lo):wonKRW(lo)+' ~ '+wonKRW(hi)}</b></div>`)
     .replace(/(<div class="athumb[^"]*"[^>]*>)/,`$1<span class="gcount">${g.length}개 호실</span>`);
 }
-function aucCard(it){
+function aucCard(it,o){
   const [dl,dc]=aucDday(it), c=it.compare;
   // 대표 사진: 건물 사진만 (지적도·위치도는 토지 물건일 때만)
   const isLand=it.cat==='land'||/토지|대지|임야|전$|답$/.test(it.usage||'');
   const xk=AUCX[it.id]?.kinds;
-  const ph=(xk?.[0]==='p'||(xk&&isLand)?AUCX[it.id].photos[0]:null)||(it.ph&&(it.phk==='p'||isLand)?phU(it.ph):null);
+  const ph=(xk?.[0]==='p'||(xk&&isLand)?AUCX[it.id].photos[0]:null)||(it.ph&&(it.phk==='p'||isLand)?phU(it.ph):null)||(o?.thumb&&it.src==='court'?(AUCX[it.id]?.photos?.[0]||CPH_URL+'?img=1&id='+encodeURIComponent(it.id)):null);
   const cheap=cheapOK(it)&&c.minVsEst<0&&c.minVsEst>-85?Math.abs(c.minVsEst).toFixed(0):null;
   const end=(it.bidEnd||'').slice(5).replace('-','.');
   if(document.documentElement.classList.contains('app-ui')) return aucCardApp(it,ph);
@@ -3670,6 +3680,7 @@ function viewAuction(id){
 }
 document.addEventListener('click',e=>{
   const t=e.target;
+  const gm=t.closest('[data-gomode]'); if(gm){AF.mode=gm.dataset.gomode;AF.trust='전체';AF.sido='전체';AF.sgg='전체';AF.shown=24}
   const md=t.closest('[data-aucmode]'); if(md){e.preventDefault();AF.mode=md.dataset.aucmode;AF.trust='전체';AF.sido='전체';AF.sgg='전체';AF.shown=24;render();return}
   const tr=t.closest('[data-auctrust]'); if(tr){AF.trust=tr.dataset.auctrust;AF.shown=24;render();return}
   const ac=t.closest('[data-auccat]'); if(ac){AF.cat=ac.dataset.auccat;AF.usage='';AF.shown=24;render();return}
@@ -4894,7 +4905,7 @@ $('#chatForm').addEventListener('submit',async e=>{
 document.addEventListener('click',e=>{ if(e.target.closest('#drawer a[href^="#"]')&&innerWidth<700) $('#drawer').hidden=true; });
 
 {const fw=document.querySelector('footer .wrap'); if(fw) fw.innerHTML=footerInfo();}
-render(); loadFeed(); loadAuctions(); initAuth(); loadMarket();
+render(); loadFeed(); loadAuctions(); loadCourtHome(); initAuth(); loadMarket();
 
 // 밝은/어두운 화면 전환 (기본: 밝은 화면, 선택은 이 기기에 기억)
 document.getElementById('themeBtn')?.addEventListener('click',()=>{
