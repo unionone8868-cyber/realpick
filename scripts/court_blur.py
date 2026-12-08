@@ -139,7 +139,10 @@ def main():
         store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(done), "ids": done}, separators=(",", ":")).encode())}]})
     for cid in todo:
         time.sleep(2.5 + random.random())
-        try: pics = pictures(cid)
+        try:
+            try: pics = pictures(cid)
+            except requests.exceptions.ConnectionError:   # 법원 서버가 쉬는 연결을 끊은 경우: 새 연결로 한 번 더
+                time.sleep(2); S.close(); warm(); pics = pictures(cid)
         except SystemExit: raise
         except Exception as e:
             nfail += 1; print("실패", cid, str(e)[:80])
