@@ -2486,12 +2486,14 @@ const courtX=it=>({prpt:'법원경매',method:'매각',status:'입찰준비중',
 let COURTH=[], COURTHM={};
 function mergeCourtH(){if(COURT.loaded||!COURTH.length)return;const have=new Set(AUC.items.map(i=>i.id));AUC.items=AUC.items.concat(COURTH.filter(i=>!have.has(i.id)))}
 async function loadCourtHome(){try{const r=await fetch('court-home.json',{cache:'no-cache'});if(r.ok){const j=await r.json();COURTH=(j.items||[]).map(courtX);COURTHM={open:j.open||0,cheap:j.cheap||0};mergeCourtH();softRender()}}catch(e){}}
-async function loadCourt(){if(COURT.loaded||COURT.loading)return;COURT.loading=true;
+let COURT_P=null;
+function loadCourt(){if(COURT.loaded)return Promise.resolve();return COURT_P||(COURT_P=loadCourt0().finally(()=>{COURT_P=null}))}
+async function loadCourt0(){if(COURT.loaded)return;COURT.loading=true;
   try{const r=await fetch('court-list.json',{cache:'no-cache'});if(r.ok){const j=await r.json();const its=(j.items||[]).map(courtX);AUC.items=AUC.items.filter(i=>i.src!=='court').concat(its);COURT={loaded:true,loading:false,count:its.length,updatedAt:j.updatedAt}}else COURT.failed=true}catch(e){COURT.failed=true}
   COURT.loading=false;COURT.loaded=true;softRender()}
 const COURT_CASE_URL='https://www.courtauction.go.kr/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00';
 async function loadAuctions(){
-  try{const [r]=await Promise.all([fetch('auctions.json',{cache:'no-cache'}),loadMkt()]);if(r.ok){const j=await r.json();if(Array.isArray(j.items))AUC={...j,loaded:true}}}catch(e){}
+  try{const [r]=await Promise.all([fetch('auctions.json',{cache:'no-cache'}),loadMkt()]);if(r.ok){const j=await r.json();if(Array.isArray(j.items)){const keepC=(AUC.items||[]).filter(i=>i.src==='court');AUC={...j,loaded:true};AUC.items=AUC.items.concat(keepC)}}}catch(e){}
   AUC.loaded=true; mergeCourtH(); softRender();
 }
 function onbidUrl(it){
@@ -4815,7 +4817,7 @@ async function refreshQuota(){
 
 /* 질문에 맞는 사이트 데이터만 골라 함께 보낸다 */
 const AI_CATS=[[/아파트/,'apt'],[/오피스텔/,'offi'],[/빌라|다세대|연립/,'rh'],[/단독|다가구|전원주택/,'sh'],[/토지|땅|대지|임야|농지|논|밭/,'land'],[/상가|사무실|근린|업무|꼬마빌딩|건물|빌딩/,'nrg'],[/공장|창고/,'indu']];
-const AI_STOP=/^(이하|미만|이상|정도|근처|주변|추천|추천해줘|알려줘|찾아줘|보여줘|있어|있나요|어때|어떄|투자|공매|경매|매물|물건|싼|저렴한|급매|요즘|지금|최근|좀|가능|해줘|뭐|있어\?|어때\?|원|만원)$/;
+const AI_STOP=/^(이하|미만|이상|정도|근처|주변|추천|추천해줘|알려줘|찾아줘|보여줘|있어|있나요|어때|어떄|투자|공매|경매|법원|법원경매|경공매|매물|물건|싼|싼거|싼것|저렴한|급매|요즘|지금|최근|좀|가능|해줘|뭐|있어\?|어때\?|원|만원)$/;
 function aiBudget(q){
   const m=q.match(/(\d+(?:\.\d+)?)\s*억(?:\s*(\d{1,4})\s*천?만?)?/); if(!m) { const c=q.match(/(\d{1,4})\s*천\s*만?/); return c?Number(c[1])*1e7:null; }
   return Number(m[1])*1e8 + (m[2]?Number(m[2])*(m[2].length<=1?1e7:1e4):0);
@@ -4834,10 +4836,18 @@ function buildAiContext(q){
   const auKw=kw.length?au.filter(i=>kw.some(w=>(i.title+' '+i.addr).includes(w))):[];
   if(auKw.length) au=auKw;
   const cheapFirst=/싼|저렴|할인|급매|시세보다/.test(q);
-  au.sort((a,b)=>cheapFirst?((a.compare?.minVsEst??99)-(b.compare?.minVsEst??99)):((a.bidEnd||'9').localeCompare(b.bidEnd||'9')));
-  const aucLine=i=>{const c=i.compare;return `[[auc:${i.id}]] ${i.title} | ${i.addr} | ${(i.usage||'').split(' > ').pop()} | 최저가 ${wonKRW(i.minp)} (감정가 ${wonKRW(i.apsl)}, ${i.ratio??'-'}%) | 유찰 ${i.fails||0}회 | 입찰마감 ${i.bidEnd||'-'}${i.landArea?` | 토지 ${i.landArea}㎡`:''}${i.bldArea?` | 건물 ${i.bldArea}㎡`:''}${c&&!c.skip?` | 주변시세추정 ${wonKRW(c.est)} 대비 최저가 ${c.minVsEst}% (${c.basis})`:''}${trustOf(i.org)?' | 신탁공매':''}`};
+  // 싼 순: 비교가 믿을 만한 것(-85% 초과)만 앞으로, 나머지는 뒤로
+  const cv=i=>cheapOK(i)&&i.compare.minVsEst>-85?i.compare.minVsEst:99;
+  au.sort((a,b)=>cheapFirst?(cv(a)-cv(b)):((a.bidEnd||'9').localeCompare(b.bidEnd||'9')));
+  const aucLine=i=>{const c=i.compare,ct=i.src==='court';return `[[auc:${i.id}]] ${ct?`[법원경매 ${i.caseNo||''}${i.itemNo>1?' 물건'+i.itemNo:''} · ${i.court||''}] `:''}${i.title} | ${i.addr} | ${(i.usage||'').split(' > ').pop()} | 최저가 ${wonKRW(i.minp)} (감정가 ${wonKRW(i.apsl)}, ${i.ratio??'-'}%) | 유찰 ${i.fails||0}회 | ${ct?'매각기일':'입찰마감'} ${i.bidEnd||'-'}${i.landArea?` | 토지 ${i.landArea}㎡`:''}${i.bldArea?` | 건물 ${i.bldArea}㎡`:''}${c&&!c.skip?` | 주변시세추정 ${wonKRW(c.est)} 대비 최저가 ${c.minVsEst}% (${c.basis})`:''}${trustOf(i.org)?' | 신탁공매':''}`};
   const wantAuc=/공매|경매|입찰|낙찰|유찰|감정가/.test(q)||!/매물|중개|전세|월세|지원|공고|보조금|정책자금|금리/.test(q);
-  if(wantAuc&&au.length){ lines.push(`# 진행 중인 온비드 공매 (조건에 맞는 ${au.length.toLocaleString()}건 중 ${Math.min(20,au.length)}건)`); au.slice(0,20).forEach(i=>lines.push(aucLine(i))); }
+  // 법원경매와 온비드 공매를 나눠 담는다 ("공매"만 물으면 공매만, "법원"을 말하면 경매만)
+  const onlyOb=/공매/.test(q)&&!/경매/.test(q), onlyCt=/법원/.test(q)&&!/공매/.test(q);
+  const auC=onlyOb?[]:au.filter(i=>i.src==='court'), auO=onlyCt?[]:au.filter(i=>i.src!=='court');
+  const nC=auO.length?Math.min(12,auC.length):Math.min(20,auC.length), nO=auC.length?Math.min(12,auO.length):Math.min(20,auO.length);
+  if(wantAuc&&auC.length){ lines.push(`# 진행 중인 법원경매 (조건에 맞는 ${auC.length.toLocaleString()}건 중 ${nC}건)`); auC.slice(0,nC).forEach(i=>lines.push(aucLine(i))); }
+  if(wantAuc&&auO.length){ lines.push(`# 진행 중인 온비드 공매 (조건에 맞는 ${auO.length.toLocaleString()}건 중 ${nO}건)`); auO.slice(0,nO).forEach(i=>lines.push(aucLine(i))); }
+  if(wantAuc&&!COURT.loaded&&!onlyOb) lines.push('# 법원경매: 전체 목록을 아직 불러오지 못해 일부만 포함됨');
   // 매물
   let ls=MARKET.items.slice();
   if(sidos) ls=ls.filter(l=>sidos.includes(l.sido));
@@ -4865,7 +4875,7 @@ function renderAnswer(text){
   h=h.replace(/^#{1,4}\s*(.+)$/gm,'<b>$1</b>');
   h=h.replace(/^\s*[-*]\s+/gm,'• ');
   h=h.replace(/\[\[(auc|l|n):([A-Za-z0-9_\-]+)\]\]/g,(m,k,id)=>{
-    if(k==='auc'){const it=AUC.items.find(i=>i.id===id);return it?`<a class="chatlink" href="#auc-${esc(id)}">공매 ${esc(it.title.slice(0,24))}${it.title.length>24?'…':''}</a>`:''}
+    if(k==='auc'){const it=AUC.items.find(i=>i.id===id);return it?`<a class="chatlink" href="#auc-${esc(id)}">${it.src==='court'?'경매':'공매'} ${esc(it.title.slice(0,24))}${it.title.length>24?'…':''}</a>`:''}
     if(k==='l'){const l=MARKET.items.find(x=>x.id===id);return l?`<a class="chatlink" href="#l-${esc(id)}">매물 ${esc(l.title.slice(0,24))}</a>`:''}
     const n=FEED.items.find(x=>x.pblancId===id);return n?`<a class="chatlink" href="#notice-${nid(n)}">공고 ${esc(n.pblancNm.slice(0,24))}…</a>`:'';
   });
@@ -4880,6 +4890,8 @@ $('#chatForm').addEventListener('submit',async e=>{
   $('#chatIn').value=''; chatBusy=true; $('#chatForm [type=submit]').disabled=true;
   addMsg('me',esc(q)); const out=addMsg('ai','<span class="note">자료를 찾고 답을 쓰는 중…</span>');
   chatHistory.push({role:'user',content:q});
+  // 법원경매 전체 목록은 커서 평소엔 안 받는다. 경매·공매 질문이면 이때 받아 함께 찾는다
+  if(!COURT.loaded&&!(/공매/.test(q)&&!/경매/.test(q))&&!/매물|중개|전세|월세|지원|공고|보조금|정책자금|금리/.test(q)){out.innerHTML='<span class="note">법원경매 물건을 불러오는 중…</span>';await Promise.race([loadCourt(),new Promise(r=>setTimeout(r,8000))]);out.innerHTML='<span class="note">자료를 찾고 답을 쓰는 중…</span>'}
   try{
     const res=await fetch(`${CFG.supabaseUrl}/functions/v1/ai-chat`,{method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+AUTH.session.access_token,'apikey':CFG.supabaseAnonKey},
