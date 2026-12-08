@@ -1,0 +1,27 @@
+name: 법원경매 사진 가림 처리
+on:
+  workflow_dispatch:
+    inputs:
+      dry: { description: '시험 실행(저장 안 함)', required: false, default: '' }
+      limit: { description: '처리할 물건 수', required: false, default: '450' }
+  schedule:
+    - cron: '41 23 * * *'   # 08:41 (한국 시간)
+    - cron: '41 4 * * *'    # 13:41
+    - cron: '41 14 * * *'   # 23:41
+permissions:
+  contents: read
+  id-token: write   # 보관함 서버(court-store)가 이 작업임을 확인하는 GitHub 서명 토큰
+concurrency: { group: court-blur, cancel-in-progress: false }
+jobs:
+  blur:
+    runs-on: ubuntu-latest
+    timeout-minutes: 100
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q --extra-index-url https://download.pytorch.org/whl/cpu torch torchvision ultralytics opencv-python-headless pillow huggingface_hub requests
+      - run: python scripts/court_blur.py
+        env:
+          BLUR_DRY: ${{ inputs.dry }}
+          BLUR_LIMIT: ${{ inputs.limit || '450' }}

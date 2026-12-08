@@ -1,0 +1,163 @@
+# 법원경매 사진 가림 처리 → Supabase 보관함(court-photos)
+# - 진행 중인 법원경매 물건의 사진을 법원경매정보에서 받아(물건당 1번 요청), 사람 얼굴·차량 번호판을 찾는다.
+# - 첫 사진은 얼굴·번호판을 모자이크한 작은 썸네일(t.webp)로 보관하고,
+#   모든 사진의 가릴 위치는 boxes.json 으로 보관한다 (상세 화면이 사진을 보여주기 전에 이 위치를 가린다).
+# - 원본 사진은 저장하지 않는다. 매각이 끝난 물건의 파일은 지운다.
+# - 홈에 나오는 물건 → 매각기일이 가까운 순으로, 한 번에 LIMIT 건까지만 처리한다. 요청 사이 2.5~3.5초 쉬고, 차단 신호가 오면 멈춘다.
+import base64, io, json, os, random, re, sys, time
+import cv2, numpy as np, requests
+from PIL import Image
+
+B = "https://www.courtauction.go.kr"
+SUPA = "https://yyfpkwxqgmwqslsdbilf.supabase.co"
+PUB = SUPA + "/storage/v1/object/public/court-photos/"
+STORE = SUPA + "/functions/v1/court-store"
+LIMIT = int(os.environ.get("BLUR_LIMIT", "450"))
+DRY = bool(os.environ.get("BLUR_DRY"))
+ORDER = ["000241", "000245", "000243", "000242", "000247", "000244", "000246"]
+UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0 Safari/537.36"
+MAXPIC = 10
+
+# ---------- 모델 ----------
+from ultralytics import YOLO
+from huggingface_hub import hf_hub_download, list_repo_files
+coco = YOLO("yolov8n.pt")   # 사람(0)·차량(2,3,5,7) 찾기용
+def plate_model():
+    for repo in ["morsetechlab/yolov11-license-plate-detection", "yasirfaizahmed/license-plate-object-detection", "AZIIIIIIIIZ/License-plate-detection"]:
+        try:
+            pts = sorted([f for f in list_repo_files(repo) if f.endswith(".pt")], key=lambda f: (0 if re.search(r"(v1n|[^a-z]n\.pt|nano)", f) else 1, len(f)))
+            if pts:
+                p = hf_hub_download(repo, pts[0]); print("번호판 모델:", repo, pts[0]); return YOLO(p)
+        except Exception as e:
+            print("번호판 모델 실패", repo, str(e)[:120])
+    return None
+plate = plate_model()
+yunet_path = "face_yunet.onnx"
+if not os.path.exists(yunet_path):
+    r = requests.get("https://github.com/opencv/opencv_zoo/raw/main/models/face_detection_yunet/face_detection_yunet_2023mar.onnx", timeout=60); r.raise_for_status()
+    open(yunet_path, "wb").write(r.content)
+face = cv2.FaceDetectorYN.create(yunet_path, "", (320, 320), 0.6, 0.3, 5000)
+
+def detect(img):
+    """가릴 영역 [x,y,w,h] (0~1 비율) 목록"""
+    h, w = img.shape[:2]; boxes = []
+    def add(x1, y1, x2, y2, pad=0.15):
+        bw, bh = x2 - x1, y2 - y1
+        x1 -= bw * pad; y1 -= bh * pad; x2 += bw * pad; y2 += bh * pad
+        x1, y1, x2, y2 = max(0, x1), max(0, y1), min(w, x2), min(h, y2)
+        if x2 - x1 > 2 and y2 - y1 > 2: boxes.append([round(x1 / w, 4), round(y1 / h, 4), round((x2 - x1) / w, 4), round((y2 - y1) / h, 4)])
+    # 얼굴
+    s = 640 / max(h, w) if max(h, w) > 640 else 1.0
+    small = cv2.resize(img, (int(w * s), int(h * s))) if s < 1 else img
+    face.setInputSize((small.shape[1], small.shape[0]))
+    _, fs = face.detect(small)
+    faces = []
+    for f in (fs if fs is not None else []):
+        x, y, fw, fh = [v / s for v in f[:4]]; faces.append((x, y, x + fw, y + fh)); add(x, y, x + fw, y + fh, 0.25)
+    # 사람: 얼굴을 못 찾은 사람은 머리 쪽(위 22%)을 가린다
+    for b in coco(img, conf=0.35, classes=[0], verbose=False)[0].boxes.xyxy.tolist():
+        x1, y1, x2, y2 = b
+        if not any(fx1 >= x1 - 5 and fx2 <= x2 + 5 and fy1 >= y1 - 5 and fy2 <= y2 + 5 for fx1, fy1, fx2, fy2 in faces):
+            add(x1, y1, x2, y1 + (y2 - y1) * 0.22, 0.1)
+    # 번호판
+    if plate is not None:
+        for b in plate(img, conf=0.25, verbose=False)[0].boxes.xyxy.tolist(): add(*b, 0.2)
+    return boxes
+
+def mosaic(img, boxes):
+    out = img.copy(); h, w = out.shape[:2]
+    for x, y, bw, bh in boxes:
+        x1, y1, x2, y2 = int(x * w), int(y * h), int((x + bw) * w), int((y + bh) * h)
+        roi = out[y1:y2, x1:x2]
+        if roi.size == 0: continue
+        k = max(1, min(roi.shape[0], roi.shape[1]) // 8)
+        sm = cv2.resize(roi, (max(1, roi.shape[1] // k), max(1, roi.shape[0] // k)), interpolation=cv2.INTER_LINEAR)
+        out[y1:y2, x1:x2] = cv2.GaussianBlur(cv2.resize(sm, (roi.shape[1], roi.shape[0]), interpolation=cv2.INTER_NEAREST), (0, 0), max(1, k / 2))
+    return out
+
+# ---------- 법원경매정보 ----------
+S = requests.Session(); S.headers.update({"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"})
+def warm():
+    S.get(B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00", timeout=30)
+def pictures(cid):
+    m = re.match(r"^C(B\d{6})-(\d{8,16})-(\d{1,3})$", cid)
+    r = S.post(B + "/pgj/pgj15B/selectAuctnCsSrchRslt.on", timeout=40, json={"dma_srchGdsDtlSrch": {"csNo": m[2], "cortOfcCd": m[1], "dspslGdsSeq": m[3], "pgmId": "PGJ151F01", "srchInfo": {}}},
+               headers={"Content-Type": "application/json;charset=UTF-8", "Accept": "application/json", "Origin": B, "Referer": B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ15BM01.xml&pgjId=15BM01", "submissionid": "mf_wfm_mainFrame_sbm_selectGdsDtlSrchDtlInfo", "sc-userid": "SYSTEM"})
+    if r.status_code != 200: raise RuntimeError("court %d" % r.status_code)
+    j = r.json(); d = (j.get("data") or {})
+    if d.get("ipcheck") is False: raise SystemExit("차단 신호 → 멈춤")
+    L = [p for p in ((d.get("dma_result") or {}).get("csPicLst") or []) if p.get("picFile")]
+    rank = lambda c: ORDER.index(c) if c in ORDER else 99
+    # court-photos 서버와 같은 순서 (종류 순서 → 번호 순서)
+    L.sort(key=lambda p: (rank(p.get("cortAuctnPicDvsCd")), int(p.get("cortAuctnPicSeq") or 0)))
+    return [p["picFile"] for p in L[:MAXPIC]]
+
+# ---------- 보관함 ----------
+def oidc():
+    u, t = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
+    r = requests.get(u + "&audience=realpick-court-store", headers={"Authorization": "Bearer " + t}, timeout=30); r.raise_for_status()
+    return r.json()["value"]
+TOK = {"v": None, "at": 0}
+def store(body):
+    if DRY: return {"ok": True}
+    if not TOK["v"] or time.time() - TOK["at"] > 240: TOK["v"], TOK["at"] = oidc(), time.time()
+    r = requests.post(STORE, json=body, headers={"Authorization": "Bearer " + TOK["v"]}, timeout=60)
+    if r.status_code != 200: raise RuntimeError("store %d %s" % (r.status_code, r.text[:200]))
+    return r.json()
+b64 = lambda b: base64.b64encode(b).decode()
+
+def main():
+    items = json.load(open("court-list.json"))["items"]
+    now = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600))
+    live = {i["id"]: i for i in items if (i.get("bidEnd") or "") > now}
+    try: idx = requests.get(PUB + "index.json", timeout=30).json()
+    except Exception: idx = {"ids": {}}
+    done = idx.get("ids") or {}
+    # 매각이 끝난 물건 파일 지우기
+    gone = [k for k in done if k not in live]
+    for i in range(0, len(gone), 400):
+        store({"op": "del", "paths": [p for k in gone[i:i + 400] for p in (k + "/t.webp", k + "/boxes.json")]})
+    for k in gone: done.pop(k, None)
+    print("보관 중", len(done), "· 지운 물건", len(gone))
+    try: home = [i["id"] for i in json.load(open("court-home.json"))["items"]]
+    except Exception: home = []
+    order = [k for k in home if k in live] + [i["id"] for i in sorted(live.values(), key=lambda i: i.get("bidEnd") or "")]
+    todo, seen = [], set()
+    for k in order:
+        if k not in seen and k not in done: seen.add(k); todo.append(k)
+    todo = todo[:LIMIT]
+    print("이번에 처리", len(todo), "/ 남은 물건", len([k for k in live if k not in done]))
+    warm(); n = nb = nfail = 0
+    def save_index():
+        store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(done), "ids": done}, separators=(",", ":")).encode())}]})
+    for cid in todo:
+        time.sleep(2.5 + random.random())
+        try: pics = pictures(cid)
+        except SystemExit: raise
+        except Exception as e:
+            nfail += 1; print("실패", cid, str(e)[:80])
+            if nfail >= 8: print("실패가 많아 멈춤"); break
+            warm(); continue
+        P = []; thumb = None
+        for i, s in enumerate(pics):
+            try:
+                img = cv2.imdecode(np.frombuffer(base64.b64decode(s), np.uint8), cv2.IMREAD_COLOR)
+                if img is None: P.append({"len": len(s), "b": None}); continue
+                bx = detect(img); nb += len(bx); P.append({"len": len(s), "b": bx})
+                if i == 0:
+                    t = mosaic(img, bx); h, w = t.shape[:2]; sc = min(1, 480 / w)
+                    t = cv2.resize(t, (int(w * sc), int(h * sc)), interpolation=cv2.INTER_AREA)
+                    buf = io.BytesIO(); Image.fromarray(cv2.cvtColor(t, cv2.COLOR_BGR2RGB)).save(buf, "WEBP", quality=62); thumb = buf.getvalue()
+            except Exception as e:
+                P.append({"len": len(s), "b": None}); print("사진 처리 실패", cid, i, str(e)[:80])
+        files = [{"path": cid + "/boxes.json", "b64": b64(json.dumps({"v": 1, "p": P}, separators=(",", ":")).encode())}]
+        if thumb: files.append({"path": cid + "/t.webp", "b64": b64(thumb)})
+        store({"op": "put", "files": files})
+        done[cid] = 1 if thumb else 0; n += 1
+        if n % 50 == 0: save_index(); print("…", n, "건 · 가린 곳", nb)
+        if DRY and n >= 3:
+            print("시험 예시", cid, json.dumps(P)[:300]); break
+    save_index()
+    print("완료", n, "건 · 가린 곳", nb, "· 보관 중", len(done))
+
+main()
