@@ -1612,15 +1612,8 @@ function viewHome(){
     // 법원경매 추천: 시세보다 30% 이상 싸고, 사진은 카드가 보일 때 법원경매정보에서 1장만 받아온다
     const courtL=open.filter(i=>i.src==='court'&&cheapF(i)).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst);
     const court=pick(courtL), card=i=>aucCard(i,{thumb:1});
-    const cheapL=open.filter(i=>i.src!=='court'&&cheapF(i)).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst);
-    // 마감 임박: 7일 안에 입찰이 끝나는 물건만 후보
-    const wk=new Date(Date.now()+7*864e5).toISOString().slice(0,10);
-    const soonL=open.filter(i=>i.src!=='court'&&i.bidEnd&&i.bidEnd.slice(0,10)<=wk).sort((a,b)=>a.bidEnd.localeCompare(b.bidEnd));
-    const cheap=pick(cheapL), soon=pick(soonL.filter(i=>!cheap.includes(i)));
     return (court.length?`<section class="block">${secHead('법원경매 · 실거래 비교','주변 시세보다 30% 이상 싸게 나온 경매','#auctions','전체 보기').replace('class="more"','class="more" data-gomode="court"')}<div class="rail">${court.map(card).join('')}</div></section>`:'')
-      +(cheap.length?`<section class="block">${secHead('온비드 공매 · 실거래 비교','주변 시세보다 30% 이상 싸게 나온 공매','#auctions','전체 보기').replace('class="more"','class="more" data-gomode="all"')}<div class="rail">${cheap.map(aucCard).join('')}</div></section>`:'')
       +homeHousing()
-      +(soon.length?`<section class="block">${secHead('온비드 공매','7일 안에 입찰 마감되는 공매','#auctions','전체 보기')}<div class="rail">${soon.map(aucCard).join('')}</div></section>`:'')
       +homeDeals();
   })()}
 
