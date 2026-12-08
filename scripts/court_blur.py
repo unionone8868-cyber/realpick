@@ -42,6 +42,7 @@ def detect(img):
     """가릴 영역 [x,y,w,h] (0~1 비율) 목록"""
     h, w = img.shape[:2]; boxes = []
     def add(x1, y1, x2, y2, pad=0.15):
+        x1, y1, x2, y2 = float(x1), float(y1), float(x2), float(y2)
         bw, bh = x2 - x1, y2 - y1
         x1 -= bw * pad; y1 -= bh * pad; x2 += bw * pad; y2 += bh * pad
         x1, y1, x2, y2 = max(0, x1), max(0, y1), min(w, x2), min(h, y2)
