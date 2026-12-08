@@ -79,7 +79,7 @@ export function categoryOf(m, s, title) {
 }
 
 /* ───────── 법원경매 (court-auctions.json: scripts/courtauction.mjs가 모은 원자료) ───────── */
-function courtCat(c) {
+export function courtCat(c) {
   const u = String(c.usage || "");
   if (/아파트/.test(u)) return "apt";
   if (/^오피스텔$/.test(u)) return "offi";

@@ -18,6 +18,9 @@ const ymd = v => /^\d{8}$/.test(v || '') ? `${v.slice(0, 4)}-${v.slice(4, 6)}-${
 const hm = v => /^\d{4}$/.test(v || '') ? `${v.slice(0, 2)}:${v.slice(2)}` : null;
 const SIDO = { '서울특별시': '서울', '부산광역시': '부산', '대구광역시': '대구', '인천광역시': '인천', '광주광역시': '광주', '대전광역시': '대전', '울산광역시': '울산', '세종특별자치시': '세종', '경기도': '경기', '강원특별자치도': '강원', '강원도': '강원', '충청북도': '충북', '충청남도': '충남', '전북특별자치도': '전북', '전라북도': '전북', '전라남도': '전남', '경상북도': '경북', '경상남도': '경남', '제주특별자치도': '제주' };
 const sidoShort = s => SIDO[s] || (s || '').replace(/(특별자치도|특별자치시|특별시|광역시|도)$/, '').slice(0, 2);
+// 주소에 시·도가 빠진 물건은 법정동 코드 앞 두 자리로 시·도를 정한다
+const SDCD = { 11: '서울', 26: '부산', 27: '대구', 28: '인천', 29: '광주', 30: '대전', 31: '울산', 36: '세종', 41: '경기', 42: '강원', 51: '강원', 43: '충북', 44: '충남', 45: '전북', 52: '전북', 46: '전남', 47: '경북', 48: '경남', 50: '제주' };
+const sidoOfRow = (r, sido) => SIDO[sido] || SDCD[String(r.srchHjguSiguCd || r.daepyoSidoCd || '').slice(0, 2)] || sidoShort(sido);
 function catOf(r) { const u = strip(r.dspslUsgNm) || ''; if (/근린|상가|점포|사무|업무|숙박|공장|창고|의료|교육|종교|판매|운동|위락|주유/.test(u)) return 'com'; if (/아파트|다세대|연립|빌라|주택|다가구|오피스텔|도시형/.test(u)) return 'res'; if (r.lclsUtilCd === '10000' || /토지|대지|전|답|임야|잡종|과수|목장|도로|구거/.test(u)) return 'land'; return 'etc' }
 function map(r) {
   const minA = num(r.minArea), maxA = num(r.maxArea), apsl = num(r.gamevalAmt), minp = num(r.minmaePrice);
@@ -26,7 +29,7 @@ function map(r) {
   return {
     id: 'C' + (r.boCd || '') + '-' + (r.saNo || '') + '-' + (r.maemulSer || '1'), src: 'court',
     caseNo: strip(r.srnSaNo) || strip(r.printCsNo) || r.saNo, item: num(r.maemulSer) || 1, court: strip(r.jiwonNm), dept: strip(r.jpDeptNm), tel: strip(r.tel) || null,
-    title: full, addr, sido: sidoShort(sido), sgg: strip(r.hjguSigu), emd: strip(r.hjguDong) || null, sggCd: (r.srchHjguSiguCd || r.daepyoSiguCd || '').slice(0, 5) || null,
+    title: full, addr, sido: sidoOfRow(r, sido), sgg: strip(r.hjguSigu), emd: strip(r.hjguDong) || null, sggCd: (r.srchHjguSiguCd || r.daepyoSiguCd || '').slice(0, 5) || null,
     usage: strip(r.dspslUsgNm) || null, uc: [r.lclsUtilCd, r.mclsUtilCd, r.sclsUtilCd], cat: catOf(r), jimok: strip(r.jimokList) || null,
     area: maxA || minA || null, struct: strip(r.pjbBuldList) || strip(r.jimokList) || null, unit: strip(r.buldList) || null,
     apsl, minp, ratio: apsl && minp ? Math.round(minp / apsl * 1000) / 10 : null, fails: num(r.yuchalCnt) || 0,

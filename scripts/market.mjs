@@ -182,3 +182,34 @@ export async function buildMarket(rawKey, { readJson, writeJson, nowKST, log = c
   log(`market.json: ${Object.keys(months).length}개월, 호출 ${calls}회${errors.length ? ", 오류 " + errors.slice(0, 3).join(" / ") : ""}`);
   if (!op) throw new Error("입찰결과 API 주소를 찾지 못했어요: " + errors.slice(0, 2).join(" / "));
 }
+
+// 법원경매 매각결과(court-results.json) → market.json 의 monthsC·recentC (온비드 months와 같은 모양)
+// - court-results.json은 60일치만 남기므로, 달마다 새로 계산한 값이 예전 값보다 건수가 적으면 예전 값을 유지한다
+export async function buildCourtMarket({ readJson, writeJson, nowKST, log = console.log }) {
+  const cr = await readJson("court-results.json", null);
+  const mk = await readJson("market.json", null);
+  if (!cr?.rows?.length || !mk) { log("법원경매 시장 통계: 결과 파일이 없어 건너뜀"); return; }
+  const byMonth = {}, recent = [];
+  for (const [id, date, won, amt, minp, apsl, sido, sgg, cat, fails] of cr.rows) {
+    const b = ((byMonth[date.slice(0, 7).replace("-", "")] ||= {})[`${sido || "기타"}|${cat || "etc"}`] ||= { a: 0, f: 0, r: 0, rn: 0, m: 0, b: 0, bn: 0, fr: FB.map(() => [0, 0]), h: RB.map(() => 0) });
+    if (!won) { b.f++; continue; }
+    b.a++;
+    const rate = amt && apsl ? amt / apsl * 100 : null;
+    if (rate != null && rate >= 10 && rate <= 300) {
+      b.r += rate; b.rn++; b.h[bucketIdx(RB, rate)]++;
+      const fi = bucketIdx(FB, fails || 0); b.fr[fi][0]++; b.fr[fi][1] += rate;
+      if (minp) b.m += amt / minp * 100;
+      recent.push({ d: date, t: "", sido, sgg, cat, apsl, win: amt, rate: Math.round(rate * 10) / 10, n: null, fails, id });
+    }
+  }
+  for (const m of Object.values(byMonth)) for (const b of Object.values(m)) { b.r = Math.round(b.r * 10) / 10; b.m = Math.round(b.m * 10) / 10; b.fr = b.fr.map(([n, s]) => [n, Math.round(s * 10) / 10]); }
+  const tot = cells => Object.values(cells || {}).reduce((s, b) => s + b.a + b.f, 0);
+  const monthsC = { ...(mk.monthsC || {}) };
+  for (const [m, cells] of Object.entries(byMonth)) if (tot(cells) >= tot(monthsC[m])) monthsC[m] = cells;
+  const keep = Object.keys(monthsC).sort().slice(-12);
+  for (const k of Object.keys(monthsC)) if (!keep.includes(k)) delete monthsC[k];
+  recent.sort((a, b) => b.d.localeCompare(a.d));
+  mk.monthsC = monthsC; mk.recentC = recent.slice(0, 400); mk.sourceC = "대법원 법원경매정보 매각결과"; mk.updatedAtC = nowKST();
+  await writeJson("market.json", mk, true);
+  log(`법원경매 시장 통계: ${Object.keys(monthsC).length}개월, 최근 결과 ${recent.length}건`);
+}

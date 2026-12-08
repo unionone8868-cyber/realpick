@@ -19,8 +19,13 @@ jobs:
       - run: npm i --no-save playwright@1.49 proj4@2 && npx playwright install --with-deps chromium
       - run: node scripts/courtauction.mjs
         env: { COURT_DRY: '${{ inputs.dry }}' }
+      - name: 매각결과(낙찰·유찰) 수집
+        if: always()
+        run: node scripts/court-results.mjs
+        env: { COURT_DRY: '${{ inputs.dry }}' }
       - name: 저장
+        if: always()
         run: |
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add court-auctions.json 2>/dev/null || true
+          git add court-auctions.json court-results.json 2>/dev/null || true
           git diff --cached --quiet && echo "변경 없음" || (git commit -m "법원경매 물건 갱신" && for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done)
