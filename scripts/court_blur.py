@@ -54,15 +54,21 @@ def detect(img):
     _, fs = face.detect(small)
     faces = []
     for f in (fs if fs is not None else []):
-        x, y, fw, fh = [v / s for v in f[:4]]; faces.append((x, y, x + fw, y + fh)); add(x, y, x + fw, y + fh, 0.25)
+        x, y, fw, fh = [float(v) / s for v in f[:4]]
+        if fw * fh > 0.25 * w * h: continue
+        faces.append((x, y, x + fw, y + fh)); add(x, y, x + fw, y + fh, 0.25)
     # 사람: 얼굴을 못 찾은 사람은 머리 쪽(위 22%)을 가린다
     for b in coco(img, conf=0.35, classes=[0], verbose=False)[0].boxes.xyxy.tolist():
         x1, y1, x2, y2 = b
+        if (y2 - y1) > 0.9 * h: continue
         if not any(fx1 >= x1 - 5 and fx2 <= x2 + 5 and fy1 >= y1 - 5 and fy2 <= y2 + 5 for fx1, fy1, fx2, fy2 in faces):
             add(x1, y1, x2, y1 + (y2 - y1) * 0.22, 0.1)
     # 번호판
+    # 번호판: 가로로 긴 작은 직사각형만 (도면·문서 사진에서 크게 잘못 잡히는 것을 거른다)
     if plate is not None:
-        for b in plate(img, conf=0.25, verbose=False)[0].boxes.xyxy.tolist(): add(*b, 0.2)
+        for b in plate(img, conf=0.3, verbose=False)[0].boxes.xyxy.tolist():
+            bw, bh = b[2] - b[0], b[3] - b[1]
+            if bh > 0 and 1.2 <= bw / bh <= 8 and bw * bh <= 0.06 * w * h: add(*b, 0.2)
     return boxes
 
 def mosaic(img, boxes):
