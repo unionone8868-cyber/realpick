@@ -575,8 +575,8 @@ html.app-ui .mlist.full .mlist-h::after{content:"지도 크게 보기"}
 html.app-ui .mitem{border-radius:0;padding:14px 12px;border-top:1px solid var(--hair)}
 html.app-ui .mitem.sel{box-shadow:none;background:#eef3ff;border-radius:12px}
 html.app-ui .mitem .mt{font-size:15.5px;font-weight:700}
-html.app-ui .mbadge.auc{background:#eaf0ff!important;color:#2457e0!important}
-html[data-theme="dark"].app-ui .mbadge.auc{background:#1f2b52!important;color:#9db6ff!important}
+html.app-ui .mbadge.auc,html.app-ui .mbadge.court{background:#eaf0ff!important;color:#2457e0!important}
+html[data-theme="dark"].app-ui .mbadge.auc,html[data-theme="dark"].app-ui .mbadge.court{background:#1f2b52!important;color:#9db6ff!important}
 html.app-ui .mitem .dday{background:#fdebe5;color:#e5532a;border:0}
 @media (hover:hover){html.app-ui .hc-row,html.app-ui .ah-scroll{cursor:grab}}
 
@@ -834,9 +834,9 @@ fieldset.sub legend small,.fld small{font-weight:400;color:var(--faint)}
 .mitem .mt{font-weight:700;font-size:14.5px;line-height:1.4;overflow-wrap:anywhere}
 .mitem .mp{display:flex;gap:6px;align-items:center;flex-wrap:wrap;font-size:15px}
 .mdot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px;vertical-align:0}
-.mdot.auc{background:#ff6b3d}.mdot.house{background:#12a26a}.mdot.agent{background:#3366ff}
+.mdot.court{background:#7a4dff}.mdot.auc{background:#ff6b3d}.mdot.house{background:#12a26a}.mdot.agent{background:#3366ff}
 .mbadge{font-size:11.5px;font-weight:800;padding:2px 8px;border-radius:999px}
-.mbadge.auc{background:var(--hot-soft);color:var(--hot)}.mbadge.house{background:var(--ok-soft);color:var(--ok)}.mbadge.agent{background:var(--accent-soft);color:var(--accent)}
+.mbadge.auc,.mbadge.court{background:var(--hot-soft);color:var(--hot)}.mbadge.house{background:var(--ok-soft);color:var(--ok)}.mbadge.agent{background:var(--accent-soft);color:var(--accent)}
 .merr{position:absolute;left:12px;bottom:12px;z-index:10;background:var(--hot);color:#fff;font-size:12px;padding:6px 10px;border-radius:8px}
 .mlist-sep{margin:10px 6px 4px;padding:12px;border-radius:12px;background:var(--sunk);font-size:13.5px;font-weight:700;display:flex;flex-wrap:wrap;gap:4px 8px;align-items:center}
 .mlist-sep .note{font-weight:400;flex-basis:100%}
@@ -2506,7 +2506,7 @@ function onbidUrl(it){
 }
 const wonKRW=n=>n==null?'-':won(Math.round(n/10000));
 const AUC_CATS=[['전체',null],['아파트',['apt']],['오피스텔',['offi']],['빌라',['rh']],['단독·다가구',['sh']],['토지',['land']],['상가·업무',['nrg']],['공장·창고',['indu']]];
-const AF_DEFAULT=()=>({mode:'all',trust:'전체',sido:'전체',sgg:'전체',cat:'전체',sort:'end',cheap:false,q:'',shown:24,view:'card',
+const AF_DEFAULT=()=>({mode:'court',trust:'전체',sido:'전체',sgg:'전체',cat:'전체',sort:'end',cheap:false,q:'',shown:24,view:'card',
   no:'',org:'',prpt:[],usage:'',status:'',apMin:'',apMax:'',mpMin:'',mpMax:'',rMin:'',rMax:'',laMin:'',laMax:'',baMin:'',baMax:'',unit:'m2',dFrom:'',dTo:'',fails:'',share:'all',adv:false,grp:'',grpName:''});
 let AF=AF_DEFAULT();
 try{const v=localStorage.getItem('rp-aucview');if(v==='list'||v==='card')AF.view=v}catch(e){}
@@ -2598,7 +2598,7 @@ function viewAuctions(){
   const u=AF.unit==='py'?'평':'㎡';
   const isC=AF.mode==='court';if(isC&&!COURT.loaded)AFTER.push(loadCourt);
   return `<section class="block">${secHead(isC?'대법원 법원경매 · 매일 자동 갱신':'온비드 공매 · 매일 자동 갱신','경매·공매 물건')}
-    <nav class="subnav" aria-label="공매 구분">${[['all','공매 전체',AUC.items.filter(i=>i.src!=='court'&&aucDday(i)[1]!=='closed').length],['court','법원경매',COURT.loaded&&!COURT.failed?AUC.items.filter(i=>i.src==='court'&&aucDday(i)[1]!=='closed').length:null],['trust','신탁공매',trusts.reduce((s,[,n])=>s+n,0)],['kdic','예보공매',kdicN]].map(([k,t,n])=>`<a href="#auctions" data-aucmode="${k}" ${AF.mode===k?'aria-current="page"':''}>${t}${n!=null?` <span class="num" style="opacity:.55;font-weight:600">${n.toLocaleString()}</span>`:''}</a>`).join('')}<span class="auc-sp" aria-hidden="true"></span><a class="auc-tool" href="#analyze">🔎 경매 물건 분석기</a><a class="auc-tool" href="#market">📊 시장 리포트</a><a class="auc-tool" href="#calc">🧮 수익률 계산기</a></nav><nav class="auc-tools" aria-label="경매 도구"><a href="#analyze">🔎 물건 분석기</a><a href="#market">📊 시장 리포트</a><a href="#calc">🧮 수익률 계산기</a></nav>
+    <nav class="subnav" aria-label="경매·공매 구분">${[['court','법원경매',COURT.loaded&&!COURT.failed?AUC.items.filter(i=>i.src==='court'&&aucDday(i)[1]!=='closed').length:null],['all','공매 전체',AUC.items.filter(i=>i.src!=='court'&&aucDday(i)[1]!=='closed').length],['trust','신탁공매',trusts.reduce((s,[,n])=>s+n,0)],['kdic','예보공매',kdicN]].map(([k,t,n])=>`<a href="#auctions" data-aucmode="${k}" ${AF.mode===k?'aria-current="page"':''}>${t}${n!=null?` <span class="num" style="opacity:.55;font-weight:600">${n.toLocaleString()}</span>`:''}</a>`).join('')}<span class="auc-sp" aria-hidden="true"></span><a class="auc-tool" href="#analyze">🔎 경매 물건 분석기</a><a class="auc-tool" href="#market">📊 시장 리포트</a><a class="auc-tool" href="#calc">🧮 수익률 계산기</a></nav><nav class="auc-tools" aria-label="경매 도구"><a href="#analyze">🔎 물건 분석기</a><a href="#market">📊 시장 리포트</a><a href="#calc">🧮 수익률 계산기</a></nav>
     ${AF.mode==='trust'?`<div class="trustbar"><span class="note" style="font-weight:700">신탁회사</span>${[['전체',trusts.reduce((s,[,n])=>s+n,0)],...trusts].map(([t,n])=>`<button type="button" class="tchip" aria-pressed="${AF.trust===t}" data-auctrust="${esc(t)}">${esc(t)} <span class="num">${n}</span></button>`).join('')}</div>`:''}
     ${AF.mode==='kdic'&&!kdicN?'<div class="empty" style="margin-bottom:14px">지금 온비드에 올라온 예금보험공사 공매 물건이 없어요. 새로 올라오면 자동으로 여기에 모입니다.</div>':''}
     ${isC&&!COURT.loaded||isC&&COURT.loading?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 불러오는 중이에요…</div>':isC&&COURT.failed?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 아직 준비하지 못했어요. 매일 새벽에 자동으로 모으니 잠시 뒤 다시 확인해 주세요.</div>':''}
@@ -4377,7 +4377,7 @@ document.addEventListener('click',e=>{
 let HOUSING={updatedAt:null,items:[],loaded:false};
 let DEALS={top:[],regions:[]};
 const MF={src:'전체',cat:'전체',sido:'전체',cheap:false,loss:false,q:'',sel:null,center:null,level:null,inView:true};
-const MSRC=[['전체','전체'],['auc','공매'],['house','분양·임대'],['agent','중개사 매물']];
+const MSRC=[['전체','전체'],['court','경매'],['auc','공매'],['house','분양·임대'],['agent','중개사 매물']];
 const MCATS=[['전체',null],['아파트','apt'],['오피스텔','offi'],['빌라·다세대','rh'],['단독·다가구','sh'],['토지','land'],['상가·업무','nrg'],['공장·창고','indu']];
 const LKIND={아파트:'apt',오피스텔:'offi',상가:'nrg',사무실:'nrg',꼬마빌딩:'nrg',다가구:'sh',단독주택:'sh',토지:'land','공장·창고':'indu'};
 function houseCat(h){const k=(h.kind||'')+' '+(h.group||'');return /아파트|APT|민영|국민|분양주택|공공분양|신혼희망/.test(k)?'apt':/오피스텔/.test(k)?'offi':/도시형|다세대|연립/.test(k)?'rh':/토지/.test(k)?'land':/상가/.test(k)?'nrg':/임대|행복|전세/.test(k)?'apt':null}
@@ -4387,8 +4387,11 @@ const manwon=v=>v?wonKRW(v*1e4):'';
 const okCmp=i=>cheapOK(i)&&i.compare.minVsEst>-85;
 function mapPoints(){
   const pts=[];
-  if(MF.src==='전체'||MF.src==='auc') for(const i of AUC.items){ if(aucDday(i)[1]==='closed') continue;
-    pts.push({key:'a'+i.id,t:'auc',la:i.la,lo:i.lo,g2:(i.sido||'')+' '+(i.sgg||''),approx:i.geo==='d',cat:i.cat,sido:i.sido,href:'#auc-'+i.id,title:i.title,text:i.title+' '+i.addr+' '+(i.org||''),
+  // 법원경매는 전체 목록을 받아야 지도에 다 찍힌다
+  if((MF.src==='전체'||MF.src==='court')&&!COURT.loaded)AFTER.push(loadCourt);
+  if(MF.src==='전체'||MF.src==='auc'||MF.src==='court') for(const i of AUC.items){ if(aucDday(i)[1]==='closed') continue;
+    const tt=i.src==='court'?'court':'auc'; if(MF.src!=='전체'&&MF.src!==tt) continue;
+    pts.push({key:'a'+i.id,t:tt,la:i.la,lo:i.lo,g2:(i.sido||'')+' '+(i.sgg||''),approx:i.geo==='d',cat:i.cat,sido:i.sido,href:'#auc-'+i.id,title:i.title,text:i.title+' '+i.addr+' '+(i.org||''),
       line:`${esc(i.sido||'')} · ${esc((i.usage||'').split(' > ').pop())}`,price:wonKRW(i.minp),dday:aucDday(i),
       badge:okCmp(i)&&i.compare.minVsEst<0?`시세보다 ${Math.abs(i.compare.minVsEst).toFixed(0)}% 낮음`:'',cheap:!!(okCmp(i)&&i.compare.minVsEst<=-30),sort:okCmp(i)?i.compare.minVsEst:99});}
   if(MF.src==='전체'||MF.src==='house') for(const h of HOUSING.items){ const dd=hDday(h); if(dd[1]==='closed') continue;
@@ -4400,7 +4403,7 @@ function mapPoints(){
   const {sidos,words}=splitRegionQuery(MF.q);
   const cat=MCATS.find(c=>c[0]===MF.cat)?.[1];
   if(MF.fav&&AUTH.session) return pts.filter(p=>FAV.set.has(favKey(FKIND[p.t],p.key.slice(1))));
-  return pts.filter(p=>(!cat||p.cat===cat)&&(MF.sido==='전체'||p.sido===MF.sido)&&(!sidos||sidos.includes(p.sido))&&(!MF.cheap||p.t!=='auc'||p.cheap)&&(!MF.loss||p.t!=='agent'||p.loss)&&(!words.length||textHit(p.text,words)));
+  return pts.filter(p=>(!cat||p.cat===cat)&&(MF.sido==='전체'||p.sido===MF.sido)&&(!sidos||sidos.includes(p.sido))&&(!MF.cheap||(p.t!=='auc'&&p.t!=='court')||p.cheap)&&(!MF.loss||p.t!=='agent'||p.loss)&&(!words.length||textHit(p.text,words)));
 }
 const KMAP={map:null,clusterer:null,markers:new Map(),overlay:null,ready:false,failed:false,loading:null,pts:[]};
 function ensureKakao(){
@@ -4418,15 +4421,15 @@ function ensureKakao(){
   }).then(ok=>{if(!ok)KMAP.failed=true;return ok});
   return KMAP.loading;
 }
-const PIN_COLOR={auc:'#ff6b3d',house:'#12a26a',agent:'#3366ff'};
+const PIN_COLOR={court:'#7a4dff',auc:'#ff6b3d',house:'#12a26a',agent:'#3366ff'};
 function pinImage(t,sel){
   const c=PIN_COLOR[t]||'#3366ff', r=sel?13:9, s=r*2+6;
   const svg=`<svg xmlns="http://www.w3.org/2000/svg" width="${s}" height="${s}"><circle cx="${s/2}" cy="${s/2}" r="${r}" fill="${c}" stroke="#fff" stroke-width="3"/></svg>`;
   return new kakao.maps.MarkerImage('data:image/svg+xml;charset=utf-8,'+encodeURIComponent(svg),new kakao.maps.Size(s,s),{offset:new kakao.maps.Point(s/2,s/2)});
 }
-const FKIND={auc:'auction',house:'house',agent:'listing'};
+const FKIND={court:'auction',auc:'auction',house:'house',agent:'listing'};
 const mitemHtml=p=>`<a class="mitem ${p.key===MF.sel?'sel':''}" href="${p.href}" data-mkey="${esc(p.key)}">
-      <span class="mtop">${AUTH.session&&sb?`<span style="margin-left:auto;order:9">${heartBtn(FKIND[p.t],p.key.slice(1),p.title)}</span>`:''}<span class="mdot ${p.t}"></span><span class="note">${p.t==='auc'?'공매':p.t==='house'?'분양·임대':'중개사 매물'}</span>${p.dday?`<span class="dday ${p.dday[1]}">${esc(p.dday[0])}</span>`:''}${p.approx?'<span class="note" title="번지를 찾지 못해 동 중심에 표시">· 위치 대략</span>':''}</span>
+      <span class="mtop">${AUTH.session&&sb?`<span style="margin-left:auto;order:9">${heartBtn(FKIND[p.t],p.key.slice(1),p.title)}</span>`:''}<span class="mdot ${p.t}"></span><span class="note">${p.t==='court'?'경매':p.t==='auc'?'공매':p.t==='house'?'분양·임대':'중개사 매물'}</span>${p.dday?`<span class="dday ${p.dday[1]}">${esc(p.dday[0])}</span>`:''}${p.approx?'<span class="note" title="번지를 찾지 못해 동 중심에 표시">· 위치 대략</span>':''}</span>
       <span class="mt">${esc(p.title)}</span><span class="note">${p.line}</span>
       <span class="mp"><b class="num">${esc(p.price||'')}</b>${p.badge?`<span class="mbadge ${p.t}">${esc(p.badge)}</span>`:''}</span></a>`;
 function mapListHtml(rows,total,noXY=[]){
@@ -4453,10 +4456,10 @@ function refreshMapList(){
 function viewMap(){
   const pts=mapPoints(); KMAP.pts=pts;
   const noXY=pts.filter(p=>!p.la).length, hasKey=!!(CFG.kakaoJsKey||'').trim();
-  const counts={auc:0,house:0,agent:0}; {const s=MF.src;MF.src='전체';mapPoints().forEach(p=>counts[p.t]++);MF.src=s}
+  const counts={court:0,auc:0,house:0,agent:0}; {const s=MF.src;MF.src='전체';mapPoints().forEach(p=>counts[p.t]++);MF.src=s}
   AFTER.push(initMap);
   return `<section class="block" style="margin-top:28px">
-    <div class="sec-head"><div><div class="eyebrow">매물 검색</div><h2>지도로 보는 공매·분양·매물</h2></div></div>
+    <div class="sec-head"><div><div class="eyebrow">매물 검색</div><h2>지도로 보는 경매·공매·분양·매물</h2></div></div>
     <form class="mbar" id="mfForm">
       <div class="tabs" style="margin:0">${MSRC.map(([k,l])=>`<button type="button" aria-pressed="${k===MF.src}" data-msrc="${k}">${k!=='전체'?`<span class="mdot ${k}"></span>`:''}${l}${k!=='전체'?` <span class="num" style="opacity:.6">${counts[k].toLocaleString()}</span>`:''}</button>`).join('')}</div>
       <div class="msearch"><input id="mfQ" value="${esc(MF.q)}" placeholder="지역·단지명 검색 (예: 수성구, 범어동)" autocomplete="off" aria-label="지역·단지명 검색">
@@ -4464,12 +4467,12 @@ function viewMap(){
         <button class="btn primary" type="submit">검색</button></div>
     </form>
     <div class="tabs mcats">${MCATS.map(([k])=>`<button type="button" aria-pressed="${k===MF.cat}" data-mcat="${k}">${k}</button>`).join('')}
-      <button type="button" aria-pressed="${MF.cheap}" data-mcheap style="margin-left:auto">시세보다 30%↓ 공매</button><button type="button" aria-pressed="${MF.loss}" data-mloss>직전 거래가보다 싼 매물</button>${AUTH.session&&sb?`<button type="button" aria-pressed="${!!MF.fav}" data-mfav>♥ 북마크만</button>`:''}</div>
+      <button type="button" aria-pressed="${MF.cheap}" data-mcheap style="margin-left:auto">시세보다 30%↓ 경공매</button><button type="button" aria-pressed="${MF.loss}" data-mloss>직전 거래가보다 싼 매물</button>${AUTH.session&&sb?`<button type="button" aria-pressed="${!!MF.fav}" data-mfav>♥ 북마크만</button>`:''}</div>
     <div class="mwrap">
       <div class="mmap" id="kmap">${KMAP.map?'':hasKey?'<div class="note" style="padding:20px">지도를 불러오는 중…</div>':`<div class="mnokey"><b>지도 키가 아직 없어요</b><span class="note">config.js에 카카오 지도 키(kakaoJsKey)를 넣으면 여기에 지도가 보여요. 오른쪽 목록은 지금도 쓸 수 있어요.</span></div>`}</div>
       <div class="mlist" id="mlist">${mapListHtml(pts.slice().sort((a,b)=>a.sort-b.sort),pts.length)}</div>
     </div>
-    <p class="note"><span class="mdot auc"></span>공매(온비드) <span class="mdot house" style="margin-left:8px"></span>분양·임대(청약홈·LH) <span class="mdot agent" style="margin-left:8px"></span>중개사 매물 · 위치는 주소로 찾은 대략적인 지점이에요${noXY?` · 위치를 못 찾은 ${noXY.toLocaleString()}건은 목록에만 있어요`:''}. 중개사 매물은 등록 심사를 거친 개업공인중개사가 올립니다.</p>
+    <p class="note"><span class="mdot court"></span>경매(법원) <span class="mdot auc" style="margin-left:8px"></span>공매(온비드) <span class="mdot house" style="margin-left:8px"></span>분양·임대(청약홈·LH) <span class="mdot agent" style="margin-left:8px"></span>중개사 매물 · 위치는 주소로 찾은 대략적인 지점이에요${noXY?` · 위치를 못 찾은 ${noXY.toLocaleString()}건은 목록에만 있어요`:''}. 중개사 매물은 등록 심사를 거친 개업공인중개사가 올립니다.</p>
   </section>`;
 }
 /* 지도 그리기: 수천 개 점을 한꺼번에 올리면 느려지므로
@@ -4550,7 +4553,7 @@ async function initMap(){
   const map=new kakao.maps.Map(el,{center,level:MF.level||(innerWidth<860?13:12),maxLevel:13});
   map.addControl(new kakao.maps.ZoomControl(),kakao.maps.ControlPosition.RIGHT);
   KMAP.map=map; KMAP.el=el; KMAP.layer=[]; KMAP.overlay=null;
-  KMAP.imgs=KMAP.imgs||{auc:pinImage('auc'),house:pinImage('house'),agent:pinImage('agent')};
+  KMAP.imgs=KMAP.imgs||{court:pinImage('court'),auc:pinImage('auc'),house:pinImage('house'),agent:pinImage('agent')};
   KMAP.ready=true;
   if(MF.fit||(!MF.center&&(MF.sido!=='전체'||MF.q))){MF.fit=false;fitPoints()}
   let t=null;
@@ -4588,7 +4591,7 @@ document.addEventListener('click',e=>{
   const t=e.target;
   const s=t.closest('[data-msrc]'); if(s){MF.src=s.dataset.msrc;mapRefilter(false);return}
   const c=t.closest('[data-mcat]'); if(c){MF.cat=c.dataset.mcat;mapRefilter(false);return}
-  if(t.closest('[data-mcheap]')){MF.cheap=!MF.cheap;if(MF.cheap&&MF.src==='agent')MF.src='auc';mapRefilter(false);return}
+  if(t.closest('[data-mcheap]')){MF.cheap=!MF.cheap;if(MF.cheap&&MF.src==='agent')MF.src='전체';mapRefilter(false);return}
   if(t.closest('[data-mfav]')){MF.fav=!MF.fav;mapRefilter();return}
   if(t.closest('[data-mloss]')){MF.loss=!MF.loss;if(MF.loss&&MF.src!=='agent')MF.src='agent';mapRefilter(false);return}
   if(t.closest('[data-noxy]')){MF.noxy=!MF.noxy;refreshMapList();return}
