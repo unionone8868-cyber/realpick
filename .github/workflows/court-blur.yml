@@ -3,10 +3,11 @@ on:
   workflow_dispatch:
     inputs:
       dry: { description: '시험 실행(저장 안 함)', required: false, default: '' }
-      limit: { description: '처리할 물건 수', required: false, default: '450' }
+      limit: { description: '처리할 물건 수', required: false, default: '300' }
   schedule:
     - cron: '41 23 * * *'   # 08:41 (한국 시간)
-    - cron: '41 4 * * *'    # 13:41
+    - cron: '41 3 * * *'    # 12:41
+    - cron: '41 7 * * *'    # 16:41
     - cron: '41 14 * * *'   # 23:41
 permissions:
   contents: read
@@ -15,7 +16,7 @@ concurrency: { group: court-blur, cancel-in-progress: false }
 jobs:
   blur:
     runs-on: ubuntu-latest
-    timeout-minutes: 100
+    timeout-minutes: 120
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -24,4 +25,4 @@ jobs:
       - run: python scripts/court_blur.py
         env:
           BLUR_DRY: ${{ inputs.dry }}
-          BLUR_LIMIT: ${{ inputs.limit || '450' }}
+          BLUR_LIMIT: ${{ inputs.limit || '300' }}

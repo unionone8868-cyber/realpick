@@ -3,7 +3,8 @@
 # - 첫 사진은 얼굴·번호판을 모자이크한 작은 썸네일(t.webp)로 보관하고,
 #   모든 사진의 가릴 위치는 boxes.json 으로 보관한다 (상세 화면이 사진을 보여주기 전에 이 위치를 가린다).
 # - 원본 사진은 저장하지 않는다. 매각이 끝난 물건의 파일은 지운다.
-# - 홈에 나오는 물건 → 매각기일이 가까운 순으로, 한 번에 LIMIT 건까지만 처리한다. 요청 사이 2.5~3.5초 쉬고, 차단 신호가 오면 멈춘다.
+# - 홈에 나오는 물건 → 매각기일이 가까운 순으로, 한 번에 LIMIT 건까지만 처리한다.
+#   법원 사이트는 상세 조회가 짧은 시간에 몰리면 막으므로 요청 사이 7~9초 쉬고, 차단 신호가 오면 그때까지 한 것을 저장하고 멈춘다.
 import base64, io, json, os, random, re, sys, time
 import cv2, numpy as np, requests
 from PIL import Image
@@ -83,6 +84,8 @@ def mosaic(img, boxes):
     return out
 
 # ---------- 법원경매정보 ----------
+class Blocked(Exception): pass
+GAP = float(os.environ.get("BLUR_GAP", "7"))
 S = requests.Session(); S.headers.update({"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"})
 def warm():
     S.get(B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00", timeout=30)
@@ -92,7 +95,7 @@ def pictures(cid):
                headers={"Content-Type": "application/json;charset=UTF-8", "Accept": "application/json", "Origin": B, "Referer": B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ15BM01.xml&pgjId=15BM01", "submissionid": "mf_wfm_mainFrame_sbm_selectGdsDtlSrchDtlInfo", "sc-userid": "SYSTEM"})
     if r.status_code != 200: raise RuntimeError("court %d" % r.status_code)
     j = r.json(); d = (j.get("data") or {})
-    if d.get("ipcheck") is False: raise SystemExit("차단 신호 → 멈춤")
+    if d.get("ipcheck") is False: raise Blocked()
     L = [p for p in ((d.get("dma_result") or {}).get("csPicLst") or []) if p.get("picFile")]
     rank = lambda c: ORDER.index(c) if c in ORDER else 99
     # court-photos 서버와 같은 순서 (종류 순서 → 번호 순서)
@@ -138,12 +141,13 @@ def main():
     def save_index():
         store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(done), "ids": done}, separators=(",", ":")).encode())}]})
     for cid in todo:
-        time.sleep(2.5 + random.random())
+        time.sleep(GAP + random.random() * 2)
         try:
             try: pics = pictures(cid)
             except requests.exceptions.ConnectionError:   # 법원 서버가 쉬는 연결을 끊은 경우: 새 연결로 한 번 더
                 time.sleep(2); S.close(); warm(); pics = pictures(cid)
-        except SystemExit: raise
+        except Blocked:
+            print("차단 신호 → 지금까지", n, "건 저장하고 멈춤"); break
         except Exception as e:
             nfail += 1; print("실패", cid, str(e)[:80])
             if nfail >= 8: print("실패가 많아 멈춤"); break
