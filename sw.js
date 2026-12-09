@@ -1,21 +1,32 @@
 /* 리얼픽 서비스워커
  * - 데이터(JSON)는 저장본을 바로 보여주고 뒤에서 새로 받아요(빠른 첫 화면). 화면(HTML)은 1.5초 안에 오면 새 것, 늦으면 저장본.
  * - 아이콘처럼 잘 안 바뀌는 파일만 먼저 저장본을 써요.
- * - 로그인·AI·서버 기능(Supabase)은 절대 저장하지 않아요.
+ * - 로그인·AI·서버 기능(Supabase)은 절대 저장하지 않아요. 예외: 법원경매 가림 썸네일(공개 보관함의 t.webp)은 저장해 두고 바로 보여줘요.
  */
-const VERSION = "rp-v2";
+const VERSION = "rp-v3";
+const IMG = "rp-img-v1";   // 법원경매 가림 썸네일 (한 번 받으면 다음부터 바로)
 const SHELL = ["./", "./index.html", "./config.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./offline.html"];
 
 self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== IMG).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const req = e.request;
   if (req.method !== "GET") return;
   const url = new URL(req.url);
+  if (url.origin.endsWith(".supabase.co") && url.pathname.includes("/storage/v1/object/public/court-photos/") && url.pathname.endsWith("/t.webp")) {
+    e.respondWith(caches.open(IMG).then(async (c) => {
+      const hit = await c.match(req.url); if (hit) return hit;
+      // 정상(200)인 것만 저장한다: 아직 처리 전(없음)인 사진을 저장해 버리면 나중에 처리돼도 안 보이므로
+      const res = await fetch(req.url, { mode: "cors", credentials: "omit" }).catch(() => fetch(req));
+      if (res.ok) { c.put(req.url, res.clone()); c.keys().then((ks) => { if (ks.length > 600) ks.slice(0, ks.length - 500).forEach((k) => c.delete(k)); }); }
+      return res;
+    }));
+    return;
+  }
   if (url.origin !== location.origin) return;            // Supabase·지도·사진 등 외부 요청은 손대지 않음
   const isPage = req.mode === "navigate";
   const isData = url.pathname.endsWith(".json") || url.pathname.endsWith("config.js") || url.pathname.endsWith("index.html") || isPage;
