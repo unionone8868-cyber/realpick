@@ -88,8 +88,20 @@ export function courtCat(c) {
   if (/공장|창고/.test(u) && !/용지/.test(u)) return "indu";
   if (c.uc?.[0] === "10000" || LAND_JIMOK[u.trim()]) return "land";
   if (/근린|상가|사무|업무|숙박|판매|의료|교육|운동|위락|오피스텔/.test(u)) return "nrg";
+  // 용도가 '기타'로만 온 물건: 용도 코드(중분류)와 물건 이름·건물 내역으로 다시 판단한다
+  const mcl = String(c.uc?.[1] || ""), t = `${c.title || ""} ${c.struct || ""}`;
+  if (mcl === "20100") {
+    if (/아파트/.test(t)) return "apt";
+    if (/오피스텔/.test(t)) return "offi";
+    if (/다세대|연립|빌라|맨션|\d+호/.test(t)) return "rh";
+    return "sh";
+  }
+  if (mcl === "21100" || mcl === "23100") return /오피스텔/.test(t) ? "offi" : "nrg";
+  if (mcl === "22100") return /공장|창고/.test(t) ? "indu" : "nrg";
   return null;
 }
+// 자동차·중기·권리 등 부동산이 아닌 물건은 리얼픽에 올리지 않는다
+export const courtIsRealty = (c) => !(c.uc?.[0] === "30000" || c.uc?.[0] === "40000" || /자동차|중기|선박|항공기/.test(String(c.usage || "")));
 // 법원경매 목록의 면적(maxArea)은 물건에 따라 대지 전체 면적·한 층 면적이 섞여 들어온다.
 // 건물은 건물 내역(struct)에 적힌 ㎡ 값으로 다시 잡는다: 호수가 있는 집합건물은 전유면적 하나, 단독·건물 한 동은 층별 면적의 합.
 export function courtBldArea(c) {
@@ -101,7 +113,7 @@ export function courtBldArea(c) {
 }
 export function courtToItems(court, nowDigits = nowKstDigits()) {
   const today = `${nowDigits.slice(0, 4)}-${nowDigits.slice(4, 6)}-${nowDigits.slice(6, 8)}`;
-  return (court?.items || []).filter(c => c.saleDate && c.saleDate >= today).map(c => {
+  return (court?.items || []).filter(c => c.saleDate && c.saleDate >= today && courtIsRealty(c)).map(c => {
     const cat = courtCat(c), land = c.uc?.[0] === "10000";
     return {
       id: c.id, src: "court", title: c.unit && !String(c.title || "").replace(/\s/g, "").includes(String(c.unit).replace(/\s/g, "")) ? `${c.title} ${c.unit}` : (c.title || ""), addr: c.addr || "", sido: c.sido || "", sgg: c.sgg || "", emd: c.emd || "",
