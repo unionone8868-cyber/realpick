@@ -90,6 +90,15 @@ export function courtCat(c) {
   if (/근린|상가|사무|업무|숙박|판매|의료|교육|운동|위락|오피스텔/.test(u)) return "nrg";
   return null;
 }
+// 법원경매 목록의 면적(maxArea)은 물건에 따라 대지 전체 면적·한 층 면적이 섞여 들어온다.
+// 건물은 건물 내역(struct)에 적힌 ㎡ 값으로 다시 잡는다: 호수가 있는 집합건물은 전유면적 하나, 단독·건물 한 동은 층별 면적의 합.
+export function courtBldArea(c) {
+  const t = String(c.struct || "");
+  const nums = [...t.matchAll(/([\d,]+(?:\.\d+)?)\s*㎡/g)].map(m => +m[1].replace(/,/g, "")).filter(v => v > 0 && v < 100000);
+  if (!nums.length) return c.area || null;
+  if (c.unit || /\d+호/.test(String(c.title || "")) || nums.length === 1) return Math.round(nums[0] * 100) / 100;
+  return Math.round(nums.reduce((a, b) => a + b, 0) * 100) / 100;
+}
 export function courtToItems(court, nowDigits = nowKstDigits()) {
   const today = `${nowDigits.slice(0, 4)}-${nowDigits.slice(4, 6)}-${nowDigits.slice(6, 8)}`;
   return (court?.items || []).filter(c => c.saleDate && c.saleDate >= today).map(c => {
@@ -98,7 +107,7 @@ export function courtToItems(court, nowDigits = nowKstDigits()) {
       id: c.id, src: "court", title: c.unit && !String(c.title || "").replace(/\s/g, "").includes(String(c.unit).replace(/\s/g, "")) ? `${c.title} ${c.unit}` : (c.title || ""), addr: c.addr || "", sido: c.sido || "", sgg: c.sgg || "", emd: c.emd || "",
       sggCd: c.sggCd || null, pnu: null, usage: `${land ? "토지" : "건물"} > ${c.usage || ""}`, cat, jimok: LAND_JIMOK[String(c.jimok || c.usage || "").trim()] || null,
       share: /지분/.test(`${c.title} ${c.struct || ""}`), bundle: false,
-      landArea: cat === "land" ? c.area : null, bldArea: cat === "land" ? null : c.area,
+      landArea: cat === "land" ? c.area : null, bldArea: cat === "land" ? null : courtBldArea(c),
       apsl: c.apsl, minp: c.minp, ratio: c.ratio, fails: c.fails || 0,
       prpt: "법원경매", org: [c.court, c.dept].filter(Boolean).join(" "), method: "매각", status: "입찰준비중",
       bidStart: `${c.saleDate} ${c.saleTime || "10:00"}`, bidEnd: `${c.saleDate} ${c.saleTime || "10:00"}`, rounds: null, link: null,
