@@ -383,9 +383,24 @@ export function compareItem(item, deals) {
     if (k) tries.push([`같은 시군구 같은 용도(${k})`, deals.filter(d => sameUse(d) && within(d, .5, 2)), 5]);
     tries.push(["같은 시군구", deals.filter(d => within(d, .3, 3)), 5]);
   }
+  // 마지막 기준: 거래가 적어도(1~2건) '참고용'으로 시세를 잡는다. 감정가를 절반 이상 섞어 한두 건에 휘둘리지 않게 한다
+  const LOW = true;
+  if (item.cat === "apt" || item.cat === "offi" || item.cat === "rh") {
+    const names = [...new Set(deals.map(d => d[3]).filter(n => n && n.length >= 2 && item.title.includes(n)))];
+    if (names.length) tries.push(["같은 단지", deals.filter(d => names.includes(d[3]) && within(d, .5, 2)), 1, LOW]);
+    tries.push(["같은 동 비슷한 면적", dong.filter(d => within(d, .6, 1.6)), 1, LOW]);
+    tries.push(["같은 시군구 비슷한 면적", deals.filter(d => within(d, .7, 1.4)), 2, LOW]);
+  } else if (item.cat === "land") {
+    if (item.jimok) tries.push([`같은 동 같은 지목(${item.jimok})`, dong.filter(d => d[3] === item.jimok && within(d, .1, 10)), 1, LOW]);
+    tries.push(["같은 동 토지", dong.filter(d => within(d, .1, 10)), 1, LOW]);
+    if (item.jimok) tries.push([`같은 시군구 같은 지목(${item.jimok})`, deals.filter(d => d[3] === item.jimok && within(d, .1, 10)), 2, LOW]);
+  } else {
+    tries.push(["같은 동", dong.filter(d => within(d, .2, 5)), 1, LOW]);
+    tries.push(["같은 시군구", deals.filter(d => within(d, .2, 5)), 2, LOW]);
+  }
   // 표본이 충분한 기준부터 차례로 계산하되, 감정가와 3배 넘게 차이 나면(면적·용도가 안 맞는 경우가 대부분) 다음 기준으로 넘어간다
   let sawOdd = false;
-  for (const [basis, list, min] of tries) {
+  for (const [basis, list, min, low] of tries) {
     if (list.length < min) continue;
     const per = list.map(d => d[2] * 10000 / d[1]);
     let perM2 = trimmedMedian(per), floorAdj = null;
@@ -410,16 +425,17 @@ export function compareItem(item, deals) {
     let est = compEst, mix = 0;
     if (spread >= 2 || list.length < 3) {
       mix = Math.min(0.6, (spread >= 4 ? 0.6 : spread >= 3 ? 0.5 : spread >= 2 ? 0.35 : 0.25)) * (/신탁/.test(item.org || "") ? 0.5 : 1);
-      est = Math.round(Math.exp((1 - mix) * Math.log(compEst) + mix * Math.log(ap)));
     }
+    if (low) mix = Math.max(mix, 0.5);
+    if (mix) est = Math.round(Math.exp((1 - mix) * Math.log(compEst) + mix * Math.log(ap)));
     const recent = [...list].sort((a, b) => b[4].localeCompare(a[4])).slice(0, 5)
       .map(d => ({ dong: d[0], area: d[1], amount: d[2] * 10000, tag: d[3] || null, date: d[4], ...(d[5] != null ? { floor: d[5] } : {}) }));
     return {
-      basis: `${basis}${floorAdj ? ` · ${FLOOR_NAME[fc]} 보정 ×${floorAdj}` : ""} · 최근 ${MONTHS}개월 ${list.length}건${bundleOk ? " · 묶음 물건 전체 면적 기준" : ""}${item.unitArea && area === item.unitArea ? " · 건축물대장 전유면적" : ""}`, count: list.length,
+      basis: `${low ? "참고용(거래 적음) · " : ""}${basis}${floorAdj ? ` · ${FLOOR_NAME[fc]} 보정 ×${floorAdj}` : ""} · 최근 ${MONTHS}개월 ${list.length}건${bundleOk ? " · 묶음 물건 전체 면적 기준" : ""}${item.unitArea && area === item.unitArea ? " · 건축물대장 전유면적" : ""}`, count: list.length,
       perM2: Math.round(perM2), est, area, compEst, spread: Math.round(spread * 10) / 10, ...(mix ? { mix: Math.round(mix * 100) } : {}),
       minVsEst: Math.round((item.minp / est - 1) * 1000) / 10,
       apslVsEst: item.apsl ? Math.round((item.apsl / compEst - 1) * 1000) / 10 : null,
-      ...(bundleOk ? { bundle: 1 } : {}),
+      ...(bundleOk ? { bundle: 1 } : {}), ...(low ? { low: 1 } : {}),
       samples: recent
     };
   }
