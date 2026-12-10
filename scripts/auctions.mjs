@@ -444,6 +444,32 @@ export function compareItem(item, deals) {
   return { skip: "비교할 만한 최근 실거래가 부족해요" };
 }
 
+/* 법원경매 시군구 코드 → 실거래가(국토부) 코드
+   - 법원경매정보의 시군구 코드는 실거래가 코드와 다른 곳이 많다 (예: 서울 금천구 11540↔11545, 인천 부평구 28240↔28237).
+     그래서 이름으로 코드표를 먼저 찾고, 코드표에 없는 새 구(화성시 만세구 등)만 법원 코드를 쓴다.
+   - 2026-07-01 광주광역시·전라남도가 전남광주통합특별시(12)로 바뀌었고, 실거래가 API는 지난 달 자료까지 새 코드(12xxx)로만 준다. */
+const GJ_JN = {
+  "광주 동구": "12210", "광주 서구": "12240", "광주 남구": "12270", "광주 북구": "12300", "광주 광산구": "12330",
+  "전남 목포시": "12110", "전남 여수시": "12130", "전남 순천시": "12150", "전남 나주시": "12170", "전남 광양시": "12190",
+  "전남 담양군": "12710", "전남 곡성군": "12720", "전남 구례군": "12730", "전남 고흥군": "12740", "전남 보성군": "12750",
+  "전남 화순군": "12760", "전남 장흥군": "12770", "전남 강진군": "12780", "전남 해남군": "12790", "전남 영암군": "12800",
+  "전남 무안군": "12810", "전남 함평군": "12820", "전남 영광군": "12830", "전남 장성군": "12840", "전남 완도군": "12850",
+  "전남 진도군": "12860", "전남 신안군": "12870",
+};
+const GJ_GU = new Set(["동구", "서구", "남구", "북구", "광산구"]);
+export function courtLawd(it, sgg) {
+  const sido = it.sido || "", name = (it.sgg || "").trim(), court = /^\d{5}$/.test(it.sggCd || "") ? it.sggCd : null;
+  if (sido === "광주" || sido === "전남" || /^(29|46|12)/.test(court || "")) {
+    const k = GJ_GU.has(name) && (sido === "광주" || /^(29|12[23])/.test(court || "")) ? `광주 ${name}` : `전남 ${name}`;
+    if (GJ_JN[k]) return GJ_JN[k];
+    if (court?.startsWith("12")) return court;
+  }
+  const exact = sgg[`${sido} ${name}`];
+  if (exact) return exact;
+  if (court && name.includes(" ")) return court;           // 코드표에 없는 새 일반구 (화성시 만세구 등)
+  return sgg[`${sido} ${name.split(" ")[0]}`] || court || null;
+}
+
 /* ───────── 실행 ───────── */
 export async function buildAuctions(key, { readJson, writeJson, nowKST, log = console.log }) {
   key = normKey(key);
@@ -451,10 +477,12 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   const { rows, errors } = await fetchOnbidRows(key, log);
   if (!rows.length) throw new Error("온비드 응답이 비었어요. " + (errors[0] || "활용신청 승인 여부를 확인하세요."));
   const items = toAuctionItems(rows, sgg);
+  // 광주·전남 공매 물건도 새 코드(12xxx)로 실거래가를 찾는다
+  for (const it of items) if (/^(29|46)/.test(it.sggCd || "")) it.sggCd = courtLawd(it, sgg);
   log(`  온비드: 회차 ${rows.length}행 → 진행 중 물건 ${items.length}건${errors.length ? ` (오류 ${errors.length}건: ${errors[0]})` : ""}`);
   // 법원경매 물건도 같은 방법으로 시세를 비교한다 (파일은 따로 저장)
   let courtN = 0;
-  try { const ci = courtToItems(await readJson("court-auctions.json", null)); courtN = ci.length; items.push(...ci); log(`  법원경매: 물건 ${ci.length}건 합침`); } catch (e) { log("  법원경매 합치기 실패: " + e.message); }
+  try { const ci = courtToItems(await readJson("court-auctions.json", null)); for (const it of ci) it.sggCd = courtLawd(it, sgg); courtN = ci.length; items.push(...ci); log(`  법원경매: 물건 ${ci.length}건 합침`); } catch (e) { log("  법원경매 합치기 실패: " + e.message); }
   const onbidOnly = () => items.filter(it => it.src !== "court");
 
   // 실거래가 캐시: 지난달 이전 자료는 거의 바뀌지 않으므로 한 번 받으면 재사용
