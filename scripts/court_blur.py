@@ -3,7 +3,7 @@
 # - 첫 사진은 얼굴·번호판을 모자이크한 작은 썸네일(t.webp)로 보관하고,
 #   모든 사진의 가릴 위치는 boxes.json 으로 보관한다 (상세 화면이 사진을 보여주기 전에 이 위치를 가린다).
 # - 원본 사진은 저장하지 않는다. 매각이 끝난 물건의 파일은 지운다.
-# - 홈에 나오는 물건 → 매각기일이 가까운 순으로, 한 번에 LIMIT 건까지만 처리한다.
+# - 홈에 나오는 물건 → 매각까지 3~10일 남은 물건(주거용 먼저) 순으로, 한 번에 LIMIT 건까지만 처리한다.
 #   법원 사이트는 상세 조회가 짧은 시간에 몰리면 막으므로 요청 사이 7~9초 쉬고, 차단 신호가 오면 그때까지 한 것을 저장하고 멈춘다.
 import base64, io, json, os, random, re, sys, time
 import cv2, numpy as np, requests
@@ -153,7 +153,19 @@ def main():
     rts = {k: v for k, v in rts.items() if v and v[0] >= cut}
     try: home = [i["id"] for i in json.load(open("court-home.json"))["items"]]
     except Exception: home = []
-    order = [k for k in home if k in live] + [i["id"] for i in sorted(live.values(), key=lambda i: i.get("bidEnd") or "")]
+    # 처리 순서: 홈 물건 → 매각까지 3~10일 남은 주거용 → 3~10일 남은 기타 → 10일 넘게 남은 주거용 → 그 밖 → 1~2일 남은 물건
+    #   (곧 매각돼 사라질 물건보다 오래 화면에 걸릴 물건을 먼저 처리해야, 같은 처리량으로 사진이 보이는 물건이 많아진다)
+    today = time.gmtime(time.time() + 9 * 3600)
+    t0 = time.mktime(time.strptime(time.strftime("%Y-%m-%d", today), "%Y-%m-%d"))
+    def days(i):
+        try: return (time.mktime(time.strptime((i.get("bidEnd") or "")[:10], "%Y-%m-%d")) - t0) / 86400
+        except Exception: return 99
+    def rank(i):
+        d, res = days(i), i.get("cat") in ("apt", "rh", "offi", "sh")
+        if 3 <= d <= 10: return 0 if res else 1
+        if d > 10: return 2 if res else 3
+        return 4
+    order = [k for k in home if k in live] + [i["id"] for i in sorted(live.values(), key=lambda i: (rank(i), i.get("bidEnd") or ""))]
     todo, seen = [], set()
     for k in order:
         if k not in seen and k not in done: seen.add(k); todo.append(k)

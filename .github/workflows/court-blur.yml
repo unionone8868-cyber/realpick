@@ -5,10 +5,13 @@ on:
       dry: { description: '시험 실행(저장 안 함)', required: false, default: '' }
       limit: { description: '처리할 물건 수', required: false, default: '300' }
   schedule:
-    - cron: '41 23 * * *'   # 08:41 (한국 시간)
-    - cron: '41 3 * * *'    # 12:41
-    - cron: '41 7 * * *'    # 16:41
-    - cron: '41 14 * * *'   # 23:41
+    # 하루 6번 (한국 시간 08:41 · 11:41 · 14:41 · 17:41 · 21:41 · 23:41). 한 컴퓨터에서 요청 간격(7~9초)은 그대로
+    - cron: '41 23 * * *'
+    - cron: '41 2 * * *'
+    - cron: '41 5 * * *'
+    - cron: '41 8 * * *'
+    - cron: '41 12 * * *'
+    - cron: '41 14 * * *'
 permissions:
   contents: read
   id-token: write   # 보관함 서버(court-store)가 이 작업임을 확인하는 GitHub 서명 토큰
