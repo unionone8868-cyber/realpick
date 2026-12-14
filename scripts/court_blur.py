@@ -101,7 +101,23 @@ def pictures(cid):
     rank = lambda c: ORDER.index(c) if c in ORDER else 99
     # court-photos 서버와 같은 순서 (종류 순서 → 번호 순서)
     L.sort(key=lambda p: (rank(p.get("cortAuctnPicDvsCd")), int(p.get("cortAuctnPicSeq") or 0)))
-    return [(p["picFile"], p.get("cortAuctnPicDvsCd")) for p in L[:MAXPIC]]
+    return [(p["picFile"], p.get("cortAuctnPicDvsCd")) for p in L[:MAXPIC]], rights((d.get("dma_result") or {}))
+
+# ---------- 권리 표시 (예상 낙찰가 검증용) ----------
+# 매각물건명세서 요약에서 '있다/없다'만 짧은 기호로 남긴다. 글 자체·사람 이름은 저장하지 않는다.
+EMPTY_RE = re.compile(r"^[\s\-–—.·]*(해당\s*사항\s*없음|해당\s*없음|없\s*음|무|-)?[\s\-–—.·]*$")
+KW = [("lien", r"유치권"), ("sup", r"법정지상권"), ("share", r"지분"), ("farm", r"농지취득|농취증"), ("viol", r"위반건축"),
+      ("nolandright", r"대지권\s*미등기|대지권\s*없"), ("tenant", r"대항력|선순위\s*임차|임차인"), ("sepreg", r"별도\s*등기"),
+      ("bulk", r"일괄\s*매각"), ("extra", r"제시\s*외"), ("grave", r"분묘"), ("noroad", r"맹지"), ("resale", r"재매각"), ("special", r"특별\s*매각\s*조건")]
+def rights(d):
+    g = d.get("dspslGdsDxdyInfo") or {}
+    keep, sup = g.get("ndstrcRghCtt"), g.get("sprfcExstcDts")
+    txt = " ".join(str(v or "") for v in [keep, sup, g.get("gdsSpcfcRmk"), g.get("dspslGdsRmk")])
+    f = []
+    if keep and not EMPTY_RE.match(str(keep)): f.append("keep")
+    if sup and not EMPTY_RE.match(str(sup)): f.append("supx")
+    f += [k for k, rx in KW if re.search(rx, txt)]
+    return " ".join(sorted(set(f)))
 
 # ---------- 보관함 ----------
 def oidc():
@@ -130,6 +146,11 @@ def main():
         store({"op": "del", "paths": [p for k in gone[i:i + 400] for p in (k + "/t.webp", k + "/boxes.json")]})
     for k in gone: done.pop(k, None)
     print("보관 중", len(done), "· 지운 물건", len(gone))
+    # 권리 표시는 매각이 끝나도 남겨 둔다 (낙찰 결과와 맞춰 보려고). 120일 지난 것만 지운다
+    try: rts = requests.get(PUB + "rights.json", timeout=30).json().get("ids") or {}
+    except Exception: rts = {}
+    cut = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600 - 120 * 86400))
+    rts = {k: v for k, v in rts.items() if v and v[0] >= cut}
     try: home = [i["id"] for i in json.load(open("court-home.json"))["items"]]
     except Exception: home = []
     order = [k for k in home if k in live] + [i["id"] for i in sorted(live.values(), key=lambda i: i.get("bidEnd") or "")]
@@ -140,15 +161,16 @@ def main():
     print("이번에 처리", len(todo), "/ 남은 물건", len([k for k in live if k not in done]))
     warm(); n = nb = nfail = 0; t_last = 0
     def save_index():
-        store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(done), "ids": done}, separators=(",", ":")).encode())}]})
+        store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(done), "ids": done}, separators=(",", ":")).encode())},
+                                      {"path": "rights.json", "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시(있음/없음 기호만, 이름·원문 없음). 매각 후에도 120일 보관", "ids": rts}, separators=(",", ":"), ensure_ascii=False).encode())}]})
     for cid in todo:
         wait = GAP + random.random() * 2 - (time.time() - t_last)   # 사진 처리에 걸린 시간만큼 덜 쉰다
         if wait > 0: time.sleep(wait)
         t_last = time.time()
         try:
-            try: pics = pictures(cid)
+            try: pics, rflag = pictures(cid)
             except requests.exceptions.ConnectionError:   # 법원 서버가 쉬는 연결을 끊은 경우: 새 연결로 한 번 더
-                time.sleep(2); S.close(); warm(); pics = pictures(cid)
+                time.sleep(2); S.close(); warm(); pics, rflag = pictures(cid)
         except Blocked:
             print("차단 신호 → 지금까지", n, "건 저장하고 멈춤"); break
         except Exception as e:
@@ -172,7 +194,7 @@ def main():
         files = [{"path": cid + "/boxes.json", "b64": b64(json.dumps({"v": 1, "p": P}, separators=(",", ":")).encode())}]
         if thumb: files.append({"path": cid + "/t.webp", "b64": b64(thumb)})
         store({"op": "put", "files": files})
-        done[cid] = 1 if thumb else 0; n += 1
+        done[cid] = 1 if thumb else 0; n += 1; rts[cid] = [now[:10], rflag]
         if n % 50 == 0: save_index(); print("…", n, "건 · 가린 곳", nb)
         if DRY and n >= 3:
             print("시험 예시", cid, json.dumps(P)[:300]); break
