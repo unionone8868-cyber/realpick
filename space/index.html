@@ -1019,7 +1019,10 @@ $('#wallBtn').onclick=()=>{S.high=!S.high;buildRoom();buildInterior()};
 $('#planBtn').onclick=()=>{S.showPlan=!S.showPlan;buildRoom();buildInterior()};
 const ro=new ResizeObserver(()=>{const w=view.clientWidth,h=view.clientHeight;if(!w||!h)return;R.setSize(w,h,false);cam.aspect=w/h;cam.updateProjectionMatrix();if(!ro.done){ro.done=1;setView('persp')}});ro.observe(view);
 /* 카메라 쪽 바깥벽만 낮추고 뒤쪽 벽은 천장 높이로: 공간감 */
-function faceSig(){const p=cam.position,m=.2;return(p.z>S.D+m?'b':'')+(p.z<-m?'t':'')+(p.x<-m?'l':'')+(p.x>S.W+m?'r':'')}
+// 카메라가 어느 벽 바깥에 있는지(그 벽은 낮춰 안이 보이게). 경계 근처에서 카메라가 조금만 흔들려도 벽이 올라갔다 내려갔다 튀지 않게,
+// 바깥으로 0.8m 넘게 나가야 낮추고 안쪽으로 0.8m 넘게 들어와야 다시 올린다 (그 사이에선 직전 상태 유지)
+function faceSig(){const p=cam.position,prev=S._face||'',m=.8,out={b:p.z-S.D,t:-p.z,l:-p.x,r:p.x-S.W};
+ return['b','t','l','r'].filter(k=>out[k]>m||(prev.includes(k)&&out[k]>-m)).join('')}
 let faceT=0;ctl.addEventListener('change',()=>{if(S.high||WALK.on)return;clearTimeout(faceT);faceT=setTimeout(()=>{if(faceSig()!==S._face){buildRoom()}},120)});
 /* ---------- 사진 품질로 보기: 경로 추적 렌더 ---------- */
 const PH={job:null};
@@ -1242,7 +1245,7 @@ S.planBox=null;const pb=j.plan_bbox;if(pb&&[pb.x0,pb.y0,pb.x1,pb.y1].every(v=>is
 /* ---------- 리얼픽 저장 (동의한 회원만) ---------- */
 const RPsb=window.RP&&RP.sb;let RPuser=null,PROJ=null;
 if(CFG.aiProxy){
- const trainSync=()=>{const on=!!RPuser;try{if(typeof svRefresh==='function')svRefresh()}catch(e){}$('#loginNote').hidden=on;$('#trainRow').hidden=$('#trainInfo').hidden=!on;$('#aiBtn').disabled=!on;$('#saveRow').hidden=!(on&&$('#trainOk').checked)};
+ const trainSync=()=>{const on=!!RPuser;setTimeout(()=>{try{svRefresh().catch(()=>{})}catch(e){}},0);$('#loginNote').hidden=on;$('#trainRow').hidden=$('#trainInfo').hidden=!on;$('#aiBtn').disabled=!on;$('#saveRow').hidden=!(on&&$('#trainOk').checked)};
  if(LS.get('rp_space_train')==='1')$('#trainOk').checked=true;
  $('#trainOk').onchange=()=>{LS.set('rp_space_train',$('#trainOk').checked?'1':null);trainSync()};
  if(RPsb){RPsb.auth.getSession().then(({data})=>{RPuser=data.session?data.session.user:null;trainSync()});const subA=RPsb.auth.onAuthStateChange((_e,ses)=>{try{RPuser=ses?ses.user:null;trainSync()}catch(e){}});addEventListener('pagehide',()=>{try{subA.data.subscription.unsubscribe()}catch(e){}})}else trainSync();
