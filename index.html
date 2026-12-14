@@ -3118,7 +3118,7 @@ function aucAnalyze(it){
   // 화면에는 '비슷한 물건 평균 낙찰가'와 '최저가'에 낙찰될 때도 같이 보여준다
   const sim=fair?calcRun({...CALC_DEF(),...calcPrefill(it,{fair,est},fair.mid),exit:'sell'}):null;
   if(sim){
-    const wr=winRatio(it.sido,it.cat,it.src==='court',it.fails), avgBid=Math.round(minp*wr.r/100/1e5)*1e5;
+    const wr=winRatio(it.sido,it.cat,it.src==='court',it.fails,it.sgg), avgBid=Math.round(minp*wr.r/100/1e5)*1e5;
     const sAvg=calcRun({...CALC_DEF(),...calcPrefill(it,{fair,est},avgBid),exit:'sell'}), sMin=calcRun({...CALC_DEF(),...calcPrefill(it,{fair,est},minp),exit:'sell'});
     sim.assume_={bid:fair.mid,avgBid,ratio:wr.r,basis:wr.basis,avgProfit:sAvg.profit,avgRoi:sAvg.roi,minProfit:sMin.profit,minRoi:sMin.roi};
   }
@@ -3301,11 +3301,11 @@ async function loadAucAI(id,force){
 function paintAucReport(id){if(route()==='auc-'+id){const it=AUC.items.find(x=>x.id===id),e=$('#aucReport');if(it&&e)e.innerHTML=aucReportHtml(it)}}
 /* 비슷한 물건이 실제로 최저가의 몇 %에 낙찰됐는지 (최근 6개월, 시·도+종류 → 전국 종류 → 전체 순) */
 const WINR_C={};
-function winRatio(sido,cat,court,fails){
+function winRatio(sido,cat,court,fails,sgg){
   const d0=MKT.data;if(!d0||!d0.months)return {r:110,basis:'기본값'};
   // 법원경매: 지역·종류·유찰횟수별 '최저가 대비 낙찰가' 중간값 (2026-12 검증: 오차 중간값 12% → 8.8%)
   if(court&&d0.ratioC){const f=Math.min(+fails||0,3),cn=AUC_CATS.find(c=>c[1]&&c[1].includes(cat))?.[0]||'전체';
-    for(const [k,lab] of [[`${sido}|${cat}|${f}`,`${sido} ${cn}`],[`*|${cat}|${f}`,`전국 ${cn}`],[`*|*|${f}`,'전국 전체']]){const v=d0.ratioC[k];
+    for(const [k,lab] of [[`${sido}|${sgg}|${cat}|${f}`,`${sido} ${sgg} ${cn}`],[`${sido}|${cat}|${f}`,`${sido} ${cn}`],[`*|${cat}|${f}`,`전국 ${cn}`],[`*|*|${f}`,'전국 전체']]){const v=d0.ratioC[k];
       if(v)return {r:v[0],basis:`법원경매 ${lab} 유찰 ${f>=3?'3회 이상':f+'회'} 낙찰 ${v[1].toLocaleString()}건 중간값`}}}
   // 법원경매 물건은 법원경매 낙찰 결과가 충분하면(10건 이상) 그것으로, 아니면 온비드 결과로
   const useC=court&&Object.values(d0.monthsC||{}).reduce((n,m)=>n+Object.values(m).reduce((k,b)=>k+(b.rn||0),0),0)>=30;

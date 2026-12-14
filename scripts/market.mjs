@@ -218,10 +218,11 @@ export async function buildCourtMarket({ readJson, writeJson, nowKST, log = cons
     if (!won || !amt || !minp) continue;
     const v = amt / minp; if (v < 0.5 || v > 5) continue;
     const f = Math.min(fails || 0, 3);
-    for (const k of [`${sido}|${cat}|${f}`, `*|${cat}|${f}`, `*|*|${f}`]) (grp[k] ||= []).push(v);
+    for (const k of [`${sido}|${sgg}|${cat}|${f}`, `${sido}|${cat}|${f}`, `*|${cat}|${f}`, `*|*|${f}`]) (grp[k] ||= []).push(v);
   }
   const med = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
-  mk.ratioC = Object.fromEntries(Object.entries(grp).filter(([, a]) => a.length >= 8).map(([k, a]) => [k, [Math.round(med(a) * 1000) / 10, a.length]]));
+  // 시군구 칸은 5건 이상, 나머지는 8건 이상일 때만 쓴다 (2026-12 교차검증: 시군구 단계를 더하면 오차 중간값 7.4% → 7.0%)
+  mk.ratioC = Object.fromEntries(Object.entries(grp).filter(([k, a]) => a.length >= (k.split('|').length === 4 ? 5 : 8)).map(([k, a]) => [k, [Math.round(med(a) * 1000) / 10, a.length]]));
   mk.monthsC = monthsC; mk.recentC = recent.slice(0, 400); mk.sourceC = "대법원 법원경매정보 매각결과"; mk.updatedAtC = nowKST();
   await writeJson("market.json", mk, true);
   log(`법원경매 시장 통계: ${Object.keys(monthsC).length}개월, 최근 결과 ${recent.length}건`);
