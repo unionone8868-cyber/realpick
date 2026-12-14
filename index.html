@@ -1074,6 +1074,8 @@ html.embed body{padding-bottom:0!important}html.embed .ana{padding-top:8px}html.
 .rpt-aiop{border:1px solid var(--line);border-radius:14px;padding:12px 14px}.rpt-aiop>h3{margin:0 0 6px;font-size:15px}
 .rpt-aiop .sum{margin:0 0 8px;line-height:1.65}.rpt-aiop .rpt-pc{padding:0}
 .aiop-nums{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:4px 0 10px}.aiop-nums>div{background:var(--soft,rgba(127,127,127,.07));border-radius:10px;padding:9px 11px;display:flex;flex-direction:column;gap:2px}.aiop-nums span{font-size:12px;opacity:.7}.aiop-nums b{font-size:16px}.aiop-nums small{font-size:11.5px;opacity:.75;line-height:1.4}
+.aiop-bid{margin:0 0 12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.aiop-bid h3{font-size:14px;margin:0 0 8px}.aiop-bid .rg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.aiop-bid .rg>div{border-radius:10px;padding:8px 10px;background:var(--soft,rgba(127,127,127,.07));display:flex;flex-direction:column;gap:2px}.aiop-bid .rg>div.mid{background:color-mix(in srgb,var(--accent) 12%,transparent)}.aiop-bid .rg span{font-size:12px;opacity:.75}.aiop-bid .rg b{font-size:15px}.aiop-bid ul{margin:0;padding-left:18px;line-height:1.65}.aiop-bid .note{margin:6px 0 0}.aiop-old{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:13px}
+@media(max-width:520px){.aiop-bid .rg b{font-size:13.5px}}
 .aiop-price{margin:0 0 10px}.aiop-price h3{font-size:14px;margin:0 0 4px}.aiop-price ul{margin:0;padding-left:18px;line-height:1.65}
 .chkl{margin-top:10px}.chkl h3{font-size:14px;margin:0 0 4px}.chkl ol{margin:0;padding-left:20px}.chkl li{font-size:14px;line-height:1.55}
 .rpt-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 18px 16px}.rpt-foot .note{font-size:12px;flex:1;min-width:220px}
@@ -1741,7 +1743,7 @@ function filtered(){
   return {rows,ai,realm,region,status};
 }
 function countBy(st){return FEED.items.filter(n=>{const s=statusOf(n);return st==='all'||(st==='open'?(s==='open'||s==='soon'):s===st)}).length}
-function fmtTime(iso){const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);if(m)return `${+m[2]}월 ${+m[3]}일 ${m[4]}:${m[5]}`;const d=new Date(iso);if(isNaN(d))return '';return `${d.getMonth()+1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
+function fmtTime(iso){/* UTC(Z·+00:00)로 온 시각은 한국 시각으로 바꿔 보여준다 */if(/(Z|[+-]00:?00)$/.test(String(iso||''))){const d=new Date(iso);if(!isNaN(d))iso=new Date(d.getTime()+9*3600e3).toISOString().slice(0,19)}const m=String(iso||'').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);if(m)return `${+m[2]}월 ${+m[3]}일 ${m[4]}:${m[5]}`;const d=new Date(iso);if(isNaN(d))return '';return `${d.getMonth()+1}월 ${d.getDate()}일 ${String(d.getHours()).padStart(2,'0')}:${String(d.getMinutes()).padStart(2,'0')}`}
 function noticeCard(n){
   const st=statusOf(n), id=nid(n), fav=isFav('notice',n.pblancId);
   return `<article class="ncard">
@@ -3231,7 +3233,7 @@ function viewCourtAuction(it){
     ${storefitBox(it)}
     <div class="panel note" style="font-size:13px">자료: 대법원 법원경매정보, 국토교통부 실거래가${COURT.updatedAt&&fmtTime(COURT.updatedAt)?'<br>'+fmtTime(COURT.updatedAt)+' 갱신':''}</div></aside></div>`;
 }
-function aucReportHtml(it){const h=aucReportHtml0(it);return it.src==='court'?h.replace(/공매재산명세서/g,'매각물건명세서').replace(/온비드 물건 상세의/g,'법원경매정보 사건 상세의').replace(/온비드 공고에/g,'법원경매 목록에').replace(/온비드 원문/g,'법원경매정보').replace(/위 자료와 온비드 공고를/g,'위 자료와 법원경매 목록을'):h}
+function aucReportHtml(it){const h=aucReportHtml0(it);return it.src==='court'?h.replace(/공매재산명세서/g,'매각물건명세서').replace(/온비드 물건 상세의/g,'법원경매정보 사건 상세의').replace(/온비드 공고에/g,'법원경매 목록에').replace(/온비드 원문/g,'법원경매정보').replace(/위 자료와 온비드 공고를 AI가 읽고 장단점과/g,'매각물건명세서 요약·법원경매 낙찰 통계와 위 자료를 AI가 읽고 장단점·입찰가 범위와'):h}
 function aucReportHtml0(it){
   const a=aucAnalyze(it);
   const [rk,rc]=RISK_TXT[a.rights.level];
@@ -3259,16 +3261,18 @@ function aucReportHtml0(it){
     })()}
     <div class="rpt-pc"><div class="pro"><h3>좋은 점</h3>${a.pros.length?`<ul>${a.pros.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="note">눈에 띄는 장점이 없어요</p>'}</div>
       <div class="con"><h3>확인할 점</h3><ul>${[...a.cons,...a.rights.why.slice(a.rights.level==='low'?1:0)].filter((v,i,s)=>s.indexOf(v)===i).map(t=>`<li>${esc(t)}</li>`).join('')||'<li>특별히 걸리는 점이 없어요</li>'}</ul></div></div>
-    ${it._noAI?'':`<div class="rpt-ai">${ai?.data?aiOpinionHtml(ai.data):`<div class="rpt-ai-cta"><div><b>AI 의견 보기</b><span class="note">위 자료와 온비드 공고를 AI가 읽고 장단점과 입찰 전 확인할 것을 정리해요 (회원 · 하루 사용 횟수에서 1회 차감)</span></div><button type="button" class="btn" data-aucai="${esc(it.id)}" ${ai?.loading?'disabled':''}>${ai?.loading?'분석 중…':'AI 의견 받기'}</button></div>${ai?.error?`<p class="note" style="color:var(--hot);margin-top:8px">${esc(ai.error)}</p>`:''}`}</div>`}
+    ${it._noAI?'':`<div class="rpt-ai">${ai?.data?aiOpinionHtml(ai.data,it.id):`<div class="rpt-ai-cta"><div><b>AI 의견 보기</b><span class="note">위 자료와 온비드 공고를 AI가 읽고 장단점과 입찰 전 확인할 것을 정리해요 (회원 · 하루 사용 횟수에서 1회 차감)</span></div><button type="button" class="btn" data-aucai="${esc(it.id)}" ${ai?.loading?'disabled':''}>${ai?.loading?'분석 중…':'AI 의견 받기'}</button></div>${ai?.stale?`<p class="note" style="margin-top:8px">최저가가 바뀌어 이전 AI 의견은 숨겼어요. 새 가격으로 다시 받아 보세요.</p>`:''}${ai?.error?`<p class="note" style="color:var(--hot);margin-top:8px">${esc(ai.error)}</p>`:''}`}</div>`}
     <div class="rpt-foot"><a class="btn primary" href="#calc" data-calcfrom="${esc(it.id)}">수익률 직접 계산해 보기 →</a><span class="note">등급과 입찰가는 참고용 계산이에요. 투자 권유가 아니며, 입찰 전 공고문·감정평가서·현장을 꼭 확인하세요.</span></div>
   </div>`;
 }
-function aiOpinionHtml(d){
+function aiOpinionHtml(d,id){
   const li=a=>(a||[]).map(t=>`<li>${esc(t)}</li>`).join('');
   return `<div class="rpt-aiop"><h3>AI 의견 <span class="note" style="font-weight:400">${d.at?fmtTime(d.at):''}</span></h3>
+    ${id&&(d.v||0)<5?`<div class="aiop-old"><span class="note">예전 방식으로 만든 의견이에요. ${d.src==='court'?'매각물건명세서·입찰가 범위를 반영한 ':''}새 의견을 받을 수 있어요.</span><button type="button" class="btn sm" data-aucai="${esc(id)}">새로 받기</button></div>`:''}
     ${d.summary?`<p class="sum">${esc(d.summary)}</p>`:''}
     ${d.nums?.length?`<div class="aiop-nums">${d.nums.map(n=>`<div><span>${esc(n.k)}</span><b>${esc(n.v)}</b>${n.s?`<small>${esc(n.s)}</small>`:''}</div>`).join('')}</div>`:''}
     ${d.price?.length?`<div class="aiop-price"><h3>가격 판단</h3><ul>${li(d.price)}</ul></div>`:''}
+    ${d.range||d.bid?.length?`<div class="aiop-bid"><h3>입찰가 가이드</h3>${d.range?`<div class="rg"><div><span>보수적 (하위 25%)</span><b class="num">${wonKRW(d.range.lo)}</b></div><div class="mid"><span>보통 (중간값)</span><b class="num">${wonKRW(d.range.mid)}</b></div><div><span>적극적 (상위 25%)</span><b class="num">${wonKRW(d.range.hi)}</b></div></div>`:''}${d.bid?.length?`<ul>${li(d.bid)}</ul>`:''}${d.range?`<p class="note">${esc(d.range.basis)}${d.range.sell?` · ${esc(d.range.sell)}`:''}. 과거 낙찰 결과로 계산한 참고값이며, 인수되는 권리·수리비·명도 비용은 빠져 있어요.</p>`:''}</div>`:''}
     <div class="rpt-pc"><div class="pro"><h3>장점</h3><ul>${li(d.pros)}</ul></div><div class="con"><h3>위험 요소</h3><ul>${li(d.risks)}</ul></div></div>
     ${d.checklist?.length?`<div class="chkl"><h3>입찰 전에 확인할 것</h3><ol>${li(d.checklist)}</ol></div>`:''}
     <p class="note" style="margin-top:8px">AI가 공고 자료를 요약한 의견으로 틀릴 수 있어요. 투자 권유가 아닙니다.</p></div>`;
@@ -3288,7 +3292,7 @@ async function loadAucAI(id,force){
   if(!CFG.supabaseUrl) return;
   if(!force&&AUCAI[id]) return;
   // 1) 저장된 의견이 있으면 그것을 보여준다 (모든 이용자 공유, 비용 없음)
-  if(!force){AUCAI[id]={checked:true};if(sb){const {data}=await sb.from('auction_ai').select('data,created_at').eq('id',id).maybeSingle();if(data&&data.data&&data.data.v>=4){AUCAI[id]={data:{...data.data,at:data.created_at}};paintAucReport(id)}}return}
+  if(!force){AUCAI[id]={checked:true};if(sb){const {data}=await sb.from('auction_ai').select('data,created_at').eq('id',id).maybeSingle();if(data&&data.data&&data.data.v>=4){const it=AUC.items.find(x=>x.id===id);if(it&&data.data.minp&&+data.data.minp!==+it.minp){AUCAI[id]={checked:true,stale:true};paintAucReport(id)}else{AUCAI[id]={data:{...data.data,at:data.created_at}};paintAucReport(id)}}}return}
   if(!AUTH.session){toast('AI 의견은 로그인 후 볼 수 있어요');location.hash='#login';return}
   AUCAI[id]={loading:true};paintAucReport(id);
   try{
