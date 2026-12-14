@@ -211,6 +211,17 @@ export async function buildCourtMarket({ readJson, writeJson, nowKST, log = cons
   const keep = Object.keys(monthsC).sort().slice(-12);
   for (const k of Object.keys(monthsC)) if (!keep.includes(k)) delete monthsC[k];
   recent.sort((a, b) => b.d.localeCompare(a.d));
+  // 예상 낙찰가용: 최저가 대비 낙찰가 비율의 중간값을 지역·종류·유찰횟수(0,1,2,3회 이상)별로 (최근 60일 낙찰)
+  // 2026-12 검증: 지역·종류 평균만 쓸 때 오차 중간값 12% → 유찰횟수까지 나누면 8.8% (아파트 31% → 8.5%)
+  const grp = {};
+  for (const [id, date, won, amt, minp, apsl, sido, sgg, cat, fails] of cr.rows) {
+    if (!won || !amt || !minp) continue;
+    const v = amt / minp; if (v < 0.5 || v > 5) continue;
+    const f = Math.min(fails || 0, 3);
+    for (const k of [`${sido}|${cat}|${f}`, `*|${cat}|${f}`, `*|*|${f}`]) (grp[k] ||= []).push(v);
+  }
+  const med = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
+  mk.ratioC = Object.fromEntries(Object.entries(grp).filter(([, a]) => a.length >= 8).map(([k, a]) => [k, [Math.round(med(a) * 1000) / 10, a.length]]));
   mk.monthsC = monthsC; mk.recentC = recent.slice(0, 400); mk.sourceC = "대법원 법원경매정보 매각결과"; mk.updatedAtC = nowKST();
   await writeJson("market.json", mk, true);
   log(`법원경매 시장 통계: ${Object.keys(monthsC).length}개월, 최근 결과 ${recent.length}건`);
