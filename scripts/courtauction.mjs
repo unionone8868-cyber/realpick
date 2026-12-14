@@ -23,7 +23,7 @@ const SDCD = { 11: '서울', 26: '부산', 27: '대구', 28: '인천', 29: '광�
 const sidoOfRow = (r, sido) => SIDO[sido] || SDCD[String(r.srchHjguSiguCd || r.daepyoSidoCd || '').slice(0, 2)] || sidoShort(sido);
 function catOf(r) { const u = strip(r.dspslUsgNm) || ''; if (/근린|상가|점포|사무|업무|숙박|공장|창고|의료|교육|종교|판매|운동|위락|주유/.test(u)) return 'com'; if (/아파트|다세대|연립|빌라|주택|다가구|오피스텔|도시형/.test(u)) return 'res'; if (r.lclsUtilCd === '10000' || /토지|대지|전|답|임야|잡종|과수|목장|도로|구거/.test(u)) return 'land'; return 'etc' }
 function map(r) {
-  const minA = num(r.minArea), maxA = num(r.maxArea), apsl = num(r.gamevalAmt), minp = num(r.minmaePrice);
+  const minA = num(r.minArea), maxA = num(r.maxArea), apsl = num(r.gamevalAmt), minp = num(r.notifyMinmaePrice1) || num(r.minmaePrice); // minmaePrice는 직전 기일 최저가라, 이번 매각기일 최저가(notifyMinmaePrice1)를 먼저 쓴다 (2026-12 확인: 광주지법 50건 중 46건 차이)
   const sido = strip(r.hjguSido), addr = [sido, strip(r.hjguSigu), strip(r.hjguDong)].filter(Boolean).join(' ');
   const full = strip(r.printSt) || strip(r.convAddr) || [addr, strip(r.hjguRd), strip(r.daepyoLotno), strip(r.buldNm)].filter(Boolean).join(' ');
   return {
