@@ -3166,10 +3166,13 @@ async function maskPhoto(src,boxes){const im=await loadImg(src);const W=im.natur
   return c.toDataURL('image/jpeg',.86)}
 /* 물건 카드를 누르거나(휴대폰) 마우스를 올리는(PC) 순간 사진을 미리 받기 시작한다 */
 ['pointerdown','mouseover'].forEach(ev=>document.addEventListener(ev,e=>{const a=e.target.closest?.('a[href^="#auc-C"]');if(!a)return;const id=decodeURIComponent(a.getAttribute('href').slice(5));const it=AUC.items.find(x=>x.id===id);if(it)loadCourtPhotos(it)},{passive:true}));
+/* 법원 자료 글에 섞여 오는 &apos; &amp;quot; 같은 기호를 원래 글자로 */
+const ENT={apos:"'",quot:'"',lt:'<',gt:'>',amp:'&',nbsp:' ','#39':"'"};
+function decEnt(v){if(typeof v==='string')return v.replace(/&(?:amp;)*(apos|quot|lt|gt|amp|nbsp|#39);/g,(m,k)=>ENT[k]);if(Array.isArray(v))return v.map(decEnt);if(v&&typeof v==='object'){const o={};for(const k in v)o[k]=decEnt(v[k]);return o}return v}
 async function loadCourtPhotos(it){const id=it.id;if(AUCX[id]?.photos?.length||AUCX[id]?.none||AUCX[id]?.cphLoading)return;AUCX[id]={...(AUCX[id]||{}),cphLoading:true};
   let ph=[],info=null,pending=false;
   const [pr,bx]=await Promise.all([fetch(CPH_URL+'?id='+encodeURIComponent(id)).then(r=>r.ok?r.json():null).catch(()=>null),fetch(CPIX_PUB+id+'/boxes.json').then(r=>r.ok?r.json():null).catch(()=>null)]);
-  if(pr){info=pr.info||null;const raw=pr.photos||[];
+  if(pr){info=pr.info?decEnt(pr.info):null;const raw=pr.photos||[];
     if(raw.length&&!bx)pending=true;
     else if(raw.length){ // 가릴 위치와 사진을 순서·크기로 맞춘다. 맞지 않는 사진은 보여주지 않는다
       const P=bx.p||[];for(let i=0;i<raw.length;i++){const b=P[i],src=raw[i].src||'';const len=src.length-src.indexOf(',')-1;
@@ -4977,7 +4980,7 @@ async function aiFocusCtx(q){
     if(v){const w=x=>wonKRW(Math.ceil(it.minp*x/100/1e5)*1e5);L.push(`예상 낙찰가 ${w(v[0])} (${lab} 같은 종류·유찰 ${f>=3?'3회 이상':f+'회'} 낙찰 ${v[1]}건 중간값, 최저가의 ${v[0]}%)`+(v[2]!=null?` · 입찰가 범위: 보수적 ${w(Math.max(100,v[2]))} / 보통 ${w(Math.max(100,v[0]))} / 적극적 ${w(Math.max(100,v[3]))} (과거 비슷한 물건 약 절반이 이 범위에서 낙찰)`:''))}
     const S=d0.sellC||{};const sv=S[`${it.sido}|${it.cat}|${f}`]||S[`*|${it.cat}|${f}`]||S[`*|*|${f}`];if(sv&&sv[1]>=20)L.push(`이 유찰 횟수에서 매각기일에 실제 팔린 비율 ${Math.round(sv[0]/sv[1]*100)}% (${sv[1]}건 중 ${sv[0]}건)`)}
   if(ct){let info=AUCX[it.id]?.cinfo;
-    if(!info){try{info=(await Promise.race([fetch(CPH_URL+'?info=1&id='+encodeURIComponent(it.id)).then(r=>r.ok?r.json():null),new Promise(r=>setTimeout(()=>r(null),6000))]))?.info||null}catch(e){}}
+    if(!info){try{info=(await Promise.race([fetch(CPH_URL+'?info=1&id='+encodeURIComponent(it.id)).then(r=>r.ok?r.json():null),new Promise(r=>setTimeout(()=>r(null),6000))]))?.info||null;if(info)info=decEnt(info)}catch(e){}}
     if(info){const sp=info.spec||{},t=v=>cEmpty(v)?'':String(v).replace(/\s+/g,' ').slice(0,300);
       L.push(`매각물건명세서 요약: 최선순위 설정 ${t(sp.baseRight)||'표시 없음'} · 인수되는 권리 ${t(sp.keepRights)||'표시 없음'} · 법정지상권 ${t(sp.superficies)||'표시 없음'}${t(sp.remark)?' · 비고 '+t(sp.remark):''}${sp.depositRate?` · 입찰보증금 최저가의 ${sp.depositRate}%`:''} (임차인·대항력은 이 요약에 없음, 원문 확인 필요)`);
       const ds=(info.dates||[]).filter(x=>x.date&&x.kind!=='매각결정기일').slice(-6);if(ds.length)L.push('기일 내역: '+ds.map(x=>`${x.date} 최저가 ${x.minp?wonKRW(x.minp):'-'} → ${x.amt?'매각 '+wonKRW(x.amt):x.result||'-'}`).join(' / '));
