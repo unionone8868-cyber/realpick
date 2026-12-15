@@ -20,11 +20,12 @@ jobs:
       - run: npm i --no-save playwright@1.49 && npx playwright install --with-deps chromium
       - run: node scripts/court-results.mjs
       - run: node scripts/ai-score.mjs || true
+      - run: node scripts/court-done.mjs || true
         env: { COURT_DRY: '${{ inputs.dry }}' }
       - name: 저장
         run: |
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add court-results.json ai-score.json 2>/dev/null || true
+          git add court-results.json ai-score.json court-done.json 2>/dev/null || true
           git diff --cached --quiet && echo "변경 없음" || (git commit -m "법원경매 매각결과 갱신" && for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done)
       - name: 실패 알림 (GitHub 이슈 → 메일)
         if: failure()

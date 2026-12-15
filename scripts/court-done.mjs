@@ -1,0 +1,41 @@
+// 매각이 끝난 법원경매 물건: "리얼픽 예상 낙찰가 → 실제 낙찰가"를 court-done.json에 모은다 (화면: 시장 리포트 > 법원경매)
+// - 예상가는 매각 전에 사이트가 보여준 값(court-snap.json)을 먼저 쓰고,
+//   기록이 없던 날(기록 시작 전)은 그 매각기일 '이전'의 낙찰 결과만으로 계산한 값을 쓴다 (나중 결과를 미리 보고 맞히는 일 없음)
+import { readFile, writeFile } from "node:fs/promises";
+const rd = async (f, d) => { try { return JSON.parse(await readFile(new URL("../" + f, import.meta.url), "utf8")); } catch { return d; } };
+const cr = await rd("court-results.json", { rows: [] }), snap = (await rd("court-snap.json", { ids: {} })).ids || {};
+const rows = cr.rows.filter((r) => r[1] && r[4] && r[5]);
+const dates = [...new Set(rows.map((r) => r[1]))].sort();
+const med = (a) => { const b = [...a].sort((x, y) => x - y), n = b.length; return n % 2 ? b[(n - 1) / 2] : (b[n / 2 - 1] + b[n / 2]) / 2; };
+const keys = (r) => { const f = Math.min(r[9] || 0, 3); return [`${r[6]}|${r[7]}|${r[8]}|${f}`, `${r[6]}|${r[8]}|${f}`, `*|${r[8]}|${f}`, `*|*|${f}`]; };
+function model(train) {
+  const g = {};
+  for (const r of train) { if (!r[2] || !r[3]) continue; const q = r[3] / r[4]; if (!(q > 0.5 && q < 5)) continue; for (const k of keys(r)) (g[k] ||= []).push(q); }
+  const m = {}; for (const [k, a] of Object.entries(g)) if (a.length >= (k.split("|").length === 4 && !k.startsWith("*") ? 5 : 8)) m[k] = med(a);
+  return m;
+}
+const cutDate = new Date(Date.now() + 9 * 3600e3 - 30 * 864e5).toISOString().slice(0, 10);
+const out = [];
+for (const D of dates) {
+  if (D < cutDate) continue;
+  const before = rows.filter((r) => r[1] < D);
+  const M = before.filter((r) => r[2]).length >= 300 ? model(before) : null;
+  for (const r of rows.filter((x) => x[1] === D && x[2] && x[3])) {
+    const [id, date, , amt, minp, apsl, sido, sgg, cat, fails, area] = r;
+    const s = snap[id]; let pred = null, src = "";
+    if (s && s[5] && s[0] === date.slice(2).replace(/-/g, "") && Math.abs(s[1] - minp / 1e4) <= 1) { pred = s[5] * 1e4; src = "s"; }
+    else if (M) { const k = keys(r).find((k) => M[k]); if (k) { pred = Math.round(minp * M[k] / 1e4) * 1e4; src = "b"; } }
+    if (!pred) continue;
+    out.push([id, date, sido, sgg, cat, area || null, apsl, minp, amt, pred, fails || 0, src]);
+  }
+}
+out.sort((a, b) => b[1].localeCompare(a[1]) || b[8] - a[8]);
+const err = out.map((x) => Math.abs(x[9] - x[8]) / x[8] * 100);
+const pct = (f) => err.length ? Math.round(err.filter(f).length / err.length * 100) : null;
+const sum = { n: out.length, w10: pct((e) => e <= 10), w20: pct((e) => e <= 20), med: err.length ? Math.round(med(err) * 10) / 10 : null, from: out.at(-1)?.[1] || null, to: out[0]?.[1] || null };
+await writeFile(new URL("../court-done.json", import.meta.url), JSON.stringify({
+  updatedAt: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) + "+09:00",
+  note: "최근 30일 매각(낙찰)된 법원경매 물건의 리얼픽 예상 낙찰가와 실제 낙찰가. src s=매각 전 사이트 표시값, b=그 매각기일 이전 결과만으로 계산",
+  fields: ["id", "date", "sido", "sgg", "cat", "area", "apsl", "minp", "amt", "pred", "fails", "src"], sum, rows: out.slice(0, 5000),
+}));
+console.log("court-done.json:", sum);

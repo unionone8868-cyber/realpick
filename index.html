@@ -1077,6 +1077,7 @@ html.embed body{padding-bottom:0!important}html.embed .ana{padding-top:8px}html.
 .aiop-bid{margin:0 0 12px;border:1px solid var(--line);border-radius:12px;padding:12px 14px}.aiop-bid h3{font-size:14px;margin:0 0 8px}.aiop-bid .rg{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px}.aiop-bid .rg>div{border-radius:10px;padding:8px 10px;background:var(--soft,rgba(127,127,127,.07));display:flex;flex-direction:column;gap:2px}.aiop-bid .rg>div.mid{background:color-mix(in srgb,var(--accent) 12%,transparent)}.aiop-bid .rg span{font-size:12px;opacity:.75}.aiop-bid .rg b{font-size:15px}.aiop-bid ul{margin:0;padding-left:18px;line-height:1.65}.aiop-bid .note{margin:6px 0 0}.aiop-old{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin:0 0 10px;font-size:13px}
 @media(max-width:520px){.aiop-bid .rg b{font-size:13.5px}}
 .aifb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px}.aifb .btn.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:700}
+.mk-done{width:100%;border-collapse:collapse;font-size:13.5px}.mk-done th,.mk-done td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.mk-done th{font-size:12.5px;color:var(--sub,#666);font-weight:600}.mk-done td.num{text-align:right;white-space:nowrap}.tbl-wrap{overflow-x:auto}@media(max-width:640px){.mk-done th:nth-child(1),.mk-done td:nth-child(1),.mk-done th:nth-child(3),.mk-done td:nth-child(3){display:none}.mk-done td b{word-break:break-all}.mk-done{font-size:12.5px}.mk-done th,.mk-done td{padding:7px 5px}}
 .aiop-price{margin:0 0 10px}.aiop-price h3{font-size:14px;margin:0 0 4px}.aiop-price ul{margin:0;padding-left:18px;line-height:1.65}
 .chkl{margin-top:10px}.chkl h3{font-size:14px;margin:0 0 4px}.chkl ol{margin:0;padding-left:20px}.chkl li{font-size:14px;line-height:1.55}
 .rpt-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 18px 16px}.rpt-foot .note{font-size:12px;flex:1;min-width:220px}
@@ -1996,6 +1997,28 @@ function mkStack(pts,W=1100){
     return `<g><title>${esc(p.l)} · 낙찰 ${p.a}건 · 유찰 ${p.f}건</title><rect x="${x}" y="${H-pb-ha-hf}" width="${w}" height="${hf}" class="mk-fail" rx="3"/><rect x="${x}" y="${H-pb-ha}" width="${w}" height="${ha}" class="mk-hl" rx="3"/>
     <text x="${x+w/2}" y="${H-pb-ha-hf-5}" class="mk-sub">${p.a+p.f?Math.round(p.a/(p.a+p.f)*100)+'%':''}</text><text x="${x+w/2}" y="${H-10}" class="mk-lbl">${esc(p.l)}</text></g>`}).join('')}</svg></div>`;
 }
+/* 매각이 끝난 물건: 리얼픽 예상 낙찰가 → 실제 낙찰가 (court-done.json, 최근 30일) */
+const DONE={loaded:false,loading:false,data:null,show:12};
+async function loadDone(){if(DONE.loaded||DONE.loading)return;DONE.loading=true;try{const r=await fetch('court-done.json',{cache:'no-cache'});if(r.ok)DONE.data=await r.json()}catch(e){}DONE.loaded=true;DONE.loading=false;if(route()==='market')render()}
+function doneCaseNo(id){const m=String(id).match(/^C\w+-(\d{4})0130(\d{6})-(\d+)$/);return m?`${m[1]}타경${+m[2]}${+m[3]>1?' ('+m[3]+')':''}`:''}
+function mkDoneHtml(){
+  if(!DONE.loaded){loadDone();return '<div class="panel mk-card wide"><p class="note">매각 결과를 불러오는 중…</p></div>'}
+  const D=DONE.data;if(!D?.rows?.length)return '';
+  const cats=(AUC_CATS.find(c=>c[0]===MK.cat)||[])[1];
+  const R=D.rows.filter(r=>(MK.sido==='전체'||r[2]===MK.sido)&&(!cats||cats.includes(r[4])));
+  const place=MK.sido==='전체'?'전국':MK.sido;
+  if(R.length<10)return `<div class="panel mk-card wide"><p class="note">${esc(place)} ${esc(MK.cat==='전체'?'':MK.cat)} 최근 낙찰 결과가 ${R.length}건뿐이라 비교를 생략했어요.</p></div>`;
+  const E=R.map(r=>(r[9]-r[8])/r[8]*100),A=E.map(Math.abs),p=f=>Math.round(A.filter(f).length/A.length*100);
+  const kpi=(t,v,x)=>`<div class="mk-kpi"><span>${t}</span><b>${v}</b><small>${x}</small></div>`;
+  const CN={apt:'아파트',offi:'오피스텔',rh:'빌라',sh:'단독·다가구',land:'토지',nrg:'상가·업무',indu:'공장·창고',etc:'기타'};
+  const rows=R.slice(0,DONE.show).map((r,i)=>{const e=E[i],a=Math.abs(e),cls=a<=10?'rk-ok':a<=20?'':'rk-hot';
+    return `<tr><td class="num">${r[1].slice(5).replace('-','.')}</td><td><b>${esc(doneCaseNo(r[0]))}</b><br><span class="note">${esc([r[2],r[3]].filter(Boolean).join(' '))} · ${CN[r[4]]||''} · ${r[1].slice(5).replace('-','.')} 매각 · 유찰 ${r[10]}회</span></td><td class="num">${wonKRW(r[6])}</td><td class="num">${wonKRW(r[9])}</td><td class="num"><b>${wonKRW(r[8])}</b></td><td class="num ${cls}">${a<1?'±0%':(e>0?'+':'−')+Math.round(a)+'%'}</td></tr>`}).join('');
+  return `<div class="mk-kpis">${kpi('최근 30일 낙찰',(MK.sido==='전체'&&!cats?D.sum.n:R.length).toLocaleString()+'건',place+(MK.cat==='전체'?'':' · '+MK.cat))}${kpi('10% 이내로 맞힘',p(x=>x<=10)+'%','예상가와 실제 낙찰가 차이')}${kpi('20% 이내로 맞힘',p(x=>x<=20)+'%','10건 중 약 '+Math.round(p(x=>x<=20)/10)+'건')}</div>
+  <div class="panel mk-card wide"><h3>최근 낙찰된 물건</h3><p class="note">매각 전에 리얼픽이 보여준 예상 낙찰가와 실제 낙찰가를 그대로 비교했어요. 기록을 시작하기 전(12월 15일 이전) 물건은 그 매각기일 전에 나온 결과만으로 계산한 예상가예요. 차이가 +면 예상이 실제보다 높았고, −면 낮았던 거예요.</p>
+  <div class="tbl-wrap"><table class="mk-done"><thead><tr><th>매각일</th><th>물건</th><th>감정가</th><th>리얼픽 예상</th><th>실제 낙찰</th><th>차이</th></tr></thead><tbody>${rows}</tbody></table></div>
+  ${R.length>DONE.show?`<button type="button" class="btn sm" data-donemore style="margin-top:10px">더 보기 (${(R.length-DONE.show).toLocaleString()}건 남음)</button>`:''}</div>`;
+}
+document.addEventListener('click',e=>{if(e.target.closest('[data-donemore]')){DONE.show+=20;render()}});
 function mkResultHtml(){
   if(!MKT.loaded){loadMkt();return `<div class="panel mk-card wide mk-soon"><h3>낙찰 결과 분석</h3><p class="note">불러오는 중이에요…</p></div>`}
   const s=mktSel();
@@ -3615,6 +3638,7 @@ function viewMarket(){
   ${lines.length?`<div class="mk-brief"><b>한눈에 보기</b><ul>${lines.map(l=>`<li>${l}</li>`).join('')}</ul></div>`:''}
   <h2 class="mk-h">낙찰 결과로 보는 시장</h2>
   <div class="mk-grid" style="margin-bottom:22px">${mkResultHtml()}</div>
+  ${mkC()?`<h2 class="mk-h">리얼픽 예상 낙찰가는 얼마나 맞았나</h2><div style="margin-bottom:22px">${mkDoneHtml()}</div>`:''}
   <h2 class="mk-h">지금 진행 중인 물건</h2>
   <div class="mk-grid">
     <div class="panel mk-card wide"><h3>유찰될수록 최저가는 얼마나 내려가나</h3><p class="note">유찰 횟수별로 최저입찰가가 감정가의 몇 %인지 평균을 냈어요.</p>${mkBars(fb,{max:110,hl:(d,k)=>k>=3,W:1100})}</div>
