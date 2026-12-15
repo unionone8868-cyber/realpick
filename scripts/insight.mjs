@@ -110,7 +110,7 @@ async function aiNote(n, apiKey) {
   const user = `<article>\n제목: ${n.title}\n부제: ${n.subtitle}\n부처: ${n.ministry}\n날짜: ${n.date}\n\n${n.body.slice(0, 5000)}\n</article>`;
   const res = await fetch("https://api.anthropic.com/v1/messages", {
     method: "POST", headers,
-    body: JSON.stringify({ model: MODEL, max_tokens: 700, system, messages: [{ role: "user", content: user }] })
+    body: JSON.stringify({ model: MODEL, max_tokens: 1500, system, messages: [{ role: "user", content: user }] })
   });
   if (!res.ok) throw new Error(`AI HTTP ${res.status} ${(await res.text()).slice(0, 200)}`);
   const j = await res.json();
