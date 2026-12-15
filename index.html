@@ -1078,6 +1078,11 @@ html.embed body{padding-bottom:0!important}html.embed .ana{padding-top:8px}html.
 @media(max-width:520px){.aiop-bid .rg b{font-size:13.5px}}
 .aifb{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;font-size:13px}.aifb .btn.on{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 12%,transparent);font-weight:700}
 .mk-done{width:100%;border-collapse:collapse;font-size:13.5px}.mk-done th,.mk-done td{padding:8px 10px;border-bottom:1px solid var(--line);text-align:left;vertical-align:top}.mk-done th{font-size:12.5px;color:var(--sub,#666);font-weight:600}.mk-done td.num{text-align:right;white-space:nowrap}.tbl-wrap{overflow-x:auto}@media(max-width:640px){.mk-done th:nth-child(1),.mk-done td:nth-child(1),.mk-done th:nth-child(3),.mk-done td:nth-child(3){display:none}.mk-done td b{word-break:break-all}.mk-done{font-size:12.5px}.mk-done th,.mk-done td{padding:7px 5px}}
+.bell-btn{position:relative}.bell-n{position:absolute;top:2px;right:2px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;background:var(--hot,#e5484d);color:#fff;font-size:10.5px;font-weight:700;line-height:17px;text-align:center}
+.noti-pop{position:absolute;z-index:80;width:min(380px,calc(100vw - 16px));max-height:70vh;overflow:auto;background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;box-shadow:0 12px 32px rgba(0,0,0,.16);padding:10px}
+.noti-pop .noti-h{display:flex;align-items:center;justify-content:space-between;padding:4px 6px 8px}.noti-pop ul{list-style:none;margin:0;padding:0}
+.noti-pop li a{display:block;padding:10px 8px;border-radius:10px;color:inherit;text-decoration:none;font-size:13.5px;line-height:1.5}.noti-pop li a:hover{background:var(--soft,rgba(127,127,127,.08))}
+.noti-pop li.new a{background:color-mix(in srgb,var(--accent) 8%,transparent)}.noti-pop small{display:block;color:var(--faint);font-size:11.5px;margin-top:2px}.noti-pop .note{padding:6px 8px;font-size:13px;line-height:1.6}
 .aiop-price{margin:0 0 10px}.aiop-price h3{font-size:14px;margin:0 0 4px}.aiop-price ul{margin:0;padding-left:18px;line-height:1.65}
 .chkl{margin-top:10px}.chkl h3{font-size:14px;margin:0 0 4px}.chkl ol{margin:0;padding-left:20px}.chkl li{font-size:14px;line-height:1.55}
 .rpt-foot{display:flex;align-items:center;gap:12px;flex-wrap:wrap;padding:6px 18px 16px}.rpt-foot .note{font-size:12px;flex:1;min-width:220px}
@@ -1945,7 +1950,8 @@ async function initAuth(){
 function renderHeader(){
   const box=$('.top-actions'); if(!box) return;
   if(!sb||!AUTH.session){box.innerHTML=`<a class="btn" href="#login">로그인</a><a class="btn primary" href="#signup">회원가입</a>`;return}
-  box.innerHTML=`${isAdmin()?'<a class="btn" href="#admin">관리자</a>':''}${AUTH.agent?'<a class="btn" href="#agent">중개사 센터</a>':''}<a class="btn primary" href="#my">${esc(AUTH.profile?.nickname||'마이페이지')}</a><button class="btn" type="button" id="logoutBtn">로그아웃</button>`;
+  box.innerHTML=`${isAdmin()?'<a class="btn" href="#admin">관리자</a>':''}${AUTH.agent?'<a class="btn" href="#agent">중개사 센터</a>':''}<button class="icon bell-btn" type="button" id="bellBtn" aria-label="알림" aria-haspopup="dialog" aria-expanded="false">${svg('bell')}<span class="bell-n" hidden></span></button><a class="btn primary" href="#my">${esc(AUTH.profile?.nickname||'마이페이지')}</a><button class="btn" type="button" id="logoutBtn">로그아웃</button>`;
+  paintBell();
 }
 
 /* ---------- 매물 카드·목록 ---------- */
@@ -3840,6 +3846,53 @@ const OPERATOR=()=>COMPANY.name||'리얼픽 운영자';
 const FAV={set:new Set(),loaded:false};
 const favKey=(k,id)=>k+':'+id;
 function isFav(kind,id){ return AUTH.session&&sb ? FAV.set.has(favKey(kind,id)) : (kind==='notice'&&favs.has(id)); }
+/* 관심 물건 알림함: 찜한 경매·공매 물건의 지금 상태를 서버(fav-alerts)에서 받아, 이 기기에 저장해 둔 지난 상태와 비교해 알림을 만든다 */
+const NOTI={list:[],snap:{},at:0,busy:false};
+const notiKey=()=>'rp_noti_'+(AUTH.session?.user?.id||'');
+function notiLoad(){try{const d=JSON.parse(localStorage.getItem(notiKey())||'{}');NOTI.snap=d.snap||{};NOTI.list=d.list||[]}catch(e){NOTI.snap={};NOTI.list=[]}}
+function notiSave(){try{localStorage.setItem(notiKey(),JSON.stringify({snap:NOTI.snap,list:NOTI.list.slice(0,60)}))}catch(e){}}
+const notiMd=d=>{const m=String(d||'').match(/\d{4}-(\d{2})-(\d{2})/);return m?`${+m[1]}월 ${+m[2]}일`:''};
+async function notiCheck(force){
+  if(!sb||!AUTH.session||NOTI.busy)return;if(!force&&Date.now()-NOTI.at<20*60e3){paintBell();return}
+  NOTI.busy=true;NOTI.at=Date.now();notiLoad();
+  try{
+    const r=await fetch(`${CFG.supabaseUrl}/functions/v1/fav-alerts`,{method:'POST',headers:{'content-type':'application/json',apikey:CFG.supabaseAnonKey,Authorization:'Bearer '+AUTH.session.access_token},body:'{}'}).then(r=>r.ok?r.json():null).catch(()=>null);
+    if(!r)return;
+    const today=new Date(Date.now()+9*3600e3).toISOString().slice(0,10);
+    const add=(x,key,text,href)=>{if(NOTI.list.some(n=>n.key===key))return;NOTI.list.unshift({id:x.id,key,text,href:href||'#auc-'+x.id,t:Date.now(),read:false})};
+    for(const x of r.items||[]){
+      const p=NOTI.snap[x.id],nm=String(x.title||'관심 물건').replace(/\s+/g,' ').slice(0,34),ct=/^C/.test(x.id);
+      if(x.state==='live'){
+        if(p&&p.state==='live'&&x.minp&&p.minp){
+          if(x.minp<p.minp)add(x,`m:${x.id}:${x.minp}`,`<b>${esc(nm)}</b> — ${ct?'유찰돼 ':''}최저가가 ${wonKRW(p.minp)} → <b>${wonKRW(x.minp)}</b>으로 내려갔어요${x.bidEnd?` (다음 ${ct?'매각기일':'입찰 마감'} ${notiMd(x.bidEnd)})`:''}`);
+          else if(x.bidEnd&&p.bidEnd&&x.bidEnd.slice(0,10)!==p.bidEnd.slice(0,10))add(x,`b:${x.id}:${x.bidEnd.slice(0,10)}`,`<b>${esc(nm)}</b> — ${ct?'매각기일':'입찰 마감일'}이 ${notiMd(x.bidEnd)}로 바뀌었어요`);
+        }
+        const dd=x.bidEnd?Math.round((Date.parse(x.bidEnd.slice(0,10))-Date.parse(today))/864e5):null;
+        if(dd!=null&&dd>=0&&dd<=3)add(x,`d:${x.id}:${x.bidEnd.slice(0,10)}`,`<b>${esc(nm)}</b> — ${ct?'매각기일':'입찰 마감'}이 <b>${dd===0?'오늘이에요':dd+'일 뒤예요'}</b> (${notiMd(x.bidEnd)})`);
+      }else if(x.state==='sold'&&(!p||p.state!=='sold'))add(x,`s:${x.id}`,`<b>${esc(nm)}</b> — ${notiMd(x.date)} <b>${wonKRW(x.amt)}</b>에 낙찰됐어요${x.pred?` (리얼픽 예상 ${wonKRW(x.pred)})`:''}`,'#market');
+      else if(x.state==='gone'&&p&&p.state==='live')add(x,`g:${x.id}`,`<b>${esc(nm)}</b> — 목록에서 빠졌어요 (매각·취하·기일 변경 등, 법원경매정보에서 확인)`,'#auctions');
+      NOTI.snap[x.id]={state:x.state,minp:x.minp||null,bidEnd:x.bidEnd||null};
+    }
+    const ids=new Set((r.items||[]).map(x=>x.id));for(const k in NOTI.snap)if(!ids.has(k))delete NOTI.snap[k];
+    notiSave();paintBell();
+  }finally{NOTI.busy=false}
+}
+function paintBell(){const b=$('#bellBtn');if(!b)return;const n=NOTI.list.filter(x=>!x.read).length,c=b.querySelector('.bell-n');c.hidden=!n;c.textContent=n>9?'9+':n;b.setAttribute('aria-label',n?`알림 ${n}개`:'알림')}
+function notiPanel(open){let pop=$('#notiPop');
+  if(!open){pop?.remove();$('#bellBtn')?.setAttribute('aria-expanded','false');return}
+  if(!pop){pop=document.createElement('div');pop.id='notiPop';pop.className='noti-pop';pop.setAttribute('role','dialog');pop.setAttribute('aria-label','알림');document.body.appendChild(pop)}
+  const L=NOTI.list.slice(0,30);
+  pop.innerHTML=`<div class="noti-h"><b>알림</b><button type="button" class="btn sm" data-notiread ${L.some(x=>!x.read)?'':'disabled'}>모두 읽음</button></div>${L.length?`<ul>${L.map(x=>`<li class="${x.read?'':'new'}"><a href="${esc(x.href)}" data-notigo="${esc(x.key)}">${x.text}<small>${fmtAgo(x.t)}</small></a></li>`).join('')}</ul>`:`<p class="note">찜한 경매·공매 물건이 유찰되거나 최저가가 내려가거나, 매각기일이 3일 안으로 다가오거나, 낙찰되면 여기서 알려드려요.<br>물건 상세에서 ♡를 눌러 찜해 보세요.</p>`}`;
+  const r=$('#bellBtn').getBoundingClientRect();pop.style.top=(r.bottom+8+scrollY)+'px';pop.style.right=Math.max(8,Math.min(innerWidth-r.right-8,innerWidth-pop.offsetWidth-8))+'px';$('#bellBtn').setAttribute('aria-expanded','true')}
+function fmtAgo(t){const m=Math.round((Date.now()-t)/6e4);return m<1?'방금':m<60?m+'분 전':m<1440?Math.round(m/60)+'시간 전':Math.round(m/1440)+'일 전'}
+document.addEventListener('click',e=>{
+  const b=e.target.closest('#bellBtn');if(b){const open=!$('#notiPop');notiPanel(open);if(open)notiCheck();return}
+  if(e.target.closest('[data-notiread]')){NOTI.list.forEach(x=>x.read=true);notiSave();paintBell();notiPanel(true);return}
+  const g=e.target.closest('[data-notigo]');if(g){const n=NOTI.list.find(x=>x.key===g.dataset.notigo);if(n){n.read=true;notiSave();paintBell()}notiPanel(false);return}
+  if($('#notiPop')&&!e.target.closest('#notiPop'))notiPanel(false);
+});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#notiPop')){notiPanel(false);$('#bellBtn')?.focus()}});
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')notiCheck()});
 async function loadFavs(){
   FAV.set=new Set(); FAV.loaded=false; FAV.rows=[];
   if(!sb||!AUTH.session) return;
@@ -3850,6 +3903,7 @@ async function loadFavs(){
   if(local.length){ const rows=local.slice(0,200).map(id=>({kind:'notice',ref_id:id,title:(FEED.items.find(n=>n.pblancId===id)||{}).pblancNm||null}));
     const {error}=await sb.from('favorites').insert(rows); if(!error){rows.forEach(r=>FAV.set.add(favKey('notice',r.ref_id)));favs=new Set();saveFavs();} }
   renderBookmarks();
+  notiLoad();paintBell();setTimeout(()=>notiCheck(),1500);
 }
 async function toggleFav(kind,id,title,btn){
   if(!(sb&&AUTH.session)){
