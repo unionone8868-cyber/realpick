@@ -8,6 +8,7 @@ on:
 
 permissions:
   contents: write
+  issues: write
 
 concurrency:
   group: update-data
@@ -81,3 +82,11 @@ jobs:
             done
             exit 1
           fi
+      - name: 실패 알림 (GitHub 이슈 → 메일)
+        if: failure()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/alert.sh fail "공고·공매 자동 갱신 실패"
+      - name: 다시 정상이면 알림 닫기
+        if: success()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/alert.sh ok "공고·공매 자동 갱신 실패"

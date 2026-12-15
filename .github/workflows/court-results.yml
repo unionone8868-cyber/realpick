@@ -7,6 +7,7 @@ on:
     - cron: '17 11 * * *'   # 매일 20:17 (한국 시간) · 물건 수집(새벽)과 시간을 나눠 법원 사이트 부담을 줄인다
 permissions:
   contents: write
+  issues: write
 concurrency: { group: court-results, cancel-in-progress: false }
 jobs:
   collect:
@@ -25,3 +26,11 @@ jobs:
           git config user.name "github-actions"; git config user.email "actions@github.com"
           git add court-results.json ai-score.json 2>/dev/null || true
           git diff --cached --quiet && echo "변경 없음" || (git commit -m "법원경매 매각결과 갱신" && for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done)
+      - name: 실패 알림 (GitHub 이슈 → 메일)
+        if: failure()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/alert.sh fail "법원경매 낙찰 결과 수집 실패"
+      - name: 다시 정상이면 알림 닫기
+        if: success()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/alert.sh ok "법원경매 낙찰 결과 수집 실패"
