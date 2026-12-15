@@ -4962,6 +4962,29 @@ function buildAiContext(q){
   return lines.join('\n').slice(0,15000);
 }
 
+/* 이용자가 보고 있는(또는 사건번호로 물은) 물건 하나는 자세히 넘긴다: 예상 낙찰가·입찰가 범위·매각 비율·명세서 요약·AI 의견 */
+async function aiFocusCtx(q){
+  let it=null;const cn=q.match(/(\d{4})\s*타경\s*(\d+)/),r=route();
+  if(cn)it=AUC.items.find(i=>String(i.caseNo||'').replace(/\s/g,'')===`${cn[1]}타경${cn[2]}`);
+  if(!it&&r.startsWith('auc-'))it=AUC.items.find(i=>i.id===r.slice(4));
+  if(!it)return '';
+  const ct=it.src==='court',c=it.compare,L=[`# 이용자가 지금 보고 있는 물건 [[auc:${it.id}]] (질문이 이 물건에 관한 것일 때 아래 자료를 근거로 답할 것)`];
+  L.push(`${ct?`법원경매 ${it.caseNo||''}${it.itemNo>1?' 물건'+it.itemNo:''} · ${it.court||''} ${it.dept||''}`:'온비드 공매'} | ${it.title} | ${(it.usage||'').split(' > ').pop()} | 감정가 ${wonKRW(it.apsl)} | 최저가 ${wonKRW(it.minp)} (${it.ratio??'-'}%) | 유찰 ${it.fails||0}회 | ${ct?'매각기일':'입찰마감'} ${it.bidEnd||'-'}`);
+  if(c&&!c.skip)L.push(`주변 시세 추정 ${wonKRW(c.est)} · 최저가는 시세 대비 ${c.minVsEst}% (${c.basis}${c.low?' · 거래가 적어 참고용':''})`);
+  const d0=MKT.data;
+  if(ct&&d0?.ratioC){const f=Math.min(+it.fails||0,3);let v=null,lab='';
+    for(const [k,l] of [[`${it.sido}|${it.sgg}|${it.cat}|${f}`,`${it.sido} ${it.sgg}`],[`${it.sido}|${it.cat}|${f}`,it.sido],[`*|${it.cat}|${f}`,'전국'],[`*|*|${f}`,'전국 전체']]){if(d0.ratioC[k]){v=d0.ratioC[k];lab=l;break}}
+    if(v){const w=x=>wonKRW(Math.ceil(it.minp*x/100/1e5)*1e5);L.push(`예상 낙찰가 ${w(v[0])} (${lab} 같은 종류·유찰 ${f>=3?'3회 이상':f+'회'} 낙찰 ${v[1]}건 중간값, 최저가의 ${v[0]}%)`+(v[2]!=null?` · 입찰가 범위: 보수적 ${w(Math.max(100,v[2]))} / 보통 ${w(Math.max(100,v[0]))} / 적극적 ${w(Math.max(100,v[3]))} (과거 비슷한 물건 약 절반이 이 범위에서 낙찰)`:''))}
+    const S=d0.sellC||{};const sv=S[`${it.sido}|${it.cat}|${f}`]||S[`*|${it.cat}|${f}`]||S[`*|*|${f}`];if(sv&&sv[1]>=20)L.push(`이 유찰 횟수에서 매각기일에 실제 팔린 비율 ${Math.round(sv[0]/sv[1]*100)}% (${sv[1]}건 중 ${sv[0]}건)`)}
+  if(ct){let info=AUCX[it.id]?.cinfo;
+    if(!info){try{info=(await Promise.race([fetch(CPH_URL+'?info=1&id='+encodeURIComponent(it.id)).then(r=>r.ok?r.json():null),new Promise(r=>setTimeout(()=>r(null),6000))]))?.info||null}catch(e){}}
+    if(info){const sp=info.spec||{},t=v=>cEmpty(v)?'':String(v).replace(/\s+/g,' ').slice(0,300);
+      L.push(`매각물건명세서 요약: 최선순위 설정 ${t(sp.baseRight)||'표시 없음'} · 인수되는 권리 ${t(sp.keepRights)||'표시 없음'} · 법정지상권 ${t(sp.superficies)||'표시 없음'}${t(sp.remark)?' · 비고 '+t(sp.remark):''}${sp.depositRate?` · 입찰보증금 최저가의 ${sp.depositRate}%`:''} (임차인·대항력은 이 요약에 없음, 원문 확인 필요)`);
+      const ds=(info.dates||[]).filter(x=>x.date&&x.kind!=='매각결정기일').slice(-6);if(ds.length)L.push('기일 내역: '+ds.map(x=>`${x.date} 최저가 ${x.minp?wonKRW(x.minp):'-'} → ${x.amt?'매각 '+wonKRW(x.amt):x.result||'-'}`).join(' / '));
+      const ap=(info.appraisal||[]).slice(0,6);if(ap.length)L.push('감정평가 요점: '+ap.map(a=>`${a.k}: ${String(a.t||'').replace(/\s+/g,' ').slice(0,160)}`).join(' / '))}}
+  const ai=AUCAI[it.id]?.data;if(ai?.summary)L.push(`리얼픽 AI 의견 요약: ${ai.summary}${ai.bid?.length?' / 입찰가 참고: '+ai.bid.join(' '):''}`);
+  return L.join('\n').slice(0,5000)+'\n';
+}
 /* 답변 표시: 안전하게 이스케이프한 뒤 굵게·목록·물건 링크만 살린다 */
 function renderAnswer(text){
   let h=esc(text);
@@ -4989,7 +5012,7 @@ $('#chatForm').addEventListener('submit',async e=>{
   try{
     const res=await fetch(`${CFG.supabaseUrl}/functions/v1/ai-chat`,{method:'POST',
       headers:{'Content-Type':'application/json','Authorization':'Bearer '+AUTH.session.access_token,'apikey':CFG.supabaseAnonKey},
-      body:JSON.stringify({messages:chatHistory.slice(-12),context:buildAiContext(q)})});
+      body:JSON.stringify({messages:chatHistory.slice(-12),context:((await aiFocusCtx(q).catch(()=>''))+buildAiContext(q)).slice(0,16000)})});
     if(!res.ok){let msg='답변을 받지 못했어요. 잠시 후 다시 시도해 주세요.';try{const j=await res.json();if(j.message)msg=j.message}catch(_){}
       if(res.status===404) msg='AI 서버 기능(ai-chat)이 아직 배포되지 않았어요.';
       out.textContent=msg; chatHistory.pop(); return}
