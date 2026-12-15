@@ -3193,7 +3193,8 @@ function courtRights(it,info){const sp=info.spec||{};for(const k of ['keepRights
   if(sp.keepRights)H.push('인수되는 권리 있음');if(sp.superficies)H.push('법정지상권');
   add(H,/유치권/,'유치권 신고');add(H,/임차권\s*등기/,'임차권등기 · 대항력 임차인 가능성');add(H,/대항력\s*(있|이 있)/,'대항력 있는 임차인');
   add(H,/대지권\s*(이\s*)?(없|미등기|불명)/,'대지권 없음·미등기');add(H,/선순위\s*(전세권|가처분|가등기|임차)/,'선순위 권리');
-  if(/지분/.test(txt+' '+(it.title||''))||(info.land||[]).some(l=>l.share))H.push('지분 매각');
+  // 지분 매각: 제목에 '지분'이 있거나 명세서 비고에 공유지분·지분 매각이 적힌 경우만 (아파트 대지권 비율 '○분의 ○'은 지분 매각이 아님)
+  if(/지분/.test(it.title||'')||/공유\s*지분|지분\s*(만\s*)?매각|지분\s*\d+\s*분의/.test(sp.remark||''))H.push('지분 매각');
   add(C,/위반\s*건축물|무단\s*(증축|용도|구조)/,'위반건축물');
   const mg=txt.match(/(미납|체납)\s*관리비\s*([\d,]+)\s*원/);if(mg)C.push(`미납관리비 ${wonKRW(+mg[2].replace(/,/g,''))}`);else add(C,/(미납|체납)\s*관리비/,'미납관리비');
   add(C,/일괄\s*매각/,'일괄매각');add(C,/제시\s*외/,'제시외 건물');add(C,/재매각/,'재매각');add(C,/단전|단수/,'단전·단수');
