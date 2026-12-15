@@ -222,10 +222,10 @@ export async function buildCourtMarket({ readJson, writeJson, nowKST, log = cons
   }
   const med = a => { const b = [...a].sort((x, y) => x - y), m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; };
   // 시군구 칸은 5건 이상, 나머지는 8건 이상일 때만 쓴다 (2026-12 교차검증: 시군구 단계를 더하면 오차 중간값 7.4% → 7.0%)
-  // [중간값, 건수, 하위25%, 상위25%] — 25%·75% 값은 AI 의견의 입찰가 범위(보수적·적극적)에 쓴다
+  // [중간값, 건수, 하위20%, 상위20%] — 20%·80% 값은 AI 의견의 입찰가 범위(보수적·적극적)에 쓴다 (교차검증 적중 약 53%, 목표 50%)
   const qt = (a, q) => { const b = [...a].sort((x, y) => x - y), p = (b.length - 1) * q, i = Math.floor(p); return b[i] + (b[Math.min(i + 1, b.length - 1)] - b[i]) * (p - i); };
   const r1 = v => Math.round(v * 1000) / 10;
-  mk.ratioC = Object.fromEntries(Object.entries(grp).filter(([k, a]) => a.length >= (k.split('|').length === 4 ? 5 : 8)).map(([k, a]) => [k, [r1(med(a)), a.length, r1(qt(a, .25)), r1(qt(a, .75))]]));
+  mk.ratioC = Object.fromEntries(Object.entries(grp).filter(([k, a]) => a.length >= (k.split('|').length === 4 ? 5 : 8)).map(([k, a]) => [k, [r1(med(a)), a.length, r1(qt(a, .2)), r1(qt(a, .8))]]));
   // 유찰 횟수별로 실제 매각된 비율 [매각, 전체] (같은 기일에 유찰된 것 포함)
   const sell = {};
   for (const [id, date, won, amt, minp, apsl, sido, sgg, cat, fails] of cr.rows) {

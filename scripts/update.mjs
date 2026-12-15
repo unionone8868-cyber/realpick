@@ -221,6 +221,22 @@ async function writeCourtHome(items) {
   // 홈 배너 숫자: 매각 전 전체 건수, 시세보다 30% 이상 싸게 시작하는 건수
   const live = items.filter(open), n30 = live.filter((i) => i.compare && !i.compare.skip && !i.compare.bundle && i.compare.minVsEst <= -30).length;
   await writeJson("court-home.json", { updatedAt: nowKST(), open: live.length, cheap: n30, count: cheap.length, items: cheap }, true);
+  await writeCourtSnap(items);
+}
+/* 매각기일이 지나면 물건이 목록에서 빠지므로, 매일 각 물건의 '시세 대비 %'를 따로 남겨 둔다.
+   나중에 낙찰 결과(court-results.json)와 맞춰 "시세보다 싼 물건이 얼마나 더 높게 낙찰되는지"를 예상 낙찰가에 반영하려는 것.
+   형식: ids[id] = [매각기일(YYMMDD), 최저가(만 원), 시세 대비 %, 거래 사례 수, 참고용(1/0)] · 매각기일 기준 60일 보관 */
+async function writeCourtSnap(items) {
+  const prev = await readJson("court-snap.json", { ids: {} });
+  const ids = prev.ids || {};
+  for (const i of items) {
+    const c = i.compare, d = String(i.bidEnd || "").slice(2, 10).replace(/-/g, "");
+    if (!c || c.skip || c.bundle || !Number.isFinite(c.minVsEst) || d.length !== 6) continue;
+    ids[i.id] = [d, Math.round(i.minp / 1e4), Math.round(c.minVsEst * 10) / 10, c.count || 0, c.low ? 1 : 0];
+  }
+  const cut = new Date(Date.now() + 9 * 3600e3 - 60 * 864e5).toISOString().slice(2, 10).replace(/-/g, "");
+  for (const [k, v] of Object.entries(ids)) if (!Array.isArray(v) || v[0] < cut) delete ids[k];
+  await writeJson("court-snap.json", { updatedAt: nowKST(), note: "id: [매각기일 YYMMDD, 최저가(만 원), 시세 대비 %, 거래 사례 수, 참고용]", ids }, true);
 }
 async function packAuctions() {
   const a = await readJson("auctions.json", null);
