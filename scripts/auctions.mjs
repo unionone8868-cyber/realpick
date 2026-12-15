@@ -474,9 +474,19 @@ export function courtLawd(it, sgg) {
 export async function buildAuctions(key, { readJson, writeJson, nowKST, log = console.log }) {
   key = normKey(key);
   const sgg = JSON.parse(await readFile(new URL("./sgg-codes.json", import.meta.url), "utf8"));
-  const { rows, errors } = await fetchOnbidRows(key, log);
+  let { rows, errors } = await fetchOnbidRows(key, log);
   if (!rows.length) throw new Error("온비드 응답이 비었어요. " + (errors[0] || "활용신청 승인 여부를 확인하세요."));
-  const items = toAuctionItems(rows, sgg);
+  let items = toAuctionItems(rows, sgg);
+  // 온비드 연결이 중간에 끊겨 일부만 받으면(지난번의 70% 미만) 1분 쉬고 한 번 더 받고, 그래도 적으면 이번엔 저장하지 않는다
+  // (2026-12-14: 연결 끊김으로 5,940건 → 666건만 저장된 일이 있었음)
+  const prevN = ((await readJson("auctions.json", null))?.items || []).filter(i => i.src !== "court").length;
+  if (errors.length && prevN >= 500 && items.length < prevN * 0.7) {
+    log(`  온비드: ${items.length}건만 받음 (지난번 ${prevN}건, 오류 ${errors.length}건) → 1분 뒤 다시 받기`);
+    await new Promise(r => setTimeout(r, 60e3));
+    ({ rows, errors } = await fetchOnbidRows(key, log));
+    items = toAuctionItems(rows, sgg);
+    if (errors.length && items.length < prevN * 0.7) throw new Error(`온비드 응답이 일부만 와서(${items.length}건, 지난번 ${prevN}건) 이번엔 공매 목록을 바꾸지 않아요: ${errors[0]}`);
+  }
   // 광주·전남 공매 물건도 새 코드(12xxx)로 실거래가를 찾는다
   for (const it of items) if (/^(29|46)/.test(it.sggCd || "")) it.sggCd = courtLawd(it, sgg);
   log(`  온비드: 회차 ${rows.length}행 → 진행 중 물건 ${items.length}건${errors.length ? ` (오류 ${errors.length}건: ${errors[0]})` : ""}`);
