@@ -3,7 +3,8 @@
  * - 아이콘처럼 잘 안 바뀌는 파일만 먼저 저장본을 써요.
  * - 로그인·AI·서버 기능(Supabase)은 절대 저장하지 않아요. 예외: 법원경매 가림 썸네일(공개 보관함의 t.webp)은 저장해 두고 바로 보여줘요.
  */
-const VERSION = "rp-v3";
+const VERSION = "rp-v4";
+const ASSET = "rp-asset-v1"; // 화면 코드(js/·css/): 주소에 내용 지문(?v=)이 붙어 있어, 같은 주소는 내용이 같으므로 저장본을 바로 쓴다
 const IMG = "rp-img-v1";   // 법원경매 가림 썸네일 (한 번 받으면 다음부터 바로)
 const SHELL = ["./", "./index.html", "./config.js", "./manifest.webmanifest", "./icons/icon-192.png", "./icons/icon-512.png", "./offline.html"];
 
@@ -11,7 +12,7 @@ self.addEventListener("install", (e) => {
   e.waitUntil(caches.open(VERSION).then((c) => c.addAll(SHELL)).then(() => self.skipWaiting()));
 });
 self.addEventListener("activate", (e) => {
-  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== IMG).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
+  e.waitUntil(caches.keys().then((ks) => Promise.all(ks.filter((k) => k !== VERSION && k !== IMG && k !== ASSET).map((k) => caches.delete(k)))).then(() => self.clients.claim()));
 });
 self.addEventListener("fetch", (e) => {
   const req = e.request;
@@ -28,6 +29,15 @@ self.addEventListener("fetch", (e) => {
     return;
   }
   if (url.origin !== location.origin) return;            // Supabase·지도·사진 등 외부 요청은 손대지 않음
+  if (/\/(js|css)\/[\w.-]+\.(js|css)$/.test(url.pathname) && url.searchParams.has("v")) {
+    e.respondWith(caches.open(ASSET).then(async (c) => {
+      const hit = await c.match(req); if (hit) return hit;   // 지문까지 같은 주소만 (ignoreSearch 안 씀)
+      const res = await fetch(req);
+      if (res.ok) { c.put(req, res.clone()); c.keys().then((ks) => { const seen = {}; ks.reverse().forEach((k) => { const p = new URL(k.url).pathname; if (seen[p]) c.delete(k); else seen[p] = 1; }); }); }
+      return res;
+    }));
+    return;
+  }
   const isPage = req.mode === "navigate";
   const isData = url.pathname.endsWith(".json") || url.pathname.endsWith("config.js") || url.pathname.endsWith("index.html") || isPage;
   if (isData) {

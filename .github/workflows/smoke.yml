@@ -2,7 +2,7 @@ name: 자동 점검
 on:
   push:
     branches: [main]
-    paths: ["index.html", "space/**", "config.js", "scripts/smoke.mjs", ".github/workflows/smoke.yml"]
+    paths: ["index.html", "js/**", "css/**", "sw.js", "space/**", "config.js", "scripts/smoke.mjs", ".github/workflows/smoke.yml"]
   workflow_dispatch: {}
   # 데이터 자동 갱신이 끝난 뒤에도 점검 (공매 건수가 갑자기 줄어드는 등 데이터 문제를 잡기 위해)
   workflow_run:
@@ -20,7 +20,9 @@ jobs:
       - uses: actions/setup-node@v4
         with: { node-version: 20 }
       - run: npm install --no-save --no-package-lock playwright@1.49.1 && npx playwright install --with-deps chromium
-      - run: node scripts/smoke.mjs 2>&1 | tee smoke.log; exit ${PIPESTATUS[0]}
+      - run: node scripts/stamp.mjs --check 2>&1 | tee smoke.log; exit ${PIPESTATUS[0]}
+        shell: bash
+      - run: node scripts/smoke.mjs 2>&1 | tee -a smoke.log; exit ${PIPESTATUS[0]}
         shell: bash
       - name: 실패 알림 (GitHub 이슈 → 메일)
         if: failure()
