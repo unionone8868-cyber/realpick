@@ -89,7 +89,12 @@ class Blocked(Exception): pass
 GAP = float(os.environ.get("BLUR_GAP", "7"))
 S = requests.Session(); S.headers.update({"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"})
 def warm():
-    S.get(B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00", timeout=30)
+    # 법원 사이트가 잠깐 응답하지 않을 때가 있어 30초·60초 쉬고 다시 (세 번 다 안 되면 오류로 멈춤 → 실패 알림)
+    for k in range(3):
+        try: S.get(B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00", timeout=30); return
+        except requests.exceptions.RequestException as e:
+            if k == 2: raise
+            print("법원 사이트 연결 안 됨, 다시 시도", k + 1, str(e)[:60]); time.sleep(30 * (k + 1))
 def pictures(cid):
     m = re.match(r"^C(B\d{6})-(\d{8,16})-(\d{1,3})$", cid)
     r = S.post(B + "/pgj/pgj15B/selectAuctnCsSrchRslt.on", timeout=40, json={"dma_srchGdsDtlSrch": {"csNo": m[2], "cortOfcCd": m[1], "dspslGdsSeq": m[3], "pgmId": "PGJ151F01", "srchInfo": {}}},
