@@ -209,6 +209,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     try { await fn(key); } catch (e) { failed = true; console.error(`${name} 실패: ${e.message}`); }
   }
   try { await packAuctions(); } catch (e) { console.error(`목록 파일 정리 실패: ${e.message}`); }
+  try { const { buildLite } = await import("./lite.mjs"); await buildLite(); } catch (e) { console.error(`화면용 목록 만들기 실패: ${e.message}`); }
   if (failed) process.exitCode = 1;
 }
 

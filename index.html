@@ -2521,14 +2521,22 @@ const courtX=it=>({prpt:'법원경매',method:'매각',status:'입찰준비중',
 let COURTH=[], COURTHM={};
 function mergeCourtH(){if(COURT.loaded||!COURTH.length)return;const have=new Set(AUC.items.map(i=>i.id));AUC.items=AUC.items.concat(COURTH.filter(i=>!have.has(i.id)))}
 async function loadCourtHome(){try{const r=await fetch('court-home.json',{cache:'no-cache'});if(r.ok){const j=await r.json();COURTH=(j.items||[]).map(courtX);COURTHM={open:j.open||0,cheap:j.cheap||0};mergeCourtH();softRender()}}catch(e){}}
+/* 화면용 가벼운 목록(court-lite.json·auc-lite.json): 항목 이름은 fields에 한 번만, 각 줄은 [시세비교, 값…] */
+function liteRows(j){const F=j.fields||[],C=j.cfields||[];return (j.rows||[]).map(r=>{const o={};for(let i=1;i<r.length;i++)if(r[i]!==null)o[F[i-1]]=r[i];const c=r[0];if(Array.isArray(c)){const co={};for(let i=0;i<c.length;i++)if(c[i]!==null)co[C[i]]=c[i];o.compare=co}return o})}
+/* 법원경매 상세에서만 쓰는 값(담당계·전화·매각장소·구조·비교 기준)은 court-detail/00~47.json에서 물건을 열 때 받는다 */
+const CDET={},CDET_N=48;
+const cdetShard=id=>{let h=0;for(const ch of String(id))h=(h*31+ch.charCodeAt(0))>>>0;return h%CDET_N};
+function ensureDetail(it){if(!it||it.src!=='court'||it._d!==false)return Promise.resolve(it);const n=cdetShard(it.id);
+  const p=CDET[n]||(CDET[n]=fetch(`court-detail/${String(n).padStart(2,'0')}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():{}).catch(()=>{delete CDET[n];return null}));
+  return p.then(sh=>{if(!sh)return it;const d=sh[it.id]||{};for(const [k,v] of Object.entries(d)){if(k.startsWith('c_')){if(it.compare)it.compare[k.slice(2)]=v}else it[k]=v}it.org=[it.court,it.dept].filter(Boolean).join(' ');it._d=true;return it})}
 let COURT_P=null;
 function loadCourt(){if(COURT.loaded)return Promise.resolve();return COURT_P||(COURT_P=loadCourt0().finally(()=>{COURT_P=null}))}
 async function loadCourt0(){if(COURT.loaded)return;COURT.loading=true;
-  try{const r=await fetch('court-list.json',{cache:'no-cache'});if(r.ok){const j=await r.json();const its=(j.items||[]).map(courtX);AUC.items=AUC.items.filter(i=>i.src!=='court').concat(its);COURT={loaded:true,loading:false,count:its.length,updatedAt:j.updatedAt}}else COURT.failed=true}catch(e){COURT.failed=true}
+  try{let r=await fetch('court-lite.json',{cache:'no-cache'}).catch(()=>null),lite=!!r?.ok;if(!lite)r=await fetch('court-list.json',{cache:'no-cache'});if(r.ok){const j=await r.json();const its=(lite&&j.lite?liteRows(j).map(x=>({...x,_d:false})):(j.items||[])).map(courtX);AUC.items=AUC.items.filter(i=>i.src!=='court').concat(its);COURT={loaded:true,loading:false,count:its.length,updatedAt:j.updatedAt}}else COURT.failed=true}catch(e){COURT.failed=true}
   COURT.loading=false;COURT.loaded=true;softRender()}
 const COURT_CASE_URL='https://www.courtauction.go.kr/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00';
 async function loadAuctions(){
-  try{const [r]=await Promise.all([fetch('auctions.json',{cache:'no-cache'}),loadMkt()]);if(r.ok){const j=await r.json();if(Array.isArray(j.items)){const keepC=(AUC.items||[]).filter(i=>i.src==='court');AUC={...j,loaded:true};AUC.items=AUC.items.concat(keepC)}}}catch(e){}
+  try{let [r]=await Promise.all([fetch('auc-lite.json',{cache:'no-cache'}).catch(()=>null),loadMkt()]);if(!r?.ok)r=await fetch('auctions.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j.lite&&Array.isArray(j.rows))j.items=liteRows(j);if(Array.isArray(j.items)){const keepC=(AUC.items||[]).filter(i=>i.src==='court');AUC={...j,loaded:true};AUC.items=AUC.items.concat(keepC)}}}catch(e){}
   AUC.loaded=true; mergeCourtH(); softRender();
 }
 function onbidUrl(it){
@@ -3255,6 +3263,7 @@ function courtInfoHtml(id){
   return spec+dates+ap;
 }
 function viewCourtAuction(it){
+  if(it._d===false)AFTER.push(()=>ensureDetail(it).then(()=>{if(route()==='auc-'+it.id)softRender()}));
   if(AUCX[it.id]?.cinfo&&!it._rights)courtRights(it,AUCX[it.id].cinfo);
   AFTER.push(()=>loadAucAI(it.id));AFTER.push(()=>showRoadview(it));AFTER.push(()=>loadCourtPhotos(it));
   const [dl,dc]=aucDday(it), c=it.compare, per=a=>a?Math.round(a/10000).toLocaleString()+'만/㎡':'-';
@@ -5064,6 +5073,7 @@ async function aiFocusCtx(q){
   if(cn)it=AUC.items.find(i=>String(i.caseNo||'').replace(/\s/g,'')===`${cn[1]}타경${cn[2]}`);
   if(!it&&r.startsWith('auc-'))it=AUC.items.find(i=>i.id===r.slice(4));
   if(!it)return '';
+  await ensureDetail(it);
   const ct=it.src==='court',c=it.compare,L=[`# 이용자가 지금 보고 있는 물건 [[auc:${it.id}]] (질문이 이 물건에 관한 것일 때 아래 자료를 근거로 답할 것)`];
   L.push(`${ct?`법원경매 ${it.caseNo||''}${it.itemNo>1?' 물건'+it.itemNo:''} · ${it.court||''} ${it.dept||''}`:'온비드 공매'} | ${it.title} | ${(it.usage||'').split(' > ').pop()} | 감정가 ${wonKRW(it.apsl)} | 최저가 ${wonKRW(it.minp)} (${it.ratio??'-'}%) | 유찰 ${it.fails||0}회 | ${ct?'매각기일':'입찰마감'} ${it.bidEnd||'-'}`);
   if(c&&!c.skip)L.push(`주변 시세 추정 ${wonKRW(c.est)} · 최저가는 시세 대비 ${c.minVsEst}% (${c.basis}${c.low?' · 거래가 적어 참고용':''})`);
@@ -5124,7 +5134,7 @@ $('#chatForm').addEventListener('submit',async e=>{
 document.addEventListener('click',e=>{ if(e.target.closest('#drawer a[href^="#"]')&&innerWidth<700) $('#drawer').hidden=true; });
 
 {const fw=document.querySelector('footer .wrap'); if(fw) fw.innerHTML=footerInfo();}
-render(); loadFeed(); loadAuctions(); loadCourtHome(); loadCourtPix(); initAuth(); loadMarket();
+render(); loadFeed(); (route()==='home'||route()===''?setTimeout(loadAuctions,1800):loadAuctions()); loadCourtHome(); loadCourtPix(); initAuth(); loadMarket();
 
 // 밝은/어두운 화면 전환 (기본: 밝은 화면, 선택은 이 기기에 기억)
 document.getElementById('themeBtn')?.addEventListener('click',()=>{
