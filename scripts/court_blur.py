@@ -173,9 +173,9 @@ def main():
     #   목록이 매각기일 순으로 보이므로 화면 위쪽 물건부터 사진이 생긴다. 유찰돼 한 달 뒤 다시 나와도 사진을 다시 처리하지 않는다(35일 보관)
     def rank(i): return 0 if i.get("cat") in ("apt", "rh", "offi", "sh") else 1
     order = [k for k in home if k in live] + [i["id"] for i in sorted(live.values(), key=lambda i: ((i.get("bidEnd") or "")[:10], rank(i), i.get("bidEnd") or ""))]
-    todo, seen = [], set()
+    todo, picked = [], set()
     for k in order:
-        if k not in seen and k not in done: seen.add(k); todo.append(k)
+        if k not in picked and k not in done: picked.add(k); todo.append(k)
     todo = todo[:LIMIT]
     print("이번에 처리", len(todo), "/ 남은 물건", len([k for k in live if k not in done]))
     warm(); n = nb = nfail = 0; t_last = 0
