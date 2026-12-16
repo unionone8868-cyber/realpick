@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
     inputs:
       dry: { description: '시험 실행(저장 안 함)', required: false, default: '' }
-      limit: { description: '처리할 물건 수', required: false, default: '300' }
+      limit: { description: '처리할 물건 수', required: false, default: '750' }
   schedule:
     # 하루 6번 (한국 시간 08:41 · 11:41 · 14:41 · 17:41 · 21:41 · 23:41). 한 컴퓨터에서 요청 간격(7~9초)은 그대로
     - cron: '41 23 * * *'
@@ -28,4 +28,4 @@ jobs:
       - run: python scripts/court_blur.py
         env:
           BLUR_DRY: ${{ inputs.dry }}
-          BLUR_LIMIT: ${{ inputs.limit || '300' }}
+          BLUR_LIMIT: ${{ inputs.limit || '750' }}

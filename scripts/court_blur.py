@@ -3,7 +3,7 @@
 # - 첫 사진은 얼굴·번호판을 모자이크한 작은 썸네일(t.webp)로 보관하고,
 #   모든 사진의 가릴 위치는 boxes.json 으로 보관한다 (상세 화면이 사진을 보여주기 전에 이 위치를 가린다).
 # - 원본 사진은 저장하지 않는다. 매각이 끝난 물건의 파일은 지운다.
-# - 홈에 나오는 물건 → 매각까지 3~10일 남은 물건(주거용 먼저) 순으로, 한 번에 LIMIT 건까지만 처리한다.
+# - 홈에 나오는 물건 → 매각기일이 가까운 물건(주거용 먼저) 순으로, 한 번에 LIMIT 건·105분까지만 처리한다.
 #   법원 사이트는 상세 조회가 짧은 시간에 몰리면 막으므로 요청 사이 7~9초 쉬고, 차단 신호가 오면 그때까지 한 것을 저장하고 멈춘다.
 import base64, io, json, os, random, re, sys, time
 import cv2, numpy as np, requests
@@ -128,10 +128,13 @@ TOK = {"v": None, "at": 0}
 def store(body):
     if DRY: return {"ok": True}
     if not TOK["v"] or time.time() - TOK["at"] > 240: TOK["v"], TOK["at"] = oidc(), time.time()
-    r = requests.post(STORE, json=body, headers={"Authorization": "Bearer " + TOK["v"]}, timeout=60)
-    if r.status_code != 200: raise RuntimeError("store %d %s" % (r.status_code, r.text[:200]))
-    return r.json()
+    for k in range(4):   # Supabase가 잠깐 5xx(520 등)를 내면 쉬었다가 다시 (2026-12-15 실패 원인)
+        r = requests.post(STORE, json=body, headers={"Authorization": "Bearer " + TOK["v"]}, timeout=60)
+        if r.status_code == 200: return r.json()
+        if r.status_code < 500 or k == 3: raise RuntimeError("store %d %s" % (r.status_code, r.text[:200]))
+        time.sleep(5 * (k + 1))
 b64 = lambda b: base64.b64encode(b).decode()
+shard = lambda k: int(re.sub(r"\D", "", k.rsplit("-", 1)[0])[-1:] or 0)   # 사건번호 끝자리로 보관 기록 파일을 나눈다
 
 def main():
     items = json.load(open("court-list.json"))["items"]
@@ -139,13 +142,26 @@ def main():
     live = {i["id"]: i for i in items if (i.get("bidEnd") or "") > now}
     try: idx = requests.get(PUB + "index.json", timeout=30).json()
     except Exception: idx = {"ids": {}}
-    done = idx.get("ids") or {}
-    # 매각이 끝난 물건 파일 지우기
-    gone = [k for k in done if k not in live]
+    # 처리한 물건 전체(목록에서 잠시 빠진 것 포함)는 keep-0~9.json(파일 하나 512KB 제한이라 나눔), 화면이 읽는 index.json은 지금 진행 중인 물건만
+    done, seen, kept_ok = dict(idx.get("ids") or {}), {}, True
+    for d in range(10):
+        try:
+            r = requests.get(PUB + "keep-%d.json" % d, timeout=30)
+            if r.status_code == 200:
+                for k, v in (r.json().get("ids") or {}).items(): done[k] = v[0]; seen[k] = v[1]
+            elif r.status_code not in (400, 404): kept_ok = False
+        except Exception: kept_ok = False
+    if not kept_ok: print("보관 기록을 다 못 읽어 이번엔 지우지 않음")
+    today_s = now[:10]
+    for k in done:
+        if k in live or k not in seen: seen[k] = today_s
+    # 유찰되면 다음 매각기일(보통 한 달 뒤)까지 목록에서 빠졌다가 다시 나오므로, 마지막으로 본 지 35일이 지난 것만 지운다
+    cut_keep = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600 - 35 * 86400))
+    gone = [k for k in done if k not in live and seen.get(k, today_s) < cut_keep] if kept_ok else []
     for i in range(0, len(gone), 400):
         store({"op": "del", "paths": [p for k in gone[i:i + 400] for p in (k + "/t.webp", k + "/boxes.json")]})
-    for k in gone: done.pop(k, None)
-    print("보관 중", len(done), "· 지운 물건", len(gone))
+    for k in gone: done.pop(k, None); seen.pop(k, None)
+    print("보관 중", len(done), "(진행 중", len([k for k in done if k in live]), ") · 지운 물건", len(gone))
     # 권리 표시는 매각이 끝나도 남겨 둔다 (낙찰 결과와 맞춰 보려고). 120일 지난 것만 지운다
     try: rts = requests.get(PUB + "rights.json", timeout=30).json().get("ids") or {}
     except Exception: rts = {}
@@ -153,19 +169,10 @@ def main():
     rts = {k: v for k, v in rts.items() if v and v[0] >= cut}
     try: home = [i["id"] for i in json.load(open("court-home.json"))["items"]]
     except Exception: home = []
-    # 처리 순서: 홈 물건 → 매각까지 3~10일 남은 주거용 → 3~10일 남은 기타 → 10일 넘게 남은 주거용 → 그 밖 → 1~2일 남은 물건
-    #   (곧 매각돼 사라질 물건보다 오래 화면에 걸릴 물건을 먼저 처리해야, 같은 처리량으로 사진이 보이는 물건이 많아진다)
-    today = time.gmtime(time.time() + 9 * 3600)
-    t0 = time.mktime(time.strptime(time.strftime("%Y-%m-%d", today), "%Y-%m-%d"))
-    def days(i):
-        try: return (time.mktime(time.strptime((i.get("bidEnd") or "")[:10], "%Y-%m-%d")) - t0) / 86400
-        except Exception: return 99
-    def rank(i):
-        d, res = days(i), i.get("cat") in ("apt", "rh", "offi", "sh")
-        if 3 <= d <= 10: return 0 if res else 1
-        if d > 10: return 2 if res else 3
-        return 4
-    order = [k for k in home if k in live] + [i["id"] for i in sorted(live.values(), key=lambda i: (rank(i), i.get("bidEnd") or ""))]
+    # 처리 순서: 홈 물건 → 매각기일이 가까운 순(같은 날이면 주거용 먼저)
+    #   목록이 매각기일 순으로 보이므로 화면 위쪽 물건부터 사진이 생긴다. 유찰돼 한 달 뒤 다시 나와도 사진을 다시 처리하지 않는다(35일 보관)
+    def rank(i): return 0 if i.get("cat") in ("apt", "rh", "offi", "sh") else 1
+    order = [k for k in home if k in live] + [i["id"] for i in sorted(live.values(), key=lambda i: ((i.get("bidEnd") or "")[:10], rank(i), i.get("bidEnd") or ""))]
     todo, seen = [], set()
     for k in order:
         if k not in seen and k not in done: seen.add(k); todo.append(k)
@@ -173,9 +180,13 @@ def main():
     print("이번에 처리", len(todo), "/ 남은 물건", len([k for k in live if k not in done]))
     warm(); n = nb = nfail = 0; t_last = 0
     def save_index():
-        store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(done), "ids": done}, separators=(",", ":")).encode())},
+        cur = {k: v for k, v in done.items() if k in live}
+        store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(cur), "ids": cur}, separators=(",", ":")).encode())},
+                                      *[{"path": "keep-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "처리한 물건 [사진 있음 1/0, 마지막으로 목록에서 본 날] · 35일 보관", "ids": {k: [v, seen.get(k, today_s)] for k, v in done.items() if shard(k) == d}}, separators=(",", ":")).encode())} for d in range(10)],
                                       {"path": "rights.json", "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시(있음/없음 기호만, 이름·원문 없음). 매각 후에도 120일 보관", "ids": rts}, separators=(",", ":"), ensure_ascii=False).encode())}]})
+    t_start = time.time(); MAXMIN = float(os.environ.get("BLUR_MAX_MIN", "105"))
     for cid in todo:
+        if time.time() - t_start > MAXMIN * 60: print("시간 한도", MAXMIN, "분 → 저장하고 멈춤"); break
         wait = GAP + random.random() * 2 - (time.time() - t_last)   # 사진 처리에 걸린 시간만큼 덜 쉰다
         if wait > 0: time.sleep(wait)
         t_last = time.time()
@@ -206,7 +217,7 @@ def main():
         files = [{"path": cid + "/boxes.json", "b64": b64(json.dumps({"v": 1, "p": P}, separators=(",", ":")).encode())}]
         if thumb: files.append({"path": cid + "/t.webp", "b64": b64(thumb)})
         store({"op": "put", "files": files})
-        done[cid] = 1 if thumb else 0; n += 1; rts[cid] = [now[:10], rflag]
+        done[cid] = 1 if thumb else 0; seen[cid] = today_s; n += 1; rts[cid] = [now[:10], rflag]
         if n % 50 == 0: save_index(); print("…", n, "건 · 가린 곳", nb)
         if DRY and n >= 3:
             print("시험 예시", cid, json.dumps(P)[:300]); break
