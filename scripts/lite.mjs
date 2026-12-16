@@ -9,7 +9,7 @@ const rd = async (f) => { try { return JSON.parse(await readFile(new URL(f, ROOT
 const wr = (f, d) => writeFile(new URL(f, ROOT), JSON.stringify(d) + "\n", "utf8");
 export const SHARDS = 48;
 export const shardOf = (id) => { let h = 0; for (const ch of String(id)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % SHARDS; };
-const DETAIL = ["dept", "tel", "place", "struct"];   // 법원경매: 상세 화면에서만 쓰는 값
+const DETAIL = ["tel", "place", "struct"];   // 법원경매: 상세 화면에서만 쓰는 값 (담당계 dept는 같은 건물 묶음 기준(org)에 쓰여 목록에 남김)
 const CDETAIL = ["basis"];                          // 시세 비교 중 상세 화면에서만 쓰는 값
 
 function table(items, skipTop = [], skipCmp = []) {
@@ -39,6 +39,12 @@ export async function buildLite(log = console.log) {
       if (it.compare) for (const k of CDETAIL) if (it.compare[k] != null) d["c_" + k] = it.compare[k];
       if (Object.keys(d).length) sh[shardOf(it.id)][it.id] = d;
     }
+    // 첫 화면용: 지금 이후 매각기일이 가까운 순 120건 (경공매 화면 기본 정렬) — 전체 목록이 오기 전에 바로 보여준다
+    const nowK = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 16).replace("T", " ");
+    const open = c.items.filter((i) => (i.bidEnd || "") > nowK);
+    const first = [...open].sort((a, b) => (a.bidEnd || "9").localeCompare(b.bidEnd || "9")).slice(0, 120);
+    const ft = table(first, DETAIL, CDETAIL);
+    await wr("court-first.json", { updatedAt: c.updatedAt, first: 1, lite: 1, total: open.length, ...ft });
     await rm(new URL("court-detail/", ROOT), { recursive: true, force: true });
     await mkdir(new URL("court-detail/", ROOT), { recursive: true });
     for (let i = 0; i < SHARDS; i++) await wr(`court-detail/${String(i).padStart(2, "0")}.json`, sh[i]);
