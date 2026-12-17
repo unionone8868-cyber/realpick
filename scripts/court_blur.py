@@ -134,7 +134,10 @@ def store(body):
     if DRY: return {"ok": True}
     if not TOK["v"] or time.time() - TOK["at"] > 240: TOK["v"], TOK["at"] = oidc(), time.time()
     for k in range(4):   # Supabase가 잠깐 5xx(520 등)를 내면 쉬었다가 다시 (2026-12-15 실패 원인)
-        r = requests.post(STORE, json=body, headers={"Authorization": "Bearer " + TOK["v"]}, timeout=60)
+        try: r = requests.post(STORE, json=body, headers={"Authorization": "Bearer " + TOK["v"]}, timeout=90)
+        except requests.exceptions.RequestException as e:   # 저장 서버 응답이 늦으면(읽기 시간 초과) 쉬었다가 다시
+            if k == 3: raise
+            time.sleep(10 * (k + 1)); continue
         if r.status_code == 200: return r.json()
         if r.status_code < 500 or k == 3: raise RuntimeError("store %d %s" % (r.status_code, r.text[:200]))
         time.sleep(5 * (k + 1))
