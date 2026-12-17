@@ -7,6 +7,8 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import { courtCat } from './auctions.mjs';
+// 같은 건물·단지를 알아보는 열쇠: '시군구|동(리) 본번' (예: '강서구|화곡동 869') — 화면(js/03-report.js)의 bldKey와 같은 규칙
+const bldKey = (sgg, t) => { const m = String(t || '').replace(/\s+/g, ' ').match(/(\S+?(?:동|리|가)\d*)\s+(?:산\s*)?(\d+)(?:-\d+)?/); return m ? `${sgg || ''}|${m[1]} ${m[2]}` : null; };
 const B = 'https://www.courtauction.go.kr';
 const DRY = !!process.env.COURT_DRY, KEEP_DAYS = 60, SIZE = 50, MAXP = 200;
 const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
@@ -46,7 +48,7 @@ outer: for (const [lcl, mcl] of USG) for (const [st, won] of STAT) {
       if (!date) continue;
       const usage = strip(x.dspslUsgNm) || '';
       const cat = courtCat({ usage, uc: [x.lclsUtilCd] }) || 'etc';
-      got.set(id + '|' + date, [id, date, won, won ? num(x.maeAmt) || 0 : 0, num(x.minmaePrice) || 0, num(x.gamevalAmt) || 0, (SIDO[strip(x.hjguSido)] || SDCD[String(x.srchHjguSiguCd || x.daepyoSidoCd || '').slice(0, 2)] || sidoShort(strip(x.hjguSido))), strip(x.hjguSigu) || '', cat, num(x.yuchalCnt) || 0, num(x.maxArea) || num(x.minArea) || null]);
+      got.set(id + '|' + date, [id, date, won, won ? num(x.maeAmt) || 0 : 0, num(x.minmaePrice) || 0, num(x.gamevalAmt) || 0, (SIDO[strip(x.hjguSido)] || SDCD[String(x.srchHjguSiguCd || x.daepyoSidoCd || '').slice(0, 2)] || sidoShort(strip(x.hjguSido))), strip(x.hjguSigu) || '', cat, num(x.yuchalCnt) || 0, num(x.maxArea) || num(x.minArea) || null, bldKey(strip(x.hjguSigu), strip(x.printSt) || '')]);
     }
     if (pg === 1) process.stdout.write(`${mcl}/${st}:${total} `);
     if (!rows.length || pg * SIZE >= total) break;
@@ -64,5 +66,5 @@ const map = new Map(prev.map(r => [r[0] + '|' + r[1], r]));
 for (const [k, r] of got) map.set(k, r);
 const cut = new Date(Date.now() + 9 * 3600e3 - KEEP_DAYS * 864e5).toISOString().slice(0, 10);
 const rows = [...map.values()].filter(r => r[1] >= cut).sort((a, b) => b[1].localeCompare(a[1]));
-fs.writeFileSync('court-results.json', JSON.stringify({ source: '대법원 법원경매정보 매각결과', updatedAt: new Date().toISOString(), note: '최근 ' + KEEP_DAYS + '일 매각기일 결과. 사람 이름·비고는 저장하지 않음.', fields: ['id', 'date', 'won', 'amt', 'minp', 'apsl', 'sido', 'sgg', 'cat', 'fails', 'area'], rows }));
+fs.writeFileSync('court-results.json', JSON.stringify({ source: '대법원 법원경매정보 매각결과', updatedAt: new Date().toISOString(), note: '최근 ' + KEEP_DAYS + '일 매각기일 결과. 사람 이름·비고는 저장하지 않음.', fields: ['id', 'date', 'won', 'amt', 'minp', 'apsl', 'sido', 'sgg', 'cat', 'fails', 'area', 'bk'], rows }));
 console.log('court-results.json', rows.length, '행');

@@ -245,10 +245,23 @@ function courtInfoHtml(id){
   const ap=(i.appraisal||[]).length?`<details class="dsec"><summary style="cursor:pointer"><h2 style="display:inline">감정평가 요점</h2> <span class="note">펼쳐 보기</span></summary><dl class="facts" style="background:transparent;padding:0;gap:8px 16px;margin-top:10px">${i.appraisal.map(a=>`<dt>${esc(a.k)}</dt><dd style="white-space:pre-line">${esc(a.t)}</dd>`).join('')}${(i.bld||[]).map(b=>`<dt>건물 ${esc(b.k)}</dt><dd style="white-space:pre-line">${esc(b.t)}</dd>`).join('')}${(i.land||[]).filter(l=>l.area).map(l=>`<dt>대지 ${esc(l.k)}</dt><dd>${esc(l.jimok||'')} ${esc(l.area)}${l.share?' 중 '+esc(l.share)+' 지분':''}</dd>`).join('')}</dl></details>`:'';
   return spec+dates+ap;
 }
+/* 같은 건물·단지 지난 경매 이력 (최근 2개월 법원경매 매각결과, court-hist/00~31.json)
+   건물 열쇠 = '시군구|동(리) 본번' — scripts/court-results.mjs의 bldKey와 같은 규칙. 참고 정보로만 보여준다
+   (2026-12 시험: 같은 건물 이전 낙찰가를 예상 낙찰가에 섞으면 오히려 오차가 커져 계산에는 쓰지 않음) */
+const bldKey=it=>{const m=String(it.title||'').replace(/\s+/g,' ').match(/(\S+?(?:동|리|가)\d*)\s+(?:산\s*)?(\d+)(?:-\d+)?/);return m?`${it.sgg||''}|${m[1]} ${m[2]}`:null};
+const BLDH={},bldShard=k=>{let h=0;for(const ch of String(k))h=(h*31+ch.charCodeAt(0))>>>0;return h%32};
+function loadBldHist(it){const k=bldKey(it);if(!k||k in BLDH)return;BLDH[k]=null;
+  fetch(`court-hist/${String(bldShard(k)).padStart(2,'0')}.json`,{cache:'no-cache'}).then(r=>r.ok?r.json():null).then(j=>{BLDH[k]=(j?.k?.[k]||[]).filter(r=>r[0]!==it.id);const el=$('#bldHist');if(el&&route()==='auc-'+it.id)el.innerHTML=bldHistHtml(it)}).catch(()=>{delete BLDH[k]})}
+function bldHistHtml(it){const k=bldKey(it);if(!k)return '';const L=BLDH[k];if(!L||!L.length)return '';
+  const CN={apt:'아파트',offi:'오피스텔',rh:'빌라',sh:'단독·다가구',land:'토지',nrg:'상가·업무',indu:'공장·창고',etc:'기타'};
+  const sold=L.filter(r=>r[2]&&r[3]&&r[5]),avg=sold.length?Math.round(sold.reduce((s,r)=>s+r[3]/r[5],0)/sold.length*100):null;
+  const rows=L.slice(0,8).map(r=>`<tr><td class="num">${r[1].slice(2).replace(/-/g,'.')}</td><td>${esc(doneCaseNo(r[0])||'')}<br><span class="note">${CN[r[8]]||''} · 유찰 ${r[6]}회</span></td><td class="r num">${r[5]?wonKRW(r[5]):'-'}</td><td class="r num">${r[2]?`<b>${wonKRW(r[3])}</b>${r[5]?`<br><span class="note">감정가의 ${Math.round(r[3]/r[5]*100)}%</span>`:''}`:'<span class="note">유찰</span>'}</td></tr>`).join('');
+  return `<div class="dsec"><h2>같은 건물·단지 최근 경매</h2><p class="note" style="margin:0 0 10px">${esc(k.split('|')[1])} 주소의 최근 2개월 법원경매 매각기일 결과예요${sold.length?` · 낙찰 ${sold.length}건 평균 <b>감정가의 ${avg}%</b>`:''}. 호수·면적·권리관계가 달라 이 물건 가격과 직접 같지는 않아요.</p>
+  <div class="tablewrap"><table class="mtable" style="min-width:420px"><thead><tr><th>매각일</th><th>사건</th><th class="r">감정가</th><th class="r">결과</th></tr></thead><tbody>${rows}</tbody></table></div>${L.length>8?`<p class="note" style="margin-top:6px">외 ${L.length-8}건</p>`:''}</div>`}
 function viewCourtAuction(it){
   if(it._d===false)AFTER.push(()=>ensureDetail(it).then(()=>{if(route()==='auc-'+it.id)softRender()}));
   if(AUCX[it.id]?.cinfo&&!it._rights)courtRights(it,AUCX[it.id].cinfo);
-  AFTER.push(()=>loadAucAI(it.id));AFTER.push(()=>showRoadview(it));AFTER.push(()=>loadCourtPhotos(it));
+  AFTER.push(()=>loadAucAI(it.id));AFTER.push(()=>showRoadview(it));AFTER.push(()=>loadCourtPhotos(it));AFTER.push(()=>loadBldHist(it));
   const [dl,dc]=aucDday(it), c=it.compare, per=a=>a?Math.round(a/10000).toLocaleString()+'만/㎡':'-';
   return `<a class="back" href="#auctions">← 경매·공매 목록</a>
   <div class="dgrid"><div style="min-width:0">
@@ -264,6 +277,7 @@ function viewCourtAuction(it){
       ${c.samples?.length?`<div class="tablewrap" style="margin-top:12px"><table class="mtable" style="min-width:480px"><thead><tr><th>거래일</th><th>동</th><th class="r">면적</th><th class="r">거래가</th><th class="r">㎡당</th></tr></thead><tbody>${c.samples.map(s=>`<tr><td class="num">${esc(s.date)}</td><td>${esc(s.dong)}${s.tag?` <span class="note">${esc(s.tag)}</span>`:''}</td><td class="num r">${(+s.area).toLocaleString()}㎡</td><td class="num r">${wonKRW(s.amount)}</td><td class="num r">${per(s.amount/s.area)}</td></tr>`).join('')}</tbody></table></div>`:''}
       <p class="note" style="margin-top:10px">같은 동네·같은 종류 거래의 ㎡당 중앙값으로 계산한 참고치예요. 호실 위치·건물 상태·권리관계는 반영하지 못합니다.</p>`}</div>
     <div id="courtInfo">${courtInfoHtml(it.id)}</div>
+    <div id="bldHist">${bldHistHtml(it)}</div>
     <div class="dsec"><h2>매각 정보</h2><dl class="facts" style="background:transparent;padding:0;gap:8px 16px"><dt>사건번호</dt><dd class="num">${esc(it.caseNo||'-')}${it.itemNo>1?` · 물건번호 ${it.itemNo}`:''}</dd><dt>소재지</dt><dd>${esc(it.title)}</dd>${it.struct?`<dt>구조·면적</dt><dd>${esc(it.struct)}</dd>`:''}${it.area?`<dt>면적</dt><dd class="num">${(+it.area).toLocaleString()}㎡ (${pyeong(it.area)}평)</dd>`:''}<dt>매각기일</dt><dd class="num">${esc(it.bidEnd||'-')}</dd><dt>매각장소</dt><dd>${esc(it.place||'-')}</dd><dt>담당</dt><dd>${esc(it.org||'-')}${it.tel?` · <span class="num">${esc(it.tel)}</span>`:''}</dd></dl>
       <p class="note" style="margin-top:10px">권리관계(선순위 임차인·유치권 등)는 목록에 없어요. 입찰 전에 법원경매정보에서 <b>매각물건명세서·현황조사서·감정평가서</b>를 꼭 확인하세요.</p></div>
   </div>

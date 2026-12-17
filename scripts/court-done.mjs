@@ -1,7 +1,7 @@
 // 매각이 끝난 법원경매 물건: "리얼픽 예상 낙찰가 → 실제 낙찰가"를 court-done.json에 모은다 (화면: 시장 리포트 > 법원경매)
 // - 예상가는 매각 전에 사이트가 보여준 값(court-snap.json)을 먼저 쓰고,
 //   기록이 없던 날(기록 시작 전)은 그 매각기일 '이전'의 낙찰 결과만으로 계산한 값을 쓴다 (나중 결과를 미리 보고 맞히는 일 없음)
-import { readFile, writeFile } from "node:fs/promises";
+import { readFile, writeFile, mkdir, rm } from "node:fs/promises";
 const rd = async (f, d) => { try { return JSON.parse(await readFile(new URL("../" + f, import.meta.url), "utf8")); } catch { return d; } };
 const cr = await rd("court-results.json", { rows: [] }), snap = (await rd("court-snap.json", { ids: {} })).ids || {};
 const rows = cr.rows.filter((r) => r[1] && r[4] && r[5]);
@@ -39,3 +39,18 @@ await writeFile(new URL("../court-done.json", import.meta.url), JSON.stringify({
   fields: ["id", "date", "sido", "sgg", "cat", "area", "apsl", "minp", "amt", "pred", "fails", "src"], sum, rows: out.slice(0, 5000),
 }));
 console.log("court-done.json:", sum);
+
+// 같은 건물·단지 지난 경매 이력: court-hist/00~31.json (건물 열쇠 bk로 나눔). 물건 상세에서 그 물건의 열쇠가 든 파일 하나만 받는다
+const HN = 32, hshard = (k) => { let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % HN; };
+const H = Array.from({ length: HN }, () => ({}));
+for (const r of cr.rows) {
+  const bk = r[11]; if (!bk) continue;
+  (H[hshard(bk)][bk] ||= []).push([r[0], r[1], r[2] ? 1 : 0, r[3] || 0, r[4] || 0, r[5] || 0, r[9] || 0, r[10] || null, r[8]]);
+}
+await rm(new URL("../court-hist/", import.meta.url), { recursive: true, force: true });
+await mkdir(new URL("../court-hist/", import.meta.url), { recursive: true });
+for (let i = 0; i < HN; i++) {
+  for (const k in H[i]) H[i][k].sort((a, b) => b[1].localeCompare(a[1]));
+  await writeFile(new URL(`../court-hist/${String(i).padStart(2, "0")}.json`, import.meta.url), JSON.stringify({ f: ["id", "date", "won", "amt", "minp", "apsl", "fails", "area", "cat"], k: H[i] }));
+}
+console.log("court-hist:", H.reduce((s, h) => s + Object.keys(h).length, 0), "개 건물");
