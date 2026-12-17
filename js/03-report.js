@@ -330,7 +330,7 @@ async function aiFbSave(id,v,btn){const box=btn.closest('.aifb'),msg=box?.queryS
 function aiOpinionHtml(d,id){if(id)aiFbLoad(id);
   const li=a=>(a||[]).map(t=>`<li>${esc(t)}</li>`).join('');
   return `<div class="rpt-aiop"><h3>AI 의견 <span class="note" style="font-weight:400">${d.at?fmtTime(d.at):''}</span></h3>
-    ${id&&(d.v||0)<5?`<div class="aiop-old"><span class="note">예전 방식으로 만든 의견이에요. ${d.src==='court'?'매각물건명세서·입찰가 범위를 반영한 ':''}새 의견을 받을 수 있어요.</span><button type="button" class="btn sm" data-aucai="${esc(id)}">새로 받기</button></div>`:''}
+    ${id&&(d.v||0)<5?`<div class="aiop-old"><span class="note">예전 방식으로 만든 의견이에요. ${d.src==='court'?'매각물건명세서·입찰가 범위를 반영한 ':''}새 의견을 받을 수 있어요.</span><button type="button" class="btn sm" data-aucai="${esc(id)}">AI 의견 받기</button></div>`:''}
     ${d.summary?`<p class="sum">${esc(d.summary)}</p>`:''}
     ${d.nums?.length?`<div class="aiop-nums">${d.nums.map(n=>`<div><span>${esc(n.k)}</span><b>${esc(n.v)}</b>${n.s?`<small>${esc(n.s)}</small>`:''}</div>`).join('')}</div>`:''}
     ${d.price?.length?`<div class="aiop-price"><h3>가격 판단</h3><ul>${li(d.price)}</ul></div>`:''}
