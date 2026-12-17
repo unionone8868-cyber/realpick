@@ -822,13 +822,15 @@ function autoPlan(extra){const{Wl,Dl,dx}=frame(),it=[],res=RES.has(S.concept)&&!
  if(res){resPlan(S.concept==='house',Wl,Dl,dx,add,blk);return it}
  const G=(...a)=>{const r=grid(...a);for(const i of r){const[w,d]=sizeOf(i.t,{});blk.push([i.x-w/2-.2,i.z-d/2-.2,i.x+w/2+.2,i.z+d/2+.2])}it.push(...r)};
  const side=dx>Wl/2?-1:1,cashX=dx+side*2.1,c=S.concept;
- if(c==='bbq'){const K=clamp(Dl*.26,2.2,2.8),kl=snap(clamp(Wl*.55,2.4,Wl-1.6));(add('kitchen',.3+kl/2,.42,0,{len:kl})||add('kitchen',Wl-.3-kl/2,.42,0,{len:kl})||add('kitchen',Wl/2,.42,0,{len:snap(Math.max(1.6,kl*.6))}));const pl=snap(Wl-1.3);if(pl>1)add('partition',pl/2,K,0,{len:pl},(S.cut||[]).length?0:1);add('counter',cashX,Dl-.6);G([.35,K+.6,Wl-.35,Dl-.25],'bbq4',.7,.9,blk)}
+ /* 주통로: 입구에서 안쪽(카운터·주방)까지 1.1m 폭을 먼저 비워 두고 좌석을 채운다 (2026-12 점검: 카페·스터디카페·고깃집에서 입구→카운터 통로가 막힘) */
+ const aisle=z0=>blk.push([clamp(dx,.6,Wl-.6)-.55,z0,clamp(dx,.6,Wl-.6)+.55,Dl]);
+ if(c==='bbq'){const K=clamp(Dl*.26,2.2,2.8),kl=snap(clamp(Wl*.55,2.4,Wl-1.6));(add('kitchen',.3+kl/2,.42,0,{len:kl})||add('kitchen',Wl-.3-kl/2,.42,0,{len:kl})||add('kitchen',Wl/2,.42,0,{len:snap(Math.max(1.6,kl*.6))}));const pl=snap(Wl-1.3);if(pl>1)add('partition',pl/2,K,0,{len:pl},(S.cut||[]).length?0:1);add('counter',cashX,Dl-.6);if(Wl>=10)aisle(K);G([.35,K+.6,Wl-.35,Dl-.25],'bbq4',.7,.9,blk)}
  else if(c==='pizza'){const K=clamp(Dl*.3,2.4,3);(add('oven',Wl-1.2,.9)||add('oven',1.2,.9)||add('oven',Wl/2,.9));const kl=snap(clamp(Wl*.45,1.6,Wl-3));if(kl>=1.6)(add('kitchen',.3+kl/2,.42,0,{len:kl})||add('kitchen',Wl-.3-kl/2,.42,0,{len:kl}));add('counter',Wl/2,K-.35);add('counter',cashX,Dl-.6);G([.35,K+.6,Wl-.35,Dl-.25],Wl>=6?'table4':'table2',.8,.8,blk)}
- else if(c==='cafe'){const cl=snap(clamp(Wl*.45,2.4,Wl-1.4));const ccR=add('cafecounter',Wl-.35-cl/2,1.17,0,{len:cl});if(!ccR)add('cafecounter',.35+cl/2,1.17,0,{len:cl})||add('cafecounter',Wl/2,1.17,0,{len:snap(Math.max(2.4,cl*.7))});if(ccR&&Wl-.35-cl>2.8)add('sofa',1.35,.5);G([.35,2.9,Wl-.35,Dl-.25],'table2',.6,.7,blk);add('plant',.45,Dl-.45);add('plant',Wl-.45,Dl-.45)}
+ else if(c==='cafe'){const cl=snap(clamp(Wl*.45,2.4,Wl-1.4));const ccR=add('cafecounter',Wl-.35-cl/2,1.17,0,{len:cl});if(!ccR)add('cafecounter',.35+cl/2,1.17,0,{len:cl})||add('cafecounter',Wl/2,1.17,0,{len:snap(Math.max(2.4,cl*.7))});if(ccR&&Wl-.35-cl>2.8)add('sofa',1.35,.5);aisle(2.5);G([.35,2.9,Wl-.35,Dl-.25],'table2',.75,.75,blk);add('plant',.45,Dl-.45);add('plant',Wl-.45,Dl-.45)}
  else if(c==='office'){let cx0=.6;if(Wl>=8&&Dl>=7&&add('meeting',2.25,2))cx0=4.7;for(let x=cx0;x<Wl-.5;x+=1)add('cabinet',x,.25);add('counter',cashX,Dl-.7);G([.4,1.3,Wl-.4,Dl-.3],'desk4',1.1,1.1,blk);add('sofa',clamp(dx-side*2.8,1.1,Wl-1.1),Dl-.55,Math.PI);add('plant',.45,Dl-.45);add('plant',Wl-.45,Dl-.45)}
  else if(c==='salon'){const n=Math.max(2,Math.floor((Wl-.6)/1.1));for(let i=0;i<n;i++)add('salonst',.5+.5+i*1.1,.76);const ns=Dl>=6?Math.min(3,Math.floor((Dl-4)/.85)):1;for(let i=0;i<ns;i++)add('shampoo',.76,2.4+i*.85,Math.PI/2);add('counter',cashX,Dl-.6);add('sofa',clamp(dx-side*2.8,1.1,Wl-1.1),Dl-.5,Math.PI);if(Dl>=7.5){const m=Math.max(1,Math.floor((Wl-2.6)/1.1));for(let i=0;i<m;i++)add('salonst',2+.5+i*1.1,Dl/2+.3,Math.PI)}add('plant',Wl-.45,Dl-.45);add('bigplant',Wl-.5,2.2)}
  else if(c==='conv'){const wl=snap(clamp(Wl*.6,2.2,Wl-1.4));add('walkin',Wl-.3-wl/2,.42,0,{len:wl});const sl=snap(clamp(Dl-3.6,1.6,Dl-1.2));add('wallshelf',.27,1.0+sl/2,Math.PI/2,{len:sl});add('wallshelf',Wl-.27,1.6+sl/2,-Math.PI/2,{len:Math.max(1.2,sl-.6)});add('convcounter',cashX,Dl-.8);add('icebox',clamp(cashX+side*1.9,.8,Wl-.8),Dl-.8);G([1.3,1.9,Wl-1.3,Dl-2.2],'gondola',1.1,1.15,blk)}
- else if(c==='study'){add('kiosk',clamp(dx+side*1.2,.5,Wl-.5),Dl-.6);add('waterdisp',clamp(dx-side*1.3,.4,Wl-.4),Dl-.35);add('printer',clamp(dx-side*2,.4,Wl-.4),Dl-.4);for(let x=.6;x<Math.min(Wl-.5,3.4);x+=.95)add('locker',x,Dl-.25,Math.PI);for(let x=.5;x<Wl-.4;x+=.9)add('studydesk',x,.68);G([.4,2.2,Wl-.4,Dl-1.6],'studydesk',0,.25,blk)}
+ else if(c==='study'){add('kiosk',clamp(dx+side*1.2,.5,Wl-.5),Dl-.6);add('waterdisp',clamp(dx-side*1.3,.4,Wl-.4),Dl-.35);add('printer',clamp(dx-side*2,.4,Wl-.4),Dl-.4);for(let x=.6;x<Math.min(Wl-.5,3.4);x+=.95)add('locker',x,Dl-.25,Math.PI);for(let x=.5;x<Wl-.4;x+=.9)add('studydesk',x,.68);aisle(1.6);G([.4,2.2,Wl-.4,Dl-1.6],'studydesk',0,.75,blk)}
  else if(c==='holdem'){const bl=snap(clamp(Wl*.55,2.6,Wl-1.2));add('bar',Wl/2,1.2,0,{len:bl});add('counter',cashX,Dl-.6);G([.4,3,Wl-.4,Dl-.25],'poker',1,.9,blk);add('tv',.1,Dl*.55,Math.PI/2,null,1);add('tv',Wl-.1,Dl*.55,-Math.PI/2,null,1);add('plant',.45,Dl-.45)}
  return it}
 
@@ -837,18 +839,22 @@ function resRooms(house,Wl,Dl,dx,v){let usedCorr=0;
  const studio=Dl<5.4||Wl<5||Wl*Dl<42;let hub=[Wl/2,Dl/2];
  if(studio){R('거실·침실',0,0,Wl,Dl,false,{studio:1});if(Wl>=4&&Dl>=4)R('욕실',Wl-2.1,0,Wl,2.3,true,{bath:1})}
  else{const Db=snap(clamp(Dl*.56,3.2,Dl-2.2));hub=[dx,Db];
-  const bays=Wl>=(house?11:9)?[['침실',.27],['거실',house?.43:.4],['안방',0]]:Wl>=6.5?[['거실',.58],['안방',0]]:[['거실',0]];
+  const bays=Wl>=12?[['침실',.21],['침실',.21],['거실',house?.32:.3],['안방',0]]:Wl>=9?[['침실',.27],['거실',house?.43:.4],['안방',0]]:Wl>=6.5?[['거실',.58],['안방',0]]:[['거실',0]];
   let x=0;bays.forEach(([n,f],i)=>{const x1=i===bays.length-1?Wl:snap(x+Wl*f);R(n,x,0,x1,Db,n!=='거실');x=x1});if(v.flip)rooms.forEach(r=>{const a=r.x0;r.x0=snap(Wl-r.x1);r.x1=snap(Wl-a)});
   let c0=clamp(dx-.75,0,Wl),c1=clamp(dx+.75,0,Wl);const bigLeft=c0>=Wl-c1,sm=bigLeft?[c1,Wl]:[0,c0],big=bigLeft?[0,c0]:[c1,Wl],smW=sm[1]-sm[0],bW=big[1]-big[0];
   if(smW<1.5){if(bigLeft)c1=Wl;else c0=0}
-  else{const bw=Math.min(smW,house?2.6:2.3),rem=smW-bw,b=rem<1.2?sm:(bigLeft!==!!v.swap)?[sm[0],sm[0]+bw]:[sm[1]-bw,sm[1]];const corr=v.corr&&rem>=1.2&&Dl-Db-1>=2.4,zz=corr?Db+1:Db;if(corr){R('복도',sm[0],Db,sm[1],Db+1,false,{corr:1});usedCorr=1}R('욕실',b[0],zz,b[1],Dl,true,{bath:1});
+  else{const bw=Math.min(smW,house?2.6:2.3),rem=smW-bw,b=rem<1.2?sm:(bigLeft!==!!v.swap)?[sm[0],sm[0]+bw]:[sm[1]-bw,sm[1]];const corr=v.corr&&rem>=1.2&&Dl-Db-1>=2.4,zz=corr?Db+1:Db;if(corr){R('복도',sm[0],Db,sm[1],Db+1,false,{corr:1});usedCorr=1}
+   /* 욕실은 깊이 2.6m(주택 2.8m)까지만: 실제 욕실은 4~6㎡. 남는 뒤쪽(입구 벽 쪽)은 방·드레스룸·다용도실로 (2026-12 점검: 욕실이 11~18㎡로 나옴) */
+   const back=Dl-zz,bd=back>=3.4?Math.max(2,Math.min(house?2.8:2.6,back-1.4)):Math.min(back,house?2.8:2.6),bz1=snap(zz+bd);R('욕실',b[0],zz,b[1],Dl-bz1>=1.4?bz1:Dl,true,{bath:1});
+   if(Dl-bz1>=1.4){const bw2=b[1]-b[0];R(Dl-bz1>=2.4&&bw2>=2.2?'침실':'다용도실',b[0],bz1,b[1],Dl,true)}
    if(rem>=1.2){const o=b[0]<=sm[0]+.001?[b[1],sm[1]]:[sm[0],b[0]];R(rem>=2.4?'침실':house?'다용도실':'드레스룸',o[0],zz,o[1],Dl,true)}}
   if(bW>=1.5){const kw=Math.min(bW,house?5:4.2),rem=bW-kw,k=rem<1.4?big:(bigLeft!==!!v.swapB)?[big[1]-kw,big[1]]:[big[0],big[0]+kw];R('주방·식당',k[0],Db,k[1],Dl,false,{kit:1});
    if(rem>=1.4){const o=k[0]<=big[0]+.001?[k[1],big[1]]:[big[0],k[0]];R(rem>=2.4?'침실':'다용도실',o[0],Db,o[1],Dl,true)}}
   else{if(bigLeft)c0=0;else c1=Wl}
-  R('현관',c0,Db,c1,Dl,false,{hall:1});
+  /* 현관은 입구 쪽 1.8m만(보통 2~4㎡), 안쪽은 열린 복도 (2026-12 점검: 현관이 6~9㎡로 나옴) */
+  {const hd=1.8;if(Dl-Db-hd>=.8){R('복도',c0,Db,c1,snap(Dl-hd),false,{corr:1});R('현관',c0,snap(Dl-hd),c1,Dl,false,{hall:1})}else R('현관',c0,Db,c1,Dl,false,{hall:1})}
   const m=rooms.find(r=>r.n==='안방');
-  if(house&&m&&m.x1-m.x0>=3.4&&Db>=4.1){const out=m.x1>=Wl-.01;m.ens=R('샤워실',out?m.x1-1.8:m.x0,Db-1.8,out?m.x1:m.x0+1.8,Db,true,{bath:1,opensTo:m})}}
+  if((house||Wl*Dl>=95)&&m&&m.x1-m.x0>=3.4&&Db>=4.1){const out=m.x1>=Wl-.01;m.ens=R('샤워실',out?m.x1-1.8:m.x0,Db-1.8,out?m.x1:m.x0+1.8,Db,true,{bath:1,opensTo:m})}}
  for(const base of['침실','욕실']){const L=rooms.filter(r=>r.n===base);if(L.length>1)L.forEach((r,i)=>r.n=base+(i+1))}
  const inR=(r,x,z)=>x>r.x0+.001&&x<r.x1-.001&&z>r.z0+.001&&z<r.z1-.001,at=(x,z)=>rooms.find(r=>inR(r,x,z));
  const closedAt=(x,z,e1,e2)=>rooms.some(r=>r.closed&&r!==e1&&r!==e2&&inR(r,x,z));
@@ -898,7 +904,7 @@ function furnishRooms(rooms,add,blk,Dl){
    if(useW){const dn=head==='top'||head==='bottom'?D:W,len=snap(Math.min(2.4,dn-(r.ens?2.6:1.1)));if(len>=.9)wp(r,ws,near+dir*(len/2+.08),'wardrobe',{len})}
    if(!master)wp(r,ws===sHi?sLo:sHi,far-dir*.75,'desk1')}
   else if(r.bath){if(Math.min(W,D)>=2&&h1-h0>=1.8)wp(r,head,h0+.88,'bath');else wp(r,head,h1-.52,'shower');const[a,b]=along(r,sLo);wp(r,sLo,(a+b)/2+dir*.15,'toilet');wp(r,sHi,(a+b)/2+dir*.15,'sink')||wp(r,sHi,far-dir*.5,'sink')}
-  else if(r.hall){if(W>=1.3)wp(r,'left',r.z1-.8,'shoes',null,true)}
+  else if(r.hall){if(W>=1.3)wp(r,'left',r.z1-1.25,'shoes',null,true)}   // 문 바로 앞(0.8m 안)을 비운다
   else if((r.f||r.n)==='다용도실'){wp(r,head,h0+.42,'washer');wp(r,head,h0+1.12,'washer');wp(r,head,h1-.5,'cabinet')}
   else if((r.f||r.n)==='드레스룸'){wp(r,head,(h0+h1)/2,'wardrobe',{len:snap(Math.min(h1-h0-.2,2.4))});const[a,b]=along(r,sLo);if(b-a>2.2)wp(r,sLo,(a+b)/2,'wardrobe',{len:snap(Math.min(b-a-1.4,2))})}
   if(r.closed)blk.push([r.x0,r.z0,r.x1,r.z1])}}
