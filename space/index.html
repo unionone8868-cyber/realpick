@@ -1434,7 +1434,7 @@ loadModels();
  $('#fiText').textContent=`${k?k+' · ':''}면적 ${a}㎡를 가로 ${S.W} m × 세로 ${S.D} m 직사각형으로 보고 만든 예상 배치예요. 실제 구조와 다를 수 있으니 도면을 올려 AI 분석을 하거나 아래에서 치수·${RES.has(c)?'형태':'업종'}를 바꿔 보세요.`;
  $('#sampleNote').hidden=true})();
 syncChips();syncInputs();buildRoom();layout();setView('persp');
-if(/[?&]debug=1/.test(location.search))window.__sf={restore,cam,ctl,S,furnG,refresh,serial,buildRoom};
+if(/[?&]debug=1/.test(location.search))window.__sf={restore,cam,ctl,S,furnG,refresh,serial,buildRoom,boxes};
 }
 </script>
 </body></html>
