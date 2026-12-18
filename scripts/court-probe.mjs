@@ -38,8 +38,8 @@ const call = (cort, size) => page.evaluate(async body => { const r = await fetch
 let tot = 0, days = {}, sample = null;
 for (const c of corts) {
   await sleep(2500 + Math.random() * 1000);
-  const j = await call(c, c === 'B000210' ? 50 : 1); if (j?.data?.ipcheck === false) { console.log('차단 신호, 멈춤'); break }
-  const n = +(j?.data?.dma_pageInfo?.totalCnt || 0); tot += n;
+  const j = await call(c, c === 'B000210' ? 50 : 10); if (j?.data?.ipcheck === false) { console.log('차단 신호, 멈춤'); break }
+  const n = +(j?.data?.dma_pageInfo?.totalCnt || 0); tot += n; process.stdout.write(`${c}:${n}${j?.data ? '' : '(오류 ' + JSON.stringify(j).slice(0, 80) + ')'} `);
   for (const r of j?.data?.dlt_srchResult || []) { days[r.maeGiil] = (days[r.maeGiil] || 0) + 1; if (!sample) sample = r }
 }
 console.log('== 전국 예정물건 합계', tot, '(법원', corts.length, ')');
