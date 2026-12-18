@@ -3,7 +3,7 @@ name: 공고·금리 자동 갱신
 on:
   schedule:
     # 매일 오전 6시 17분(한국 시간) = 전날 21:17 UTC
-    - cron: "17 21 * * *"
+    - cron: "47 21 * * *"
   workflow_dispatch: {}   # Actions 탭에서 'Run workflow'로 바로 실행
 
 permissions:
