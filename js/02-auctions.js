@@ -61,7 +61,8 @@ function aucModeBase(){
   return AUC.items.filter(it=>aucDday(it)[1]!=='closed'&&(AF.mode==='court'?it.src==='court':it.src!=='court'&&(AF.mode==='all'||(AF.mode==='trust'?!!trustOf(it.org):isKdic(it)))));
 }
 function aucBase(){
-  const {sidos,words}=splitRegionQuery(AF.q);
+  /* 사건번호(2025타경1234)·물건번호도 검색창에서 찾히게: '2025 타경 1234', '2025타경1234(2)'도 같은 번호로 */
+  const {sidos,words}=splitRegionQuery(String(AF.q||'').replace(/(\d{2,4})\s*타경\s*(\d+)(?:\s*\(\s*\d+\s*\))?/g,'$1타경$2'));
   const num=v=>v===''||v==null?null:Number(v), py=AF.unit==='py'?3.3058:1;
   const apMin=num(AF.apMin),apMax=num(AF.apMax),mpMin=num(AF.mpMin),mpMax=num(AF.mpMax),rMin=num(AF.rMin),rMax=num(AF.rMax),fails=num(AF.fails);
   const laMin=num(AF.laMin),laMax=num(AF.laMax),baMin=num(AF.baMin),baMax=num(AF.baMax);
@@ -72,7 +73,7 @@ function aucBase(){
     if(AF.sido!=='전체'&&it.sido!==AF.sido) return false;
     if(AF.sgg!=='전체'&&it.sgg!==AF.sgg) return false;
     if(sidos&&!sidos.includes(it.sido)) return false;
-    if(words.length&&!textHit(it.title+' '+it.addr+' '+it.org,words)) return false;
+    if(words.length&&!textHit(it.title+' '+it.addr+' '+it.org+' '+(it.caseNo||'')+' '+it.id,words)) return false;
     if(org&&!(it.org||'').includes(org)) return false;
     if(AF.prpt.length&&!AF.prpt.includes(it.prpt)) return false;
     if(AF.usage&&!(it.usage||'').endsWith(AF.usage)) return false;
@@ -139,7 +140,7 @@ function viewAuctions(){
     ${isC&&COURT.preview&&(!COURT.loaded||COURT.loading)?`<p class="note" style="margin:0 0 12px">전체 ${COURT.preview.total.toLocaleString()}건 중 매각기일이 가까운 물건부터 보여드려요. 나머지를 불러오는 중이에요… (검색·필터는 잠시 뒤 전체에 적용돼요)</p>`:isC&&!COURT.loaded||isC&&COURT.loading?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 불러오는 중이에요…</div>':isC&&COURT.failed?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 아직 준비하지 못했어요. 매일 새벽에 자동으로 모으니 잠시 뒤 다시 확인해 주세요.</div>':''}
     <div class="feed"><span class="dot"></span><span>${isC?'대법원 법원경매정보 · 매각기일 2주 치':'한국자산관리공사 온비드 공매'}</span><span>·</span><span>${(isC?COURT.updatedAt:AUC.updatedAt)?'마지막 동기화 '+fmtTime(isC?COURT.updatedAt:AUC.updatedAt):'동기화 대기 중'}</span></div>
     <form class="search" id="aucForm">
-      <div class="sbox"><input id="aucQ" value="${esc(AF.q)}" placeholder="주소, 물건명으로 검색 (예: 대구 수성구, 범어동)" autocomplete="off"><button class="btn primary" type="submit">검색</button></div>
+      <div class="sbox"><input id="aucQ" value="${esc(AF.q)}" placeholder="주소, 물건명, 사건번호로 검색 (예: 범어동, 2025타경1234)" autocomplete="off"><button class="btn primary" type="submit">검색</button></div>
       <select id="aucSido" aria-label="시·도"><option value="전체">${document.documentElement.classList.contains('app-ui')?'시·도':'시·도 전체'}</option>${sidos.map(s=>`<option ${s===AF.sido?'selected':''}>${s}</option>`).join('')}</select>
       <select id="aucSgg" aria-label="시·군·구" ${AF.sido==='전체'?'disabled':''}><option value="전체">${document.documentElement.classList.contains('app-ui')?'시·군·구':'시·군·구 전체'}</option>${sggs.map(s=>`<option ${s===AF.sgg?'selected':''}>${esc(s)}</option>`).join('')}</select>
       <select id="aucSort" aria-label="정렬">${AUC_SORTS.map(([k,t])=>`<option value="${k}" ${AF.sort===k?'selected':''}>${t}</option>`).join('')}</select>
