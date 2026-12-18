@@ -18,8 +18,14 @@ const okCmp=i=>cheapOK(i)&&i.compare.minVsEst>-85;
 function mapPoints(){
   const pts=[];
   // 법원경매는 전체 목록을 받아야 지도에 다 찍힌다
-  if((MF.src==='전체'||MF.src==='court')&&!COURT.loaded)AFTER.push(loadCourt);
-  if(MF.src==='전체'||MF.src==='auc'||MF.src==='court') for(const i of AUC.items){ if(aucDday(i)[1]==='closed') continue;
+  const SV=srvMapOn();
+  if((MF.src==='전체'||MF.src==='court')&&!COURT.loaded&&!SV)AFTER.push(loadCourt);
+  if(SV&&(MF.src==='전체'||MF.src==='court')) for(const q of KMAP.srv?.pts||[]){   // 서버 방식: 지금 화면 범위의 법원경매 물건만 서버에서
+    const ok=q.cheap&&q.mve>-85;
+    pts.push({key:'a'+q.id,t:'court',la:q.la,lo:q.lo,g2:(q.sido||'')+' '+(q.sgg||''),approx:q.geo==='d',cat:q.cat,sido:q.sido,href:'#auc-'+q.id,title:q.title||'',text:(q.title||'')+' '+(q.addr||'')+' '+(q.org||''),
+      line:`${esc(q.sido||'')} · ${esc(q.usage||'')}`,price:wonKRW(q.minp),dday:aucDday({bidEnd:q.bidEnd,plan:q.plan,src:'court'}),
+      badge:ok&&q.mve<0?`시세보다 ${Math.abs(q.mve).toFixed(0)}% 낮음`:'',cheap:!!(ok&&q.mve<=-30),sort:ok?q.mve:(q.mve>=0?q.mve:99),srv:1});}
+  if(MF.src==='전체'||MF.src==='auc'||MF.src==='court') for(const i of AUC.items){ if(aucDday(i)[1]==='closed') continue; if(SV&&i.src==='court') continue;
     const tt=i.src==='court'?'court':'auc'; if(MF.src!=='전체'&&MF.src!==tt) continue;
     pts.push({key:'a'+i.id,t:tt,la:i.la,lo:i.lo,g2:(i.sido||'')+' '+(i.sgg||''),approx:i.geo==='d',cat:i.cat,sido:i.sido,href:'#auc-'+i.id,title:i.title,text:i.title+' '+i.addr+' '+(i.org||''),
       line:`${esc(i.sido||'')} · ${esc((i.usage||'').split(' > ').pop())}`,price:wonKRW(i.minp),dday:aucDday(i),
@@ -33,9 +39,23 @@ function mapPoints(){
   const {sidos,words}=splitRegionQuery(MF.q);
   const cat=MCATS.find(c=>c[0]===MF.cat)?.[1];
   if(MF.fav&&AUTH.session) return pts.filter(p=>FAV.set.has(favKey(FKIND[p.t],p.key.slice(1))));
-  return pts.filter(p=>(!cat||p.cat===cat)&&(MF.sido==='전체'||p.sido===MF.sido)&&(!sidos||sidos.includes(p.sido))&&(!MF.cheap||(p.t!=='auc'&&p.t!=='court')||p.cheap)&&(!MF.loss||p.t!=='agent'||p.loss)&&(!words.length||textHit(p.text,words)));
+  return pts.filter(p=>p.srv||(!cat||p.cat===cat)&&(MF.sido==='전체'||p.sido===MF.sido)&&(!sidos||sidos.includes(p.sido))&&(!MF.cheap||(p.t!=='auc'&&p.t!=='court')||p.cheap)&&(!MF.loss||p.t!=='agent'||p.loss)&&(!words.length||textHit(p.text,words)));
 }
 const KMAP={map:null,clusterer:null,markers:new Map(),overlay:null,ready:false,failed:false,loading:null,pts:[]};
+/* 서버 방식(?srv=1): 법원경매 점은 지금 지도 화면 범위·확대 정도에 맞춰 서버(court_map)가 골라 보낸다. 관심 물건만 보기는 예전 방식 */
+const srvMapOn=()=>typeof SRV!=='undefined'&&SRV&&!SRV_FAIL&&!MF.fav;
+let SRVM_SEQ=0;
+async function srvMapFetch(){
+  if(!srvMapOn()||!(MF.src==='전체'||MF.src==='court'))return;
+  const {sidos,words}=splitRegionQuery(MF.q), p={lv:KMAP.map?KMAP.map.getLevel():(MF.level||13),inView:MF.inView,words,sidos:sidos||undefined,sido:MF.sido!=='전체'?MF.sido:undefined,cat:MCATS.find(c=>c[0]===MF.cat)?.[1]||undefined,cheap:MF.cheap||undefined};
+  if(KMAP.map){const b=KMAP.map.getBounds(),sw=b.getSouthWest(),ne=b.getNorthEast();Object.assign(p,{s:sw.getLat(),w:sw.getLng(),n:ne.getLat(),e:ne.getLng()})}
+  const key=JSON.stringify(p);if(key===KMAP.srvKey)return;KMAP.srvKey=key;const seq=++SRVM_SEQ;
+  try{const j=await srvRpc('court_map',{p});if(seq!==SRVM_SEQ)return;if(!j)throw new Error('no data');KMAP.srv=j;
+    KMAP.pts=mapPoints();const c=document.querySelector('[data-msrc="court"] .num');if(c)c.textContent=(j.total||0).toLocaleString();
+    if(KMAP.fitSrv&&KMAP.ready){KMAP.fitSrv=false;fitPoints();return}
+    drawLayer();refreshMapList();if(MF.sel)selectPoint(MF.sel,false)}
+  catch(e){KMAP.srvKey=null;if(seq===SRVM_SEQ){srvFail(e);KMAP.pts=mapPoints();drawLayer();refreshMapList()}}
+}
 function ensureKakao(){
   const key=(CFG.kakaoJsKey||'').trim();
   if(!key) return Promise.resolve(false);
@@ -62,11 +82,11 @@ const mitemHtml=p=>`<a class="mitem ${p.key===MF.sel?'sel':''}" href="${p.href}"
       <span class="mtop">${AUTH.session&&sb?`<span style="margin-left:auto;order:9">${heartBtn(FKIND[p.t],p.key.slice(1),p.title)}</span>`:''}<span class="mdot ${p.t}"></span><span class="note">${p.t==='court'?'경매':p.t==='auc'?'공매':p.t==='house'?'분양·임대':'중개사 매물'}</span>${p.dday?`<span class="dday ${p.dday[1]}">${esc(p.dday[0])}</span>`:''}${p.approx?'<span class="note" title="번지를 찾지 못해 동 중심에 표시">· 위치 대략</span>':''}</span>
       <span class="mt">${esc(p.title)}</span><span class="note">${p.line}</span>
       <span class="mp"><b class="num">${esc(p.price||'')}</b>${p.badge?`<span class="mbadge ${p.t}">${esc(p.badge)}</span>`:''}</span></a>`;
-function mapListHtml(rows,total,noXY=[]){
-  const shown=rows.slice(0,120);
-  return `<div class="mlist-h"><b class="num">${rows.length.toLocaleString()}</b>건${KMAP.ready&&MF.inView?' <span class="note">· 지금 지도 화면 기준</span>':''}</div>`
+function mapListHtml(rows,total,noXY=[],extra=0){
+  const shown=rows.slice(0,120), N=rows.length+extra;
+  return `<div class="mlist-h"><b class="num">${N.toLocaleString()}</b>건${KMAP.ready&&MF.inView?' <span class="note">· 지금 지도 화면 기준</span>':''}</div>`
    +(shown.length?shown.map(mitemHtml).join('')
-     +(rows.length>shown.length?`<p class="note" style="padding:10px 4px">${(rows.length-shown.length).toLocaleString()}건 더 있어요. 지도를 확대하거나 조건을 좁혀 보세요.</p>`:'')
+     +(N>shown.length?`<p class="note" style="padding:10px 4px">${(N-shown.length).toLocaleString()}건 더 있어요. 지도를 확대하거나 조건을 좁혀 보세요.</p>`:'')
     :`<div class="empty" style="margin:8px">${KMAP.ready&&MF.inView?'이 화면 안에는 지도에 찍힌 물건이 없어요. 지도를 옮기거나 축소해 보세요.':'조건에 맞는 물건이 없어요.'}</div>`)
    +(noXY.length?`<div class="mlist-sep">지도에 위치가 없는 ${noXY.length.toLocaleString()}건 <span class="note">(LH 공고처럼 시·도까지만 공개되거나, 위치를 아직 못 찾은 물건)</span>
        <button type="button" class="btn sm" data-noxy>${MF.noxy?'접기':'펼쳐 보기'}</button></div>${MF.noxy?noXY.slice(0,150).map(mitemHtml).join(''):''}`:'');
@@ -81,13 +101,15 @@ function refreshMapList(){
   if(KMAP.ready&&MF.inView){const f=inBoundsFn();rows=all.filter(p=>p.la&&f(p))}
   rows=rows.slice().sort((a,b)=>a.sort-b.sort);
   const noXY=KMAP.ready&&MF.inView?all.filter(p=>!p.la).sort((a,b)=>a.sort-b.sort):[];   // 주소가 없어 지도에 못 찍는 공고(LH 등)
-  const box=$('#mlist'); if(box){box.innerHTML=mapListHtml(rows,all.length,noXY);box.scrollTop=0}
+  let extra=0;if(srvMapOn()&&KMAP.srv&&(MF.src==='전체'||MF.src==='court')){const have=rows.filter(p=>p.srv).length;extra=Math.max(0,(MF.inView&&KMAP.ready?KMAP.srv.cnt:KMAP.srv.total)-have)}
+  const box=$('#mlist'); if(box){box.innerHTML=mapListHtml(rows,all.length,noXY,extra);box.scrollTop=0}
 }
 function viewMap(){
   const pts=mapPoints(); KMAP.pts=pts;
   const noXY=pts.filter(p=>!p.la).length, hasKey=!!(CFG.kakaoJsKey||'').trim();
   const counts={court:0,auc:0,house:0,agent:0}; {const s=MF.src;MF.src='전체';mapPoints().forEach(p=>counts[p.t]++);MF.src=s}
-  AFTER.push(initMap);
+  if(srvMapOn())counts.court=KMAP.srv?.total??0;
+  AFTER.push(initMap); if(srvMapOn()&&!KMAP.srv)AFTER.push(srvMapFetch);   // 지도가 늦게 떠도 목록·건수는 먼저
   return `<section class="block" style="margin-top:28px">
     <div class="sec-head"><div><div class="eyebrow">매물 검색</div><h2>지도로 보는 경매·공매·분양·매물</h2></div></div>
     <form class="mbar" id="mfForm">
@@ -121,10 +143,11 @@ function bubble(lat,lng,label,count,big){
   const o=new kakao.maps.CustomOverlay({position:new kakao.maps.LatLng(lat,lng),content:el,yAnchor:.5,xAnchor:.5,zIndex:2,clickable:true});
   o.setMap(KMAP.map); KMAP.layer.push(o);
 }
-function groupBubbles(pts,keyFn,labelFn,big){
+function groupBubbles(pts,keyFn,labelFn,big,extra){
   const g=new Map();
   for(const p of pts){ if(!p.la) continue; const k=keyFn(p); if(!k) continue;
     const x=g.get(k)||{n:0,la:0,lo:0,p}; x.n++; x.la+=p.la; x.lo+=p.lo; g.set(k,x); }
+  for(const q of extra||[]){ if(!q.k||!q.la) continue; const x=g.get(q.k)||{n:0,la:0,lo:0}; x.n+=q.n; x.la+=q.la*q.n; x.lo+=q.lo*q.n; g.set(q.k,x); }   // 서버가 센 법원경매 묶음
   for(const [k,x] of g){ const c=big&&SIDO_CENTER[k]; bubble(c?c[0]:x.la/x.n,c?c[1]:x.lo/x.n,labelFn(k,x),x.n,big); }
 }
 function drawLayer(){
@@ -138,8 +161,9 @@ function drawLayerInner(){
   clearLayer();
   const lv=KMAP.map.getLevel(), inB=inBoundsFn();
   const vis=KMAP.pts.filter(p=>p.la&&inB(p));
-  if(lv>=10){ groupBubbles(KMAP.pts,p=>p.sido,k=>k,true); return; }
-  if(lv>=7||vis.length>600){ groupBubbles(vis,p=>p.g2.trim()||p.sido,k=>k.split(' ').slice(1).join(' ')||k,false); return; }
+  const SV=srvMapOn()&&KMAP.srv&&(MF.src==='전체'||MF.src==='court'), nc=p=>!SV||!p.srv;
+  if(lv>=10){ groupBubbles(KMAP.pts.filter(nc),p=>p.sido,k=>k,true,SV?KMAP.srv.sido:null); return; }
+  if(lv>=7||vis.length>600||(SV&&KMAP.srv.sgg)){ groupBubbles(vis.filter(nc),p=>p.g2.trim()||p.sido,k=>k.split(' ').slice(1).join(' ')||k,false,SV?KMAP.srv.sgg:null); return; }
   for(const p of vis){
     const m=new kakao.maps.Marker({position:new kakao.maps.LatLng(p.la,p.lo),image:KMAP.imgs[p.t],title:p.title,zIndex:3});
     kakao.maps.event.addListener(m,'click',()=>selectPoint(p.key,true));
@@ -173,8 +197,8 @@ async function initMap(){
   // 같은 페이지를 다시 그릴 때는 이미 만든 지도를 그대로 옮겨 붙인다 (지도를 새로 만들면 깜빡인다)
   if(KMAP.map&&KMAP.el&&KMAP.el!==el&&window.kakao?.maps){
     el.replaceWith(KMAP.el); KMAP.map.relayout(); KMAP.ready=true;
-    if(MF.fit){MF.fit=false;fitPoints()}
-    drawLayer(); refreshMapList(); if(MF.sel) selectPoint(MF.sel,false);
+    if(MF.fit){MF.fit=false;if(srvMapOn())KMAP.fitSrv=true;fitPoints()}
+    drawLayer(); refreshMapList(); if(MF.sel) selectPoint(MF.sel,false); srvMapFetch();
     return;
   }
   KMAP.ready=false;
@@ -185,16 +209,17 @@ async function initMap(){
   KMAP.map=map; KMAP.el=el; KMAP.layer=[]; KMAP.overlay=null;
   KMAP.imgs=KMAP.imgs||{court:pinImage('court'),auc:pinImage('auc'),house:pinImage('house'),agent:pinImage('agent')};
   KMAP.ready=true;
-  if(MF.fit||(!MF.center&&(MF.sido!=='전체'||MF.q))){MF.fit=false;fitPoints()}
+  if(MF.fit||(!MF.center&&(MF.sido!=='전체'||MF.q))){MF.fit=false;if(srvMapOn())KMAP.fitSrv=true;fitPoints()}
   let t=null;
-  kakao.maps.event.addListener(map,'idle',()=>{clearTimeout(t);t=setTimeout(()=>{MF.center=map.getCenter();MF.level=map.getLevel();drawLayer();refreshMapList()},120)});
-  drawLayer(); refreshMapList();
+  kakao.maps.event.addListener(map,'idle',()=>{clearTimeout(t);t=setTimeout(()=>{MF.center=map.getCenter();MF.level=map.getLevel();drawLayer();refreshMapList();srvMapFetch()},120)});
+  drawLayer(); refreshMapList(); srvMapFetch();
   if(MF.sel) selectPoint(MF.sel,false);
 }
 function fitPoints(){
   if(!KMAP.ready) return; const b=new kakao.maps.LatLngBounds(); let n=0;
-  KMAP.pts.forEach(p=>{if(p.la){b.extend(new kakao.maps.LatLng(p.la,p.lo));n++}});
-  if(n===1){const p=KMAP.pts.find(p=>p.la);KMAP.map.setLevel(5);KMAP.map.setCenter(new kakao.maps.LatLng(p.la,p.lo))}
+  KMAP.pts.forEach(p=>{if(p.la&&!p.srv){b.extend(new kakao.maps.LatLng(p.la,p.lo));n++}});
+  const bb=srvMapOn()&&(MF.src==='전체'||MF.src==='court')?KMAP.srv?.bb:null;if(bb&&bb[0]!=null){b.extend(new kakao.maps.LatLng(bb[0],bb[1]));b.extend(new kakao.maps.LatLng(bb[2],bb[3]));n+=2}
+  if(n===1){const p=KMAP.pts.find(p=>p.la&&!p.srv);KMAP.map.setLevel(5);KMAP.map.setCenter(new kakao.maps.LatLng(p.la,p.lo))}
   else if(n) KMAP.map.setBounds(b,40,40,40,40);
 }
 function selectPoint(key,fromMap){

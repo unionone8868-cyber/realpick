@@ -160,6 +160,7 @@ function viewMy(){
   const p=AUTH.profile||{}, a=AUTH.agent, regions=p.interest_regions||[];
   const rows=FAV.rows||[];
   const regionCount=r=>AUC.items.filter(i=>i.sido===r&&aucDday(i)[1]!=='closed').length;
+  if(MY_TAB==='favs'&&typeof srvGetMany==='function')AFTER.push(()=>srvGetMany(rows.filter(r=>r.kind==='auction').map(r=>r.ref_id)));   // 서버 방식: 관심 경매 물건 상태를 받아 온다
   return `<section class="block"><div class="sec-head"><div><div class="eyebrow">마이페이지</div><h2>${esc(p.nickname||'회원')}님</h2></div>
     <div class="acts">${a?`<a class="btn" href="#agent">중개사 센터</a>`:''}<span class="dday ${p.plan&&p.plan!=='free'?'open':'closed'}">${p.plan&&p.plan!=='free'?esc(p.plan)+' 요금제':'무료 회원'}</span></div></div>
     <nav class="subnav">${[['favs',`관심 목록 ${rows.length}`],['posts','내가 쓴 글'],['info','내 정보'],['account','계정 관리']].map(([k,t])=>`<a href="#my" data-mytab="${k}" ${MY_TAB===k?'aria-current="page"':''}>${t}</a>`).join('')}</nav>

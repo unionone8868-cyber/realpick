@@ -58,6 +58,20 @@ async function page(url, w = 1280, h = 900) {
   await ctx.close();
 }
 
+// 3-2) 법원경매 서버 검색(court_search·court_map): 물건 수와 응답 (네트워크가 막힌 곳에서는 건너뜀)
+{
+  const cfg = await readFile("config.js", "utf8"), U = cfg.match(/supabaseUrl:\s*"([^"]+)"/)?.[1], K = cfg.match(/supabaseAnonKey:\s*"([^"]+)"/)?.[1];
+  const rpc = async (fn, body) => { const r = await fetch(`${U}/rest/v1/rpc/${fn}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: K, Authorization: "Bearer " + K }, body: JSON.stringify(body) }); if (!r.ok) throw new Error(fn + " " + r.status); return r.json(); };
+  let net = true; try { await fetch(U + "/rest/v1/", { method: "HEAD" }); } catch { net = false; }
+  if (!net) console.log("· 서버 검색 확인 건너뜀 (이 환경에서 Supabase 연결 불가)");
+  else {
+    try { const t0 = Date.now(), j = await rpc("court_search", { p: { limit: 24, group: true } }); ok(j && j.total > 1000 && j.items?.length === 24, `서버 검색 법원경매 ${j?.total}건 · ${Date.now() - t0}ms`); }
+    catch (e) { ok(false, "서버 검색(court_search) 응답: " + e.message); }
+    try { const j = await rpc("court_map", { p: { lv: 13 } }); ok(j && j.total > 1000 && (j.sido || []).length > 5, `서버 지도 시·도 묶음 ${(j?.sido || []).length}개`); }
+    catch (e) { ok(false, "서버 지도(court_map) 응답: " + e.message); }
+  }
+}
+
 // 4) 스토어핏: 업종 9가지 + 주거 배치 문 점검
 {
   const { pg, errs, ctx } = await page(BASE + "/space/?area=90&c=cafe&debug=1", 1400, 900);

@@ -129,8 +129,8 @@ function aucRow(it){
     <td class="num r">${it.fails||0}회${!it.fails&&it.relist?'<br><span class="note">재공고</span>':''}</td></tr>`;
 }
 /* ───── 서버 검색 방식(법원경매): 목록·검색·필터를 서버(court_search)가 골라 필요한 만큼만 보낸다 ─────
-   ?srv=1 로 켜고 ?srv=0 으로 끈다(이 탭 동안 유지). 서버가 응답하지 않으면 예전 방식(파일 전체 받기)으로 자동 전환 */
-const SRV=(()=>{try{const q=location.search;if(/[?&]srv=1/.test(q))sessionStorage.setItem('rp_srv','1');if(/[?&]srv=0/.test(q))sessionStorage.removeItem('rp_srv');return sessionStorage.getItem('rp_srv')==='1'}catch(e){return false}})();
+   기본으로 켜져 있고 ?srv=0 으로 끈다(이 탭 동안 유지, ?srv=1로 다시 켬). 서버가 응답하지 않으면 예전 방식(파일 전체 받기)으로 자동 전환 */
+const SRV=(()=>{try{const q=location.search;if(/[?&]srv=1/.test(q))sessionStorage.removeItem('rp_srv');if(/[?&]srv=0/.test(q))sessionStorage.setItem('rp_srv','0');return sessionStorage.getItem('rp_srv')!=='0'}catch(e){return true}})();   // 2026-12-18부터 기본으로 켬
 let SRV_FAIL=false, SRVI=null, SRVI_P=null, SRVL={key:'',items:[],total:0,groups:0,cats:{},all:0,loading:false,seq:0};
 const srvOn=()=>SRV&&!SRV_FAIL&&AF.mode==='court';
 async function srvRpc(fn,body){const C=window.REALPICK_CONFIG||{};const r=await fetch(C.supabaseUrl+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:C.supabaseAnonKey,Authorization:'Bearer '+C.supabaseAnonKey},body:JSON.stringify(body||{})});if(!r.ok)throw new Error(fn+' '+r.status);return r.json()}
@@ -169,6 +169,9 @@ function srvGroupCard(g){
 /* 상세 화면을 바로 열었을 때: 그 물건만 서버에서 받는다 */
 const SRVG={};
 function srvGet(id){if(SRVG[id])return SRVG[id];return SRVG[id]=srvRpc('court_get',{ids:[id]}).then(a=>{const have=new Set(AUC.items.map(i=>i.id));for(const d of a||[]){const it=courtX({...d,_d:false});if(!have.has(it.id))AUC.items.push(it)}if(!(a||[]).length){SRVG[id]='none';loadCourt().then(loadPlan)}softRender()}).catch(e=>{SRVG[id]=null;loadCourt().then(loadPlan);softRender()})}
+function srvGetMany(ids){if(!srvOnAny())return;const have=new Set(AUC.items.map(i=>i.id));ids=[...new Set(ids)].filter(id=>/^C/.test(id)&&!have.has(id)&&!SRVG[id]).slice(0,200);if(!ids.length)return;ids.forEach(id=>SRVG[id]=1);
+  srvRpc('court_get',{ids}).then(a=>{const h=new Set(AUC.items.map(i=>i.id));for(const d of a||[]){const it=courtX({...d,_d:false});if(!h.has(it.id))AUC.items.push(it)}softRender()}).catch(()=>{})}
+const srvOnAny=()=>SRV&&!SRV_FAIL;
 function viewAuctions(){
   const S=srvOn();if(S)srvEnsure();
   const SI=SRVI?.info||{};
