@@ -52,6 +52,7 @@ jobs:
         run: node scripts/update.mjs
 
       - name: 법원경매 목록 서버 반영 (화면이 필요한 만큼만 받아 가게)
+        if: always()
         continue-on-error: true
         run: node scripts/court-db.mjs
 

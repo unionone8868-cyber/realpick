@@ -1,0 +1,14 @@
+name: 법원경매 목록 서버 반영 (수동)
+on: workflow_dispatch
+permissions:
+  contents: read
+  id-token: write   # court-sync 서버 함수가 이 작업임을 확인하는 GitHub 서명 토큰
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - run: node scripts/court-db.mjs

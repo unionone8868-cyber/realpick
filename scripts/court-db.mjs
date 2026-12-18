@@ -63,7 +63,10 @@ async function call(body) {
 }
 
 export async function syncCourtDb(log = console.log) {
-  const c = await rd("court-list.json"), p = await rd("court-plan-list.json");
+  const c = await rd("court-list.json");
+  // 예정 물건: 같은 작업에서 만든 court-plan-list.json, 없으면 저장소에 있는 court-plan-lite.json(표 형식)을 풀어 쓴다
+  let p = await rd("court-plan-list.json");
+  if (!p) { const l = await rd("court-plan-lite.json"); if (l?.rows) p = { updatedAt: l.updatedAt, items: l.rows.map((r) => { const o = {}; for (let i = 1; i < r.length; i++) if (r[i] !== null) o[l.fields[i - 1]] = r[i]; if (Array.isArray(r[0])) { const co = {}; r[0].forEach((v, i) => { if (v !== null) co[l.cfields[i]] = v; }); o.compare = co; } return o; }) }; }
   if (!c?.items?.length) { log("court-db: 목록 없음 → 건너뜀"); return; }
   const have = new Set(c.items.map((i) => i.id));
   const rows = [...c.items.map((i) => toRow(i, false)), ...(p?.items || []).filter((i) => !have.has(i.id)).map((i) => toRow(i, true))];
