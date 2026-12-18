@@ -28,6 +28,24 @@ console.log('== 현재 주소', page.url());
 await sleep(2000);
 // 화면 안 검색 버튼 누르기
 try { const b = page.locator('input[type=button][value="검색"]').first(); if (await b.count()) { await b.click(); await sleep(6000); console.log('검색 클릭') } } catch (e) { console.log('검색 실패', e.message.slice(0, 80)) }
+
+// 예정물건 검색 요청 형식으로 전국 법원별 건수만 확인 (한 법원당 1번, 3초 간격)
+const tm = reqs.find(x => x.u.includes('searchControllerMain') && (x.post || '').includes('PGJ157'));
+if (!tm) { console.log('예정물건 요청 못 잡음'); process.exit(0) }
+const tmpl = JSON.parse(tm.post); console.log('기간', tmpl.dma_srchGdsDtlSrchInfo.bidBgngYmd, tmpl.dma_srchGdsDtlSrchInfo.bidEndYmd);
+const corts = (JSON.parse(reqs.find(x => x.u.includes('selectCortOfcLst')).body).data.cortOfcLst).map(c => c.code);
+const call = (cort, size) => page.evaluate(async body => { const r = await fetch('/pgj/pgjsearch/searchControllerMain.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json', 'submissionid': 'mf_wfm_mainFrame_sbm_selectGdsDtlSrch', 'sc-userid': 'SYSTEM' }, body: JSON.stringify(body) }); return r.json() }, (() => { const b = JSON.parse(JSON.stringify(tmpl)); b.dma_srchGdsDtlSrchInfo.cortOfcCd = cort; Object.assign(b.dma_pageInfo, { pageNo: 1, pageSize: size }); return b })());
+let tot = 0, days = {}, sample = null;
+for (const c of corts) {
+  await sleep(2500 + Math.random() * 1000);
+  const j = await call(c, c === 'B000210' ? 50 : 1); if (j?.data?.ipcheck === false) { console.log('차단 신호, 멈춤'); break }
+  const n = +(j?.data?.dma_pageInfo?.totalCnt || 0); tot += n;
+  for (const r of j?.data?.dlt_srchResult || []) { days[r.maeGiil] = (days[r.maeGiil] || 0) + 1; if (!sample) sample = r }
+}
+console.log('== 전국 예정물건 합계', tot, '(법원', corts.length, ')');
+console.log('== 서울중앙 매각일 분포', JSON.stringify(Object.fromEntries(Object.entries(days).sort())));
+if (sample) console.log('== 예시 값', JSON.stringify({ maeGiil: sample.maeGiil, gamevalAmt: sample.gamevalAmt, minmaePrice: sample.minmaePrice, notify1: sample.notifyMinmaePrice1, yuchal: sample.yuchalCnt, mulStatcd: sample.mulStatcd, jinstatCd: sample.jinstatCd, usage: sample.dspslUsgNm, x: sample.xCordi }));
+await browser.close(); process.exit(0);
 for (const x of reqs) {
   let j = null; try { j = JSON.parse(x.body) } catch {}
   const d = j?.data || {}; const keys = Object.keys(d);
