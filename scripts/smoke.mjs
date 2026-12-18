@@ -65,7 +65,8 @@ async function page(url, w = 1280, h = 900) {
   let net = true; try { await fetch(U + "/rest/v1/", { method: "HEAD" }); } catch { net = false; }
   if (!net) console.log("· 서버 검색 확인 건너뜀 (이 환경에서 Supabase 연결 불가)");
   else {
-    try { const t0 = Date.now(), j = await rpc("court_search", { p: { limit: 24, group: true } }); ok(j && j.total > 1000 && j.items?.length === 24, `서버 검색 법원경매 ${j?.total}건 · ${Date.now() - t0}ms`); }
+    try { const ms = []; let j; for (const q of [{}, {}, { sort: "disc" }, { words: ["수성구"] }]) { const t0 = Date.now(); j = await rpc("court_search", { p: { limit: 24, group: true, ...q } }); ms.push(Date.now() - t0); }
+      const j0 = await rpc("court_search", { p: { limit: 24, group: true } }); ok(j0 && j0.total > 1000 && j0.items?.length === 24, `서버 검색 법원경매 ${j0?.total}건 · 응답 ${ms.join(" / ")}ms`); }
     catch (e) { ok(false, "서버 검색(court_search) 응답: " + e.message); }
     try { const j = await rpc("court_map", { p: { lv: 13 } }); ok(j && j.total > 1000 && (j.sido || []).length > 5, `서버 지도 시·도 묶음 ${(j?.sido || []).length}개`); }
     catch (e) { ok(false, "서버 지도(court_map) 응답: " + e.message); }
