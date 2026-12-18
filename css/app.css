@@ -1317,3 +1317,4 @@ footer{background:var(--sunk);border-top:0}
   body.dock:not(.has-bmk) .drawer,body.dock:not(.has-bmk) .drawer[hidden]{top:calc(84px + 132px)}
 }
 html.app-ui .plan-note{padding:0 20px}
+.aiop-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px;animation:aipulse 1s ease-in-out infinite}@keyframes aipulse{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.aiop-dot{animation:none}}
