@@ -337,7 +337,8 @@ document.addEventListener('click',e=>{ if(e.target.closest('#drawer a[href^="#"]
 {const fw=document.querySelector('footer .wrap'); if(fw) fw.innerHTML=footerInfo();}
 render(); loadFeed();
 /* 공매 목록(auc-lite)은: 홈이면 화면이 뜬 뒤에, 경공매(법원경매 탭 기본)·법원경매 물건이면 법원경매 목록을 먼저 받은 뒤에 받는다 (휴대폰 회선을 나눠 쓰지 않게) */
-{const r0=route();if(r0==='home')setTimeout(loadAuctions,1800);else if((r0==='auctions'&&AF.mode==='court')||/^auc-C/.test(r0))loadCourt().finally(loadAuctions);else loadAuctions()}
+{const r0=route();if(r0==='home')setTimeout(loadAuctions,1800);else if(SRV&&((r0==='auctions'&&AF.mode==='court')||/^auc-C/.test(r0)))setTimeout(loadAuctions,2500);   // 서버 검색 방식: 법원경매 전체 파일은 받지 않음
+  else if((r0==='auctions'&&AF.mode==='court')||/^auc-C/.test(r0))loadCourt().finally(loadAuctions);else loadAuctions()}
 loadCourtHome(); loadCourtPix(); initAuth(); loadMarket();
 
 // 밝은/어두운 화면 전환 (기본: 밝은 화면, 선택은 이 기기에 기억)

@@ -192,7 +192,8 @@ function viewGradeCheck(){
 }
 function viewAuction(id){
   const it=AUC.items.find(x=>x.id===id);
-  if(!it&&/^C/.test(id)&&!COURT.loaded)AFTER.push(loadCourt);
+  if(!it&&/^C/.test(id)&&SRV&&!SRV_FAIL&&SRVG[id]!=='none')AFTER.push(()=>srvGet(id));
+  else if(!it&&/^C/.test(id)&&!COURT.loaded)AFTER.push(loadCourt);
   else if(!it&&/^C/.test(id)&&!PLAN.loaded)AFTER.push(loadPlan);   // 공고 전 예정 물건 링크
   if(it)loadSamples(it);
   if(it&&it.src==='court') return viewCourtAuction(it);
