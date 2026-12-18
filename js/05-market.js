@@ -193,6 +193,7 @@ function viewGradeCheck(){
 function viewAuction(id){
   const it=AUC.items.find(x=>x.id===id);
   if(!it&&/^C/.test(id)&&!COURT.loaded)AFTER.push(loadCourt);
+  else if(!it&&/^C/.test(id)&&!PLAN.loaded)AFTER.push(loadPlan);   // 공고 전 예정 물건 링크
   if(it)loadSamples(it);
   if(it&&it.src==='court') return viewCourtAuction(it);
   if(!it) return `<a class="back" href="#auctions">← 경매·공매 목록</a><div class="empty">${AUC.loaded?'마감됐거나 없는 물건이에요.':'불러오는 중입니다.'}</div>`;
@@ -237,6 +238,7 @@ document.addEventListener('click',e=>{
   const tr=t.closest('[data-auctrust]'); if(tr){AF.trust=tr.dataset.auctrust;AF.shown=24;render();return}
   const ac=t.closest('[data-auccat]'); if(ac){AF.cat=ac.dataset.auccat;AF.grp='';AF.usage='';AF.shown=24;render();return}
   if(t.closest('[data-auccheap]')){AF.cheap=!AF.cheap;AF.shown=24;render();return}
+  if(t.closest('[data-aucplan]')){AF.plan=!AF.plan;AF.shown=24;if(AF.plan)loadPlan();render();return}
   if(t.closest('[data-aucmore]')){AF.shown+=24;render();return}
   const vw=t.closest('[data-aucview]'); if(vw){AF.view=vw.dataset.aucview;try{localStorage.setItem('rp-aucview',AF.view)}catch(e){}render();return}
   if(t.closest('[data-aucreset]')){const keep={mode:AF.mode,trust:AF.trust,view:AF.view};AF=Object.assign(AF_DEFAULT(),keep,{adv:true});render();return}

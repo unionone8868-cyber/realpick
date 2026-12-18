@@ -492,7 +492,11 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   log(`  온비드: 회차 ${rows.length}행 → 진행 중 물건 ${items.length}건${errors.length ? ` (오류 ${errors.length}건: ${errors[0]})` : ""}`);
   // 법원경매 물건도 같은 방법으로 시세를 비교한다 (파일은 따로 저장)
   let courtN = 0;
-  try { const ci = courtToItems(await readJson("court-auctions.json", null)); for (const it of ci) it.sggCd = courtLawd(it, sgg); courtN = ci.length; items.push(...ci); log(`  법원경매: 물건 ${ci.length}건 합침`); } catch (e) { log("  법원경매 합치기 실패: " + e.message); }
+  try { const ci = courtToItems(await readJson("court-auctions.json", null)); for (const it of ci) it.sggCd = courtLawd(it, sgg); courtN = ci.length; items.push(...ci); log(`  법원경매: 물건 ${ci.length}건 합침`);
+    // 매각예정물건(공고 전): 시세 비교는 같이 하고 파일은 court-plan-list.json으로 따로
+    const have = new Set(ci.map(i => i.id)), pi = courtToItems(await readJson("court-plan.json", null)).filter(i => !have.has(i.id));
+    for (const it of pi) { it.sggCd = courtLawd(it, sgg); it.plan = 1; it.status = "공고 전"; }
+    items.push(...pi); if (pi.length) log(`  법원경매 매각예정: ${pi.length}건 합침`); } catch (e) { log("  법원경매 합치기 실패: " + e.message); }
   const onbidOnly = () => items.filter(it => it.src !== "court");
 
   // 실거래가 캐시: 지난달 이전 자료는 거의 바뀌지 않으므로 한 번 받으면 재사용
@@ -582,7 +586,10 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   } catch (e) { log("  grade-snap 저장 실패: " + e.message); }
   // 회차별 입찰 일정은 상세 화면에서만 쓰므로 따로 저장 (목록 파일을 가볍게)
   // 법원경매 목록은 물건이 많아 늘 같은 값(출처·처분 방식 등)은 빼고 화면에서 채운다
-  const courtSlim = slim.filter(it => it.src === "court").map(it => { const o = { ...it }; for (const k of ["src", "prpt", "method", "status", "bidStart", "link", "org", "landArea", "bldArea"]) delete o[k]; if (it.cat === "land") o.land = 1; return o; });
+  const courtAll = slim.filter(it => it.src === "court").map(it => { const o = { ...it }; for (const k of ["src", "prpt", "method", "status", "bidStart", "link", "org", "landArea", "bldArea"]) delete o[k]; if (it.cat === "land") o.land = 1; return o; });
+  const courtSlim = courtAll.filter(it => !it.plan), planSlim = courtAll.filter(it => it.plan);
+  await writeJson("court-plan-list.json", { source: "대법원 법원경매정보 매각예정물건 · 국토교통부 실거래가", updatedAt: nowKST(), count: planSlim.length,
+    note: "매각기일은 잡혔지만 매각 공고 전인 물건입니다. 일정·최저가가 바뀌거나 취하될 수 있습니다.", items: planSlim }, true);
   if (courtSlim.length || courtN) await writeJson("court-list.json", {
     source: "대법원 법원경매정보 · 국토교통부 실거래가", updatedAt: nowKST(), count: courtSlim.length,
     note: "법원경매 물건은 매각기일 기준 앞으로 5주 치입니다. 사건 상세(권리관계·명세서)는 법원경매정보에서 확인하세요.",

@@ -9,6 +9,8 @@ import proj4 from 'proj4';
 const KATEC = '+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 +ellps=bessel +units=m +no_defs +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43';
 const toWgs = (x, y) => { try { const [lo, la] = proj4(KATEC, 'WGS84', [x, y]); return la > 33 && la < 39 && lo > 124 && lo < 132 ? [+la.toFixed(6), +lo.toFixed(6)] : null } catch { return null } };
 const B = 'https://www.courtauction.go.kr';
+// COURT_MODE=plan: '매각예정물건'(매각기일은 잡혔지만 아직 매각 공고 전인 물건)을 따로 받아 court-plan.json에 저장 (2026-12 추가)
+const PLAN = process.env.COURT_MODE === 'plan';
 const DAYS = +(process.env.COURT_DAYS || 35), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 80);
 const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
 const kst = d => new Date(Date.now() + 9 * 3600e3 + d * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
@@ -40,15 +42,22 @@ function map(r) {
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ locale: 'ko-KR' })).newPage();
 let tmpl = null;
-page.on('request', q => { if (q.url().includes('searchControllerMain') && !tmpl) tmpl = JSON.parse(q.postData()) });
-await page.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00', { waitUntil: 'networkidle', timeout: 90000 });
-await sleep(2500);
-await page.selectOption('#mf_wfm_mainFrame_sbx_rletCortOfc', { index: 1 }); await sleep(2000);
-await page.click('input[type=button][value="검색"]'); await sleep(6000);
+page.on('request', q => { if (q.url().includes('searchControllerMain') && !tmpl && (!PLAN || (q.postData() || '').includes('PGJ157'))) tmpl = JSON.parse(q.postData()) });
+if (PLAN) {
+  // 메뉴 '매각예정물건'을 눌러 화면을 연 뒤 검색 → 사이트가 보내는 요청 형식(기간 포함)을 그대로 쓴다
+  await page.goto(B + '/pgj/index.on', { waitUntil: 'networkidle', timeout: 90000 }); await sleep(3000);
+  await page.evaluate(() => document.querySelector('#mf_wfm_header_anc_dspslSchdGdsSrch')?.click()); await sleep(8000);
+  if (!tmpl) { try { await page.locator('input[type=button][value="검색"]').first().click(); await sleep(6000) } catch {} }
+} else {
+  await page.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00', { waitUntil: 'networkidle', timeout: 90000 });
+  await sleep(2500);
+  await page.selectOption('#mf_wfm_mainFrame_sbx_rletCortOfc', { index: 1 }); await sleep(2000);
+  await page.click('input[type=button][value="검색"]'); await sleep(6000);
+}
 if (!tmpl) { console.error('검색 요청 형식을 잡지 못했어요'); process.exit(1) }
 async function search(page_, size, cort) {
   const b = JSON.parse(JSON.stringify(tmpl)); Object.assign(b.dma_pageInfo, { pageNo: page_, pageSize: size, totalYn: 'Y' });
-  Object.assign(b.dma_srchGdsDtlSrchInfo, { cortOfcCd: cort, bidBgngYmd: kst(0), bidEndYmd: kst(DAYS) });
+  Object.assign(b.dma_srchGdsDtlSrchInfo, PLAN ? { cortOfcCd: cort } : { cortOfcCd: cort, bidBgngYmd: kst(0), bidEndYmd: kst(DAYS) });
   return page.evaluate(async body => {
     const r = await fetch('/pgj/pgjsearch/searchControllerMain.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json', 'submissionid': 'mf_wfm_mainFrame_sbm_selectGdsDtlSrch', 'sc-userid': 'SYSTEM' }, body: JSON.stringify(body) });
     const t = await r.text(); try { return { s: r.status, j: JSON.parse(t) } } catch { return { s: r.status, raw: t.slice(0, 200) } }
@@ -59,7 +68,8 @@ async function search(page_, size, cort) {
 const SIZE = 50, t = {};
 let CORTS = await page.$$eval('#mf_wfm_mainFrame_sbx_rletCortOfc option', o => o.map(x => x.value).filter(v => /^B\d{6}$/.test(v)));
 if (!CORTS.length) CORTS = await page.evaluate(async () => { const r = await fetch('/pgj/pgjComm/selectCortOfcCdLst.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json' }, body: '{}' }); const j = await r.json(); return (j.data?.result || []).map(x => x.cortOfcCd).filter(v => /^B\d{6}$/.test(v)) }).catch(() => []);
-console.log('법원 수', CORTS.length);
+if (!CORTS.length) CORTS = await page.evaluate(async () => { const r = await fetch('/pgj/pgj002/selectCortOfcLst.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json' }, body: JSON.stringify({ cortExecrOfcDvsCd: '00079B' }) }); const j = await r.json(); return (j.data?.cortOfcLst || []).map(x => x.code).filter(v => /^B\d{6}$/.test(v)) }).catch(() => []);
+console.log(PLAN ? '매각예정물건 · 기간 ' + tmpl.dma_srchGdsDtlSrchInfo.bidBgngYmd + '~' + tmpl.dma_srchGdsDtlSrchInfo.bidEndYmd : '', '법원 수', CORTS.length);
 if (!CORTS.length) { console.error('법원 목록을 읽지 못했어요'); process.exit(1) }
 const out = new Map(); let calls = 0, blocked = false;
 for (const cort of CORTS) {
@@ -84,4 +94,13 @@ const geo = items.filter(i => i.la).length;
 console.log('수집', items.length, '건 · 좌표', geo, '· 호출', calls, blocked ? '· 차단으로 중단' : '');
 if (DRY) { console.log('예시', JSON.stringify(items.slice(0, 2))); process.exit(0) }
 if (!items.length || blocked && items.length < 100) { console.log('결과가 비어 기존 파일을 유지해요'); process.exit(0) }
+if (PLAN) {
+  // 이미 공고된 물건(court-auctions.json)과 겹치면 뺀다
+  let have = new Set(); try { have = new Set(JSON.parse(fs.readFileSync('court-auctions.json', 'utf8')).items.map(i => i.id)) } catch {}
+  const plan = items.filter(i => !have.has(i.id) && i.saleDate);
+  const w = tmpl.dma_srchGdsDtlSrchInfo;
+  fs.writeFileSync('court-plan.json', JSON.stringify({ source: '대법원 법원경매정보 매각예정물건(courtauction.go.kr)', updatedAt: new Date().toISOString(), window: [w.bidBgngYmd, w.bidEndYmd], note: '매각기일은 잡혔지만 매각 공고 전인 물건. 일정·가격이 바뀔 수 있음. 사람 이름·비고는 저장하지 않음.', count: plan.length, items: plan }));
+  console.log('예정물건 저장', plan.length, '건 (공고된 물건과 겹친', items.length - plan.length, '건 제외)');
+  process.exit(0);
+}
 fs.writeFileSync('court-auctions.json', JSON.stringify({ source: '대법원 법원경매정보(courtauction.go.kr)', updatedAt: new Date().toISOString(), window: [kst(0), kst(DAYS)], note: '매각기일 기준 오늘부터 ' + DAYS + '일. 사람 이름·비고는 저장하지 않음.', count: items.length, items }));

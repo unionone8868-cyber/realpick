@@ -45,6 +45,18 @@ export async function buildLite(log = console.log) {
     const first = [...open].sort((a, b) => (a.bidEnd || "9").localeCompare(b.bidEnd || "9")).slice(0, 120);
     const ft = table(first, DETAIL, CDETAIL);
     await wr("court-first.json", { updatedAt: c.updatedAt, first: 1, lite: 1, total: open.length, ...ft });
+    // 매각예정물건(공고 전): 따로 court-plan-lite.json (예정 물건을 보거나 검색할 때만 받음). 상세 값은 같은 court-detail 파일에 함께
+    const pl = await rd("court-plan-list.json");
+    if (pl?.items) {
+      const pt = table(pl.items, DETAIL, CDETAIL), pm = { ...pl }; delete pm.items;
+      await wr("court-plan-lite.json", { ...pm, lite: 1, ...pt });
+      for (const it of pl.items) {
+        const d = {}; for (const k of DETAIL) if (it[k] != null) d[k] = it[k];
+        if (it.compare) for (const k of CDETAIL) if (it.compare[k] != null) d["c_" + k] = it.compare[k];
+        if (Object.keys(d).length) sh[shardOf(it.id)][it.id] = d;
+      }
+      out.plan = [JSON.stringify(pl).length, JSON.stringify({ ...pm, ...pt }).length];
+    }
     await rm(new URL("court-detail/", ROOT), { recursive: true, force: true });
     await mkdir(new URL("court-detail/", ROOT), { recursive: true });
     for (let i = 0; i < SHARDS; i++) await wr(`court-detail/${String(i).padStart(2, "0")}.json`, sh[i]);
