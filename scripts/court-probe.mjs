@@ -36,11 +36,11 @@ const tmpl = JSON.parse(tm.post); console.log('기간', tmpl.dma_srchGdsDtlSrchI
 const corts = (JSON.parse(reqs.find(x => x.u.includes('selectCortOfcLst')).body).data.cortOfcLst).map(c => c.code);
 const call = (cort, size) => page.evaluate(async body => { const r = await fetch('/pgj/pgjsearch/searchControllerMain.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json', 'submissionid': 'mf_wfm_mainFrame_sbm_selectGdsDtlSrch', 'sc-userid': 'SYSTEM' }, body: JSON.stringify(body) }); return r.json() }, (() => { const b = JSON.parse(JSON.stringify(tmpl)); b.dma_srchGdsDtlSrchInfo.cortOfcCd = cort; Object.assign(b.dma_pageInfo, { pageNo: 1, pageSize: size }); return b })());
 let tot = 0, days = {}, sample = null;
-for (const c of corts) {
+for (const c of ['B000210','B000240']) {
   await sleep(2500 + Math.random() * 1000);
-  const j = await call(c, c === 'B000210' ? 50 : 10); if (j?.data?.ipcheck === false) { console.log('차단 신호, 멈춤'); break }
+  const j = await call(c, c === 'B000210' ? 100 : 10); if (j?.data?.ipcheck === false) { console.log('차단 신호, 멈춤'); break }
   const n = +(j?.data?.dma_pageInfo?.totalCnt || 0); tot += n; process.stdout.write(`${c}:${n}${j?.data ? '' : '(오류 ' + JSON.stringify(j).slice(0, 80) + ')'} `);
-  for (const r of j?.data?.dlt_srchResult || []) { days[r.maeGiil] = (days[r.maeGiil] || 0) + 1; if (!sample) sample = r }
+  for (const r of j?.data?.dlt_srchResult || []) { if (c === 'B000210') console.log('ID', 'C' + r.boCd + '-' + r.saNo + '-' + (r.maemulSer || '1'), r.maeGiil, r.mulStatcd); days[r.maeGiil] = (days[r.maeGiil] || 0) + 1; if (!sample) sample = r }
 }
 console.log('== 전국 예정물건 합계', tot, '(법원', corts.length, ')');
 console.log('== 서울중앙 매각일 분포', JSON.stringify(Object.fromEntries(Object.entries(days).sort())));
