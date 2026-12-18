@@ -94,6 +94,8 @@ const geo = items.filter(i => i.la).length;
 console.log('수집', items.length, '건 · 좌표', geo, '· 호출', calls, blocked ? '· 차단으로 중단' : '');
 if (DRY) { console.log('예시', JSON.stringify(items.slice(0, 2))); process.exit(0) }
 if (!items.length || blocked && items.length < 100) { console.log('결과가 비어 기존 파일을 유지해요'); process.exit(0) }
+// 차단으로 중간에 멈췄으면, 지난번보다 많이 적을 때는 기존 파일을 그대로 둔다 (물건이 목록에서 통째로 빠지는 일 방지)
+if (blocked) { let prev = 0; try { prev = JSON.parse(fs.readFileSync(PLAN ? 'court-plan.json' : 'court-auctions.json', 'utf8')).count || 0 } catch {} if (items.length < prev * 0.9) { console.log('차단으로 일부만 받아(', items.length, '/ 지난번', prev, ') 기존 파일을 유지해요'); process.exit(0) } }
 if (PLAN) {
   // 이미 공고된 물건(court-auctions.json)과 겹치면 뺀다
   let have = new Set(); try { have = new Set(JSON.parse(fs.readFileSync('court-auctions.json', 'utf8')).items.map(i => i.id)) } catch {}
