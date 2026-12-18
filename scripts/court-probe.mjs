@@ -38,7 +38,7 @@ const call = (cort, size) => page.evaluate(async body => { const r = await fetch
 let tot = 0, days = {}, sample = null;
 for (const c of ['B000210','B000240']) {
   await sleep(2500 + Math.random() * 1000);
-  const j = await call(c, c === 'B000210' ? 100 : 10); if (j?.data?.ipcheck === false) { console.log('차단 신호, 멈춤'); break }
+  const j = await call(c, c === 'B000210' ? 50 : 10); if (j?.data?.ipcheck === false) { console.log('차단 신호, 멈춤'); break }
   const n = +(j?.data?.dma_pageInfo?.totalCnt || 0); tot += n; process.stdout.write(`${c}:${n}${j?.data ? '' : '(오류 ' + JSON.stringify(j).slice(0, 80) + ')'} `);
   for (const r of j?.data?.dlt_srchResult || []) { if (c === 'B000210') console.log('ID', 'C' + r.boCd + '-' + r.saNo + '-' + (r.maemulSer || '1'), r.maeGiil, r.mulStatcd); days[r.maeGiil] = (days[r.maeGiil] || 0) + 1; if (!sample) sample = r }
 }
