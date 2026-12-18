@@ -1,0 +1,13 @@
+name: 법원경매 예정물건 시험 (저장 안 함)
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  probe:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm i --no-save playwright@1.49 && npx playwright install --with-deps chromium
+      - run: node scripts/court-probe.mjs
