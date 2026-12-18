@@ -19,10 +19,11 @@ const paths = [...new Set([...[...hits].join(' ').matchAll(/PGJ\w{5,8}\.xml|pgj\
 console.log('== 후보 화면', paths);
 // 메뉴 글자로 클릭 시도
 reqs.length = 0;
-for (const label of ['매각예정물건', '예정물건']) {
-  const el = page.getByText(label, { exact: false }).first();
-  if (await el.count()) { try { await el.click({ force: true, timeout: 5000 }); console.log('클릭', label); await sleep(6000); break } catch (e) { console.log('클릭 실패', label, e.message.slice(0, 80)) } }
-}
+await page.evaluate(() => document.querySelector('#mf_wfm_header_anc_dspslSchdGdsSrch')?.click()); console.log('메뉴 클릭(스크립트)'); await sleep(8000);
+const sels = await page.$$eval('select', a => a.map(s => s.id + ':' + s.options.length + ':' + [...s.options].slice(0, 4).map(o => o.value + '=' + o.text).join('|')));
+console.log('== 선택 상자', sels);
+const btns = await page.$$eval('input[type=button],button', a => a.filter(b => b.offsetParent).map(b => (b.value || b.innerText || '').trim()).filter(Boolean).slice(0, 40));
+console.log('== 버튼', btns);
 console.log('== 현재 주소', page.url());
 await sleep(2000);
 // 화면 안 검색 버튼 누르기
