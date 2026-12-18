@@ -2,13 +2,14 @@ name: 공고·금리 자동 갱신
 
 on:
   schedule:
-    # 매일 오전 6시 17분(한국 시간) = 전날 21:17 UTC
+    # 매일 오전 6시 47분(한국 시간) = 전날 21:47 UTC
     - cron: "47 21 * * *"
   workflow_dispatch: {}   # Actions 탭에서 'Run workflow'로 바로 실행
 
 permissions:
   contents: write
   issues: write
+  id-token: write   # 법원경매 목록을 서버(court-sync)에 올릴 때 이 작업임을 확인하는 GitHub 서명 토큰
 
 concurrency:
   group: update-data
@@ -49,6 +50,10 @@ jobs:
           VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
           REB_KEY: ${{ secrets.REB_KEY }}
         run: node scripts/update.mjs
+
+      - name: 법원경매 목록 서버 반영 (화면이 필요한 만큼만 받아 가게)
+        continue-on-error: true
+        run: node scripts/court-db.mjs
 
       - name: 실거래가 캐시 저장
         if: always() && hashFiles('rtms-cache.json') != ''
