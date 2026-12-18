@@ -176,7 +176,7 @@ const CPH_URL='https://yyfpkwxqgmwqslsdbilf.supabase.co/functions/v1/court-photo
    - 상세 사진: 원본을 받아 보관함의 가릴 위치(boxes.json)대로 모자이크한 뒤 화면에 넣는다. 가릴 위치가 아직 없으면 사진을 보여주지 않는다 */
 const CPIX_PUB='https://yyfpkwxqgmwqslsdbilf.supabase.co/storage/v1/object/public/court-photos/';
 let CPIX={ids:null,ver:''};
-async function loadCourtPix(){try{const r=await fetch(CPIX_PUB+'index.json?t='+Math.floor(Date.now()/3e5));if(r.ok){const j=await r.json();CPIX={ids:j.ids||{},ver:(j.updatedAt||'').replace(/\D/g,'')};softRender()}}catch(e){}}
+async function loadCourtPix(){try{const r=await fetch(CPIX_PUB+'index.json?t='+Math.floor(Date.now()/3e5));if(r.ok){const j=await r.json();const ids=j.ids||{};for(const [c,d] of Object.entries(j.g||{}))for(const [p,v] of Object.entries(d))for(const x of v.split(','))ids['C'+c+'-'+p+x]=1;CPIX={ids,ver:(j.updatedAt||'').replace(/\D/g,'')};softRender()}}catch(e){}}
 const courtThumb=it=>AUCX[it.id]?.photos?.[0]||(CPIX.ids?.[it.id]===1?CPIX_PUB+it.id+'/t.webp':null);
 function loadImg(src){return new Promise((res,rej)=>{const im=new Image();im.onload=()=>res(im);im.onerror=rej;im.src=src})}
 async function maskPhoto(src,boxes){const im=await loadImg(src);const W=im.naturalWidth,H=im.naturalHeight,sc=Math.min(1,1600/W);

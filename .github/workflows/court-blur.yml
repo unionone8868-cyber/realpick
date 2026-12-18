@@ -5,13 +5,18 @@ on:
       dry: { description: '시험 실행(저장 안 함)', required: false, default: '' }
       limit: { description: '처리할 물건 수', required: false, default: '750' }
   schedule:
-    # 하루 6번 (한국 시간 08:41 · 11:41 · 14:41 · 17:41 · 21:41 · 23:41). 한 컴퓨터에서 요청 간격(7~9초)은 그대로
+    # 하루 10번, 2시간 간격 (한국 시간 01:41 · 03:41 · 08:41 · 10:41 · 12:41 · 14:41 · 16:41 · 18:41 · 20:41 · 22:41)
+    # 새벽 05~07시는 물건 수집과 겹치지 않게 비움. 한 번에 한 작업만 돌고(concurrency), 요청 간격(7~9초)은 그대로
+    - cron: '41 16 * * *'
+    - cron: '41 18 * * *'
     - cron: '41 23 * * *'
-    - cron: '41 2 * * *'
+    - cron: '41 1 * * *'
+    - cron: '41 3 * * *'
     - cron: '41 5 * * *'
-    - cron: '41 8 * * *'
-    - cron: '41 12 * * *'
-    - cron: '41 14 * * *'
+    - cron: '41 7 * * *'
+    - cron: '41 9 * * *'
+    - cron: '41 11 * * *'
+    - cron: '41 13 * * *'
 permissions:
   contents: read
   id-token: write   # 보관함 서버(court-store)가 이 작업임을 확인하는 GitHub 서명 토큰

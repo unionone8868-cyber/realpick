@@ -146,12 +146,21 @@ shard = lambda k: int(re.sub(r"\D", "", k.rsplit("-", 1)[0])[-1:] or 0)   # 사�
 
 def main():
     items = json.load(open("court-list.json"))["items"]
+    # 공고 전 예정 물건(court-plan-lite.json)도 같이: 공고 나기 전에 사진을 준비해 둔다
+    try:
+        pl = json.load(open("court-plan-lite.json")); F = pl["fields"]
+        have = {i["id"] for i in items}
+        items += [x for x in ({F[j - 1]: v for j, v in enumerate(r) if j > 0} for r in pl["rows"]) if x.get("id") not in have]
+    except Exception as e: print("예정 물건 목록 없음", str(e)[:60])
     now = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600))
     live = {i["id"]: i for i in items if (i.get("bidEnd") or "") > now}
     try: idx = requests.get(PUB + "index.json", timeout=30).json()
     except Exception: idx = {"ids": {}}
     # 처리한 물건 전체(목록에서 잠시 빠진 것 포함)는 keep-0~9.json(파일 하나 512KB 제한이라 나눔), 화면이 읽는 index.json은 지금 진행 중인 물건만
     done, seen, kept_ok = dict(idx.get("ids") or {}), {}, True
+    for c, d in (idx.get("g") or {}).items():
+        for p, v in d.items():
+            for x in v.split(","): done["C%s-%s%s" % (c, p, x)] = 1
     for d in range(10):
         try:
             r = requests.get(PUB + "keep-%d.json" % d, timeout=30)
@@ -193,8 +202,14 @@ def main():
     print("이번에 처리", len(todo), "/ 남은 물건", len([k for k in live if k not in done]))
     warm(); n = nb = nfail = 0; t_last = 0
     def save_index():
-        cur = {k: 1 for k, v in done.items() if k in live and v == 1}   # 화면은 사진 있는 물건(1)만 본다 → 0은 빼서 512KB 제한 아래로
-        store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(cur), "ids": cur}, separators=(",", ":")).encode())},
+        cur = [k for k, v in done.items() if k in live and v == 1]   # 화면은 사진 있는 물건만 본다
+        # 512KB 제한 때문에 묶어서 적는다: g[법원][사건번호 앞 8자리] = "뒷자리-물건번호,..." (예: CB000510-20240130007251-1 → g.B000510["20240130"]에 "007251-1")
+        g = {}
+        for k in cur:
+            m = re.match(r"^C(B\d{6})-(\d{8})(\d*)-(\d+)$", k)
+            if m: g.setdefault(m[1], {}).setdefault(m[2], []).append(m[3] + "-" + m[4])
+        g = {c: {p: ",".join(v) for p, v in d.items()} for c, d in g.items()}
+        store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(cur), "g": g}, separators=(",", ":")).encode())},
                                       *[{"path": "keep-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "처리한 물건 [사진 있음 1/0, 마지막으로 목록에서 본 날] · 35일 보관", "ids": {k: [v, seen.get(k, today_s)] for k, v in done.items() if shard(k) == d}}, separators=(",", ":")).encode())} for d in range(10)],
                                       *[{"path": "rights-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시(있음/없음 기호만, 이름·원문 없음). 매각 후에도 120일 보관", "ids": {k: v for k, v in rts.items() if shard(k) == d}}, separators=(",", ":"), ensure_ascii=False).encode())} for d in range(10)]]})
     t_start = time.time(); MAXMIN = float(os.environ.get("BLUR_MAX_MIN", "105"))

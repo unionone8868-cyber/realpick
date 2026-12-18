@@ -33,7 +33,7 @@ let PLAN={loaded:false,loading:false,count:0},PLAN_P=null;
 function loadPlan(){if(PLAN.loaded)return Promise.resolve();return PLAN_P||(PLAN_P=(async()=>{PLAN.loading=true;await null;softRender();await loadCourt();
   try{const r=await fetch('court-plan-lite.json',{cache:'no-cache'});if(r.ok){const j=await r.json();const have=new Set(AUC.items.map(i=>i.id));const its=liteRows(j).map(x=>courtX({...x,plan:1,_d:false})).filter(i=>!have.has(i.id));AUC.items=AUC.items.concat(its);PLAN.count=its.length;PLAN.updatedAt=j.updatedAt}}catch(e){}
   PLAN.loading=false;PLAN.loaded=true;PLAN_P=null;softRender()})())}
-const planWanted=()=>AF.mode==='court'&&(AF.plan||!!String(AF.q||'').trim()||!!String(AF.no||'').trim());
+const planWanted=()=>AF.mode==='court';   // 법원경매 탭에서는 공고 전 예정 물건도 늘 함께 (2026-12 결정)
 const COURT_CASE_URL='https://www.courtauction.go.kr/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00';
 async function loadAuctions(){
   try{let [r]=await Promise.all([fetch('auc-lite.json',{cache:'no-cache'}).catch(()=>null),loadMkt()]);if(!r?.ok)r=await fetch('auctions.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j.lite&&Array.isArray(j.rows))j.items=liteRows(j);if(Array.isArray(j.items)){const keepC=(AUC.items||[]).filter(i=>i.src==='court');AUC={...j,loaded:true};AUC.items=AUC.items.concat(keepC)}}}catch(e){}
@@ -152,8 +152,8 @@ function viewAuctions(){
       <select id="aucSgg" aria-label="시·군·구" ${AF.sido==='전체'?'disabled':''}><option value="전체">${document.documentElement.classList.contains('app-ui')?'시·군·구':'시·군·구 전체'}</option>${sggs.map(s=>`<option ${s===AF.sgg?'selected':''}>${esc(s)}</option>`).join('')}</select>
       <select id="aucSort" aria-label="정렬">${AUC_SORTS.map(([k,t])=>`<option value="${k}" ${AF.sort===k?'selected':''}>${t}</option>`).join('')}</select>
     </form>
-    <div class="tabs">${(()=>{const base=aucBase();return AUC_CATS.map(([k,c])=>{const n=c?base.filter(i=>c.includes(i.cat)).length:base.length;return `<button type="button" aria-pressed="${k===AF.cat}" data-auccat="${k}">${k} <span class="num" style="opacity:.6">${n.toLocaleString()}</span></button>`}).join('')})()}<button type="button" aria-pressed="${AF.cheap}" data-auccheap style="margin-left:auto">주변 시세보다 싼 물건만</button>${isC?`<button type="button" aria-pressed="${AF.plan}" data-aucplan title="매각기일은 잡혔지만 아직 법원 공고 전인 물건">공고 전 예정 물건${PLAN.loaded?` <span class="num" style="opacity:.6">${PLAN.count.toLocaleString()}</span>`:''}</button>`:''}</div>
-    ${isC&&planWanted()?(PLAN.loading?'<p class="note" style="margin:0 0 10px">공고 전 예정 물건을 불러오는 중이에요…</p>':PLAN.count?`<p class="note" style="margin:0 0 10px"><b>공고 전</b> 표시 물건은 매각기일은 잡혔지만 아직 법원 공고 전이에요. 일정·최저가가 바뀌거나 취하될 수 있어요.</p>`:''):''}
+    <div class="tabs">${(()=>{const base=aucBase();return AUC_CATS.map(([k,c])=>{const n=c?base.filter(i=>c.includes(i.cat)).length:base.length;return `<button type="button" aria-pressed="${k===AF.cat}" data-auccat="${k}">${k} <span class="num" style="opacity:.6">${n.toLocaleString()}</span></button>`}).join('')})()}<button type="button" aria-pressed="${AF.cheap}" data-auccheap style="margin-left:auto">주변 시세보다 싼 물건만</button></div>
+    ${isC&&planWanted()?(PLAN.loading?'<p class="note" style="margin:0 0 10px">공고 전 예정 물건을 불러오는 중이에요…</p>':PLAN.count?`<p class="note plan-note" style="margin:0 0 10px">공고 전 예정 물건 ${PLAN.count.toLocaleString()}건 포함 · <b>공고 전</b> 표시 물건은 매각기일은 잡혔지만 아직 법원 공고 전이라 일정·최저가가 바뀌거나 취하될 수 있어요.</p>`:''):''}
     <details class="panel advpanel" id="aucAdvBox" ${AF.adv?'open':''}><summary><b>상세 검색</b>${advCount?` <span class="dday open">${advCount}개 조건 적용 중</span>`:' <span class="note">물건번호 · 자산구분 · 금액 · 면적 · 입찰일 · 유찰 · 지분</span>'}</summary>
       <form id="aucAdv" class="advgrid">
         <label class="fld"><span>물건관리번호</span><input name="no" value="${esc(AF.no)}" placeholder="입력하면 다른 조건은 무시해요" autocomplete="off"></label>
@@ -219,7 +219,7 @@ function aucCardApp(it,ph){
   return `<a class="lcard acard arow" href="#auc-${esc(it.id)}">
     <div class="athumb${ph?'':' noph'}" data-k="${aucKind(it)}">${ph?`<img src="${esc(ph)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noph');this.remove()">`:''}<span class="aph-ph">${aucIcon(it)}</span></div>
     <div class="lbody">
-      <div class="kind"><span class="due ${dc}">${dc==='closed'?esc(dl):`${dd} ${dt} ${it.src==='court'?'매각':'마감'}`}</span>${it.src==='court'?'<span>법원경매</span>':''}${it.fails?`<span>유찰 ${it.fails}회</span>`:it.relist?'<span title="이번 공고 첫 회차부터 감정가보다 낮게 시작했어요 (이전 공고에서 유찰)">재공고</span>':''}${trustOf(it.org)?'<span>신탁</span>':''}</div>
+      <div class="kind"><span class="due ${dc}">${dc==='closed'?esc(dl):`${dd} ${dt} ${it.src==='court'?'매각':'마감'}`}</span>${it.src==='court'?(it.plan?'<span style="color:#b45309;font-weight:700">공고 전</span>':'<span>법원경매</span>'):''}${it.fails?`<span>유찰 ${it.fails}회</span>`:it.relist?'<span title="이번 공고 첫 회차부터 감정가보다 낮게 시작했어요 (이전 공고에서 유찰)">재공고</span>':''}${trustOf(it.org)?'<span>신탁</span>':''}</div>
       <div class="ttl">${esc(it.title)}</div>
       <div class="price"><b class="num">${wonKRW(it.minp)}</b></div>
       ${priceRuler(it)}

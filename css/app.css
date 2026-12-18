@@ -1316,3 +1316,4 @@ footer{background:var(--sunk);border-top:0}
   body.dock:not(.has-bmk) .bmkdock .bmk-list{flex:0 0 auto}
   body.dock:not(.has-bmk) .drawer,body.dock:not(.has-bmk) .drawer[hidden]{top:calc(84px + 132px)}
 }
+html.app-ui .plan-note{padding:0 20px}
