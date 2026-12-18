@@ -171,8 +171,13 @@ def main():
     for k in gone: done.pop(k, None); seen.pop(k, None)
     print("보관 중", len(done), "(진행 중", len([k for k in done if k in live]), ") · 지운 물건", len(gone))
     # 권리 표시는 매각이 끝나도 남겨 둔다 (낙찰 결과와 맞춰 보려고). 120일 지난 것만 지운다
-    try: rts = requests.get(PUB + "rights.json", timeout=30).json().get("ids") or {}
-    except Exception: rts = {}
+    # 파일 하나 512KB 제한 → rights-0~9.json으로 나눠 저장 (예전 rights.json도 읽어 합친다, 2026-12)
+    rts = {}
+    for f in ["rights.json"] + ["rights-%d.json" % d for d in range(10)]:
+        try:
+            r = requests.get(PUB + f, timeout=30)
+            if r.status_code == 200: rts.update(r.json().get("ids") or {})
+        except Exception: pass
     cut = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600 - 120 * 86400))
     rts = {k: v for k, v in rts.items() if v and v[0] >= cut}
     try: home = [i["id"] for i in json.load(open("court-home.json"))["items"]]
@@ -188,10 +193,10 @@ def main():
     print("이번에 처리", len(todo), "/ 남은 물건", len([k for k in live if k not in done]))
     warm(); n = nb = nfail = 0; t_last = 0
     def save_index():
-        cur = {k: v for k, v in done.items() if k in live}
+        cur = {k: 1 for k, v in done.items() if k in live and v == 1}   # 화면은 사진 있는 물건(1)만 본다 → 0은 빼서 512KB 제한 아래로
         store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(cur), "ids": cur}, separators=(",", ":")).encode())},
                                       *[{"path": "keep-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "처리한 물건 [사진 있음 1/0, 마지막으로 목록에서 본 날] · 35일 보관", "ids": {k: [v, seen.get(k, today_s)] for k, v in done.items() if shard(k) == d}}, separators=(",", ":")).encode())} for d in range(10)],
-                                      {"path": "rights.json", "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시(있음/없음 기호만, 이름·원문 없음). 매각 후에도 120일 보관", "ids": rts}, separators=(",", ":"), ensure_ascii=False).encode())}]})
+                                      *[{"path": "rights-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시(있음/없음 기호만, 이름·원문 없음). 매각 후에도 120일 보관", "ids": {k: v for k, v in rts.items() if shard(k) == d}}, separators=(",", ":"), ensure_ascii=False).encode())} for d in range(10)]]})
     t_start = time.time(); MAXMIN = float(os.environ.get("BLUR_MAX_MIN", "105"))
     for cid in todo:
         if time.time() - t_start > MAXMIN * 60: print("시간 한도", MAXMIN, "분 → 저장하고 멈춤"); break
