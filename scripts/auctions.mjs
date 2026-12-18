@@ -585,7 +585,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
   const courtSlim = slim.filter(it => it.src === "court").map(it => { const o = { ...it }; for (const k of ["src", "prpt", "method", "status", "bidStart", "link", "org", "landArea", "bldArea"]) delete o[k]; if (it.cat === "land") o.land = 1; return o; });
   if (courtSlim.length || courtN) await writeJson("court-list.json", {
     source: "대법원 법원경매정보 · 국토교통부 실거래가", updatedAt: nowKST(), count: courtSlim.length,
-    note: "법원경매 물건은 매각기일 기준 앞으로 2주 치입니다. 사건 상세(권리관계·명세서)는 법원경매정보에서 확인하세요.",
+    note: "법원경매 물건은 매각기일 기준 앞으로 5주 치입니다. 사건 상세(권리관계·명세서)는 법원경매정보에서 확인하세요.",
     stats: { items: courtSlim.length, compared: courtSlim.filter(it => it.compare && !it.compare.skip).length }, items: courtSlim
   }, true);
   const onbidSlim = slim.filter(it => it.src !== "court");

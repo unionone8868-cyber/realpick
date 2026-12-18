@@ -9,7 +9,7 @@ import proj4 from 'proj4';
 const KATEC = '+proj=tmerc +lat_0=38 +lon_0=128 +k=0.9999 +x_0=400000 +y_0=600000 +ellps=bessel +units=m +no_defs +towgs84=-115.80,474.99,674.11,1.16,-2.31,-1.63,6.43';
 const toWgs = (x, y) => { try { const [lo, la] = proj4(KATEC, 'WGS84', [x, y]); return la > 33 && la < 39 && lo > 124 && lo < 132 ? [+la.toFixed(6), +lo.toFixed(6)] : null } catch { return null } };
 const B = 'https://www.courtauction.go.kr';
-const DAYS = +(process.env.COURT_DAYS || 14), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 80);
+const DAYS = +(process.env.COURT_DAYS || 35), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 80);
 const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
 const kst = d => new Date(Date.now() + 9 * 3600e3 + d * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
 const strip = v => typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() : v;
