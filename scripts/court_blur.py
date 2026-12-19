@@ -150,9 +150,8 @@ def main():
     try:
         pl = json.load(open("court-plan-lite.json")); F = pl["fields"]
         have = {i["id"] for i in items}
-        # 공고 전이라 사진이 아직 없는 경우가 많아, 매각기일이 2주 안으로 다가온 것만 처리 (법원 사이트 요청 줄이기, 2026-12-18)
-        soon = time.strftime("%Y-%m-%d", time.gmtime(time.time() + 9 * 3600 + 14 * 86400))
-        items += [x for x in ({F[j - 1]: v for j, v in enumerate(r) if j > 0} for r in pl["rows"]) if x.get("id") not in have and (x.get("bidEnd") or "9")[:10] <= soon]
+        # 예정 물건도 법원 사이트에 사진이 있음 (2026-12-19 12건 시험: 12건 모두 7~74장) → 전부 처리, 매각일 가까운 순
+        items += [x for x in ({F[j - 1]: v for j, v in enumerate(r) if j > 0} for r in pl["rows"]) if x.get("id") not in have]
     except Exception as e: print("예정 물건 목록 없음", str(e)[:60])
     now = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600))
     live = {i["id"]: i for i in items if (i.get("bidEnd") or "") > now}
