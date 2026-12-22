@@ -56,6 +56,10 @@ jobs:
         continue-on-error: true
         run: node scripts/court-db.mjs
 
+      - name: 예상 낙찰가 기록부 (정확도 근거 자료 · 매각 전 값 고정)
+        if: always()
+        continue-on-error: true
+        run: node scripts/pred-ledger.mjs
       - name: 실거래가 캐시 저장
         if: always() && hashFiles('rtms-cache.json') != ''
         continue-on-error: true
@@ -78,6 +82,7 @@ jobs:
             if [ -f "$f" ]; then git add "$f"; fi
           done
           if [ -d court-detail ]; then git add -A court-detail; fi
+          if [ -d pred-ledger ]; then git add -A pred-ledger; fi
           if git diff --cached --quiet; then
             echo "변경 없음"
           else
