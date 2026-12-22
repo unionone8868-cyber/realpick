@@ -315,7 +315,7 @@ function aucReportHtml0(it){
     })()}
     <div class="rpt-pc"><div class="pro"><h3>좋은 점</h3>${a.pros.length?`<ul>${a.pros.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="note">눈에 띄는 장점이 없어요</p>'}</div>
       <div class="con"><h3>확인할 점</h3><ul>${[...a.cons,...a.rights.why.slice(a.rights.level==='low'?1:0)].filter((v,i,s)=>s.indexOf(v)===i).map(t=>`<li>${esc(t)}</li>`).join('')||'<li>특별히 걸리는 점이 없어요</li>'}</ul></div></div>
-    ${it._noAI?'':`<div class="rpt-ai">${ai?.data?aiOpinionHtml(ai.data,it.id):ai?.live?aiOpinionHtml(ai.live,null,true):`<div class="rpt-ai-cta"><div><b>AI 의견 보기</b><span class="note">위 자료와 온비드 공고를 AI가 읽고 장단점과 입찰 전 확인할 것을 정리해요 (회원 · 하루 사용 횟수에서 1회 차감)</span></div><button type="button" class="btn" data-aucai="${esc(it.id)}" ${ai?.loading?'disabled':''}>${ai?.loading?'분석 중…':'AI 의견 받기'}</button></div>${ai?.stale?`<p class="note" style="margin-top:8px">최저가가 바뀌어 이전 AI 의견은 숨겼어요. 새 가격으로 다시 받아 보세요.</p>`:''}${ai?.error?`<p class="note" style="color:var(--hot);margin-top:8px">${esc(ai.error)}</p>`:''}`}</div>`}
+    ${it._noAI?'':`<div class="rpt-ai">${ai?.data?aiOpinionHtml(ai.data,it.id):ai?.live?aiOpinionHtml(ai.live,null,true):`<div class="rpt-ai-cta"><div><b>AI 의견 보기</b><span class="note">위 자료와 온비드 공고를 AI가 읽고 장단점과 입찰 전 확인할 것을 정리해요 (${CREDIT.cfg?.enforce?`회원 · ${(+CREDIT.cfg.ai_cost||0).toLocaleString()}크레딧, 같은 물건은 다시 볼 때 차감 없음`:'회원 · 하루 사용 횟수에서 1회 차감'})</span></div><button type="button" class="btn" data-aucai="${esc(it.id)}" ${ai?.loading?'disabled':''}>${ai?.loading?'분석 중…':CREDIT.cfg?.enforce?`AI 의견 받기 · ${(+CREDIT.cfg.ai_cost||0).toLocaleString()}크레딧`:'AI 의견 받기'}</button></div>${ai?.stale?`<p class="note" style="margin-top:8px">최저가가 바뀌어 이전 AI 의견은 숨겼어요. 새 가격으로 다시 받아 보세요.</p>`:''}${ai?.error?`<p class="note" style="color:var(--hot);margin-top:8px">${esc(ai.error)}${ai.credit?` <a href="#my" data-gocredit>크레딧 충전하기</a>`:''}</p>`:''}`}</div>`}
     <div class="rpt-foot"><a class="btn primary" href="#calc" data-calcfrom="${esc(it.id)}">수익률 직접 계산해 보기 →</a><span class="note">등급과 입찰가는 참고용 계산이에요. 투자 권유가 아니며, 입찰 전 공고문·감정평가서·현장을 꼭 확인하세요.</span></div>
   </div>`;
 }
@@ -355,7 +355,8 @@ async function loadAucAI(id,force){
   if(!CFG.supabaseUrl) return;
   if(!force&&AUCAI[id]) return;
   // 1) 저장된 의견이 있으면 그것을 보여준다 (모든 이용자 공유, 비용 없음)
-  if(!force){AUCAI[id]={checked:true};if(sb){const {data}=await sb.from('auction_ai').select('data,created_at').eq('id',id).maybeSingle();if(data&&data.data&&data.data.v>=4){const it=AUC.items.find(x=>x.id===id);if(it&&data.data.minp&&+(data.data.listMinp??data.data.minp)!==+it.minp){AUCAI[id]={checked:true,stale:true};paintAucReport(id)}else{AUCAI[id]={data:{...data.data,at:data.created_at}};paintAucReport(id)}}}return}
+  if(!force){AUCAI[id]={checked:true};if(sb&&(await creditCfg()).enforce){paintAucReport(id);return}   // 크레딧 차감 중에는 저장된 의견도 서버를 거쳐 받는다
+    if(sb){const {data}=await sb.from('auction_ai').select('data,created_at').eq('id',id).maybeSingle();if(data&&data.data&&data.data.v>=4){const it=AUC.items.find(x=>x.id===id);if(it&&data.data.minp&&+(data.data.listMinp??data.data.minp)!==+it.minp){AUCAI[id]={checked:true,stale:true};paintAucReport(id)}else{AUCAI[id]={data:{...data.data,at:data.created_at}};paintAucReport(id)}}}return}
   if(!AUTH.session){toast('AI 의견은 로그인 후 볼 수 있어요');location.hash='#login';return}
   AUCAI[id]={loading:true};paintAucReport(id);
   try{
@@ -370,11 +371,13 @@ async function loadAucAI(id,force){
         while((i=buf.indexOf('\n'))>=0){const l=buf.slice(0,i).trim();buf=buf.slice(i+1);if(!l)continue;let e;try{e=JSON.parse(l)}catch(_){continue}
           if(e.t==='start'){Object.assign(live,{range:e.range,nums:e.nums,src:e.src});AUCAI[id]={loading:true,live};paint()}
           else if(e.t==='line'&&F[e.k]){const f=F[e.k];if(f==='summary')live.summary=(live.summary?live.summary+' ':'')+e.v;else live[f].push(e.v);AUCAI[id]={loading:true,live};paint()}
-          else if(e.t==='done')fin=e;else if(e.t==='error')err=e.message}}
+          else if(e.t==='done')fin=e;else if(e.t==='error'){err=e.message;creditSeen(e.credit)}}}
+      creditSeen(fin?.credit);
       AUCAI[id]=fin?.data?{data:{...fin.data,at:fin.created_at}}:{error:err||'AI 의견을 만들지 못했어요. 잠시 후 다시 시도해 주세요.'};
       paintAucReport(id);return}
     const j=await r.json().catch(()=>({}));
-    AUCAI[id]=r.ok&&j.data?{data:{...j.data,at:j.created_at}}:{error:r.status===404?'AI 분석 서버 기능(auction-ai)이 아직 배포되지 않았어요.':(j.message||'AI 의견을 만들지 못했어요. 잠시 후 다시 시도해 주세요.')};
+    creditSeen(j.credit);
+    AUCAI[id]=r.ok&&j.data?{data:{...j.data,at:j.created_at}}:{credit:j.error==='credit',error:r.status===404?'AI 분석 서버 기능(auction-ai)이 아직 배포되지 않았어요.':(j.message||'AI 의견을 만들지 못했어요. 잠시 후 다시 시도해 주세요.')};
   }catch(e){AUCAI[id]={error:'AI 의견을 만들지 못했어요. 잠시 후 다시 시도해 주세요.'}}
   paintAucReport(id);
 }

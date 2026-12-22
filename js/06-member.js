@@ -153,6 +153,47 @@ function favStatus(r){
   const l=MARKET.items.find(x=>x.id===r.ref_id); return l?['공개 중','open']:['거래완료·내려감','closed'];
 }
 let MY_TAB='favs';
+/* 크레딧 1단계 (2026-12): 잔액·사용 내역·시험 충전. 실제 결제창은 PG 계약 후에 붙인다.
+   credit_settings.enforce가 켜져 있을 때만 AI 의견에서 차감된다 (서버 auction-ai가 차감·되돌림). 꺼져 있으면 지금처럼 하루 횟수 한도만 */
+const CREDIT={cfg:null,bal:null,hist:null,err:null};
+const CREDIT_KIND={signup_bonus:'가입 축하',test_charge:'시험 충전',charge:'충전',use_ai:'AI 의견',undo_ai:'되돌림',refund:'환불',admin:'조정'};
+async function creditCfg(){
+  if(CREDIT.cfg||!sb)return CREDIT.cfg||{};
+  try{const {data}=await sb.from('credit_settings').select('enforce,ai_cost,test_charge,packs').eq('id',1).maybeSingle();CREDIT.cfg=data||{enforce:false}}catch(e){CREDIT.cfg={enforce:false}}
+  return CREDIT.cfg;
+}
+async function loadCredit(){
+  if(!sb||!AUTH.session)return;
+  const {data,error}=await sb.rpc('credit_me');
+  if(error||!data?.ok){CREDIT.err=error?errMsg(error):'크레딧을 불러오지 못했어요.';CREDIT.hist=CREDIT.hist||[]}
+  else{CREDIT.bal=data.balance;CREDIT.hist=data.history||[];CREDIT.cfg=data.settings||CREDIT.cfg;CREDIT.err=null}
+  if(route()==='my')render();
+}
+function creditSeen(c){if(c&&c.balance!=null){CREDIT.bal=c.balance;CREDIT.hist=null}}   // AI 의견 응답에 담겨 온 잔액
+async function creditTestCharge(i){
+  const m=$('#creditMsg');if(m)m.textContent='충전하는 중…';
+  const {data,error}=await sb.rpc('credit_test_charge',{p_pack:i});
+  const why={off:'시험 충전이 꺼져 있어요.',many:'시험 충전은 하루 10번까지예요.',bad:'충전 상품을 찾지 못했어요.',login:'로그인이 필요해요.'};
+  if(error||!data?.ok){if(m)m.textContent=error?errMsg(error):(why[data?.reason]||'충전하지 못했어요.');return}
+  toast(`${data.added.toLocaleString()}크레딧을 넣었어요 (시험 충전)`);CREDIT.hist=null;loadCredit();
+}
+function creditTab(){
+  if(CREDIT.hist==null){AFTER.push(loadCredit);return '<div class="panel"><div class="note">불러오는 중…</div></div>'}
+  const c=CREDIT.cfg||{},packs=Array.isArray(c.packs)?c.packs:[],H=CREDIT.hist||[];
+  return `<div class="formcard wide" style="margin:0">
+    ${CREDIT.err?`<p class="formmsg" style="color:var(--hot)">${esc(CREDIT.err)}</p>`:''}
+    <div style="display:flex;align-items:baseline;gap:8px;flex-wrap:wrap"><h2 style="font-size:16px;margin:0">보유 크레딧</h2><b class="num" style="font-size:26px">${(CREDIT.bal||0).toLocaleString()}</b></div>
+    <p class="note">${c.enforce?`AI 의견 1건에 ${(+c.ai_cost||0).toLocaleString()}크레딧을 써요. 같은 물건은 가격·매각기일이 바뀌기 전까지 다시 봐도 차감되지 않고, 의견을 만들지 못하면 되돌려 드려요.`:'지금은 테스트 기간이라 AI 의견을 볼 때 크레딧이 차감되지 않아요.'}</p>
+    <h2 style="font-size:16px;margin-top:14px">충전</h2>
+    ${c.test_charge?`<p class="note" style="margin:0 0 8px">결제 기능을 준비하고 있어 지금은 <b>시험 충전</b>만 할 수 있어요. 실제로 결제되지 않아요.</p>
+      <div class="chkrow">${packs.map(([w,n],i)=>`<button type="button" class="btn" data-ctest="${i}">${(+w).toLocaleString()}원 · ${(+n).toLocaleString()}크레딧</button>`).join('')}</div>`
+      :'<p class="note">충전 기능은 곧 열려요.</p>'}
+    <p class="formmsg" id="creditMsg" role="status"></p>
+    <h2 style="font-size:16px;margin-top:14px">사용 내역</h2>
+    ${H.length?`<div class="tablewrap"><table class="mtable"><thead><tr><th>일시</th><th>내용</th><th>크레딧</th><th>잔액</th></tr></thead><tbody>${H.map(h=>`<tr><td class="num" style="white-space:nowrap">${kst(h.at).slice(5,16)}</td><td>${esc(h.memo||CREDIT_KIND[h.kind]||h.kind)}</td><td class="num" style="color:${h.delta<0?'var(--hot)':'var(--ok)'}">${h.delta>0?'+':''}${(+h.delta).toLocaleString()}</td><td class="num">${(+h.bal).toLocaleString()}</td></tr>`).join('')}</tbody></table></div><p class="note">최근 50건까지 보여요.</p>`
+      :'<div class="empty">아직 내역이 없어요.</div>'}
+  </div>`;
+}
 function viewMy(){
   if(!sb) return notConnected();
   if(!AUTH.ready) return '<div class="empty">불러오는 중입니다.</div>';
@@ -163,13 +204,14 @@ function viewMy(){
   if(MY_TAB==='favs'&&typeof srvGetMany==='function')AFTER.push(()=>srvGetMany(rows.filter(r=>r.kind==='auction').map(r=>r.ref_id)));   // 서버 방식: 관심 경매 물건 상태를 받아 온다
   return `<section class="block"><div class="sec-head"><div><div class="eyebrow">마이페이지</div><h2>${esc(p.nickname||'회원')}님</h2></div>
     <div class="acts">${a?`<a class="btn" href="#agent">중개사 센터</a>`:''}<span class="dday ${p.plan&&p.plan!=='free'?'open':'closed'}">${p.plan&&p.plan!=='free'?esc(p.plan)+' 요금제':'무료 회원'}</span></div></div>
-    <nav class="subnav">${[['favs',`관심 목록 ${rows.length}`],['posts','내가 쓴 글'],['info','내 정보'],['account','계정 관리']].map(([k,t])=>`<a href="#my" data-mytab="${k}" ${MY_TAB===k?'aria-current="page"':''}>${t}</a>`).join('')}</nav>
+    <nav class="subnav">${[['favs',`관심 목록 ${rows.length}`],['credit',`크레딧${CREDIT.bal!=null?' '+CREDIT.bal.toLocaleString():''}`],['posts','내가 쓴 글'],['info','내 정보'],['account','계정 관리']].map(([k,t])=>`<a href="#my" data-mytab="${k}" ${MY_TAB===k?'aria-current="page"':''}>${t}</a>`).join('')}</nav>
     ${MY_TAB==='favs'?`
       ${regions.length?`<div class="trustbar"><span class="note" style="font-weight:700">관심 지역 공매</span>${regions.map(r=>`<button type="button" class="tchip" data-goregion="${esc(r)}">${esc(r)} <span class="num">${regionCount(r)}</span></button>`).join('')}</div>`:''}
       ${rows.length?`<div class="panel">${rows.map(r=>{const [sl,sc]=favStatus(r);return `<div class="post" style="grid-template-columns:auto 1fr auto;display:grid;align-items:center;gap:10px">
         <span class="chip-s">${KIND_NAME[r.kind]}</span><a href="${favLink(r)}" class="t">${esc(r.title||r.ref_id)}</a>
         <span class="acts" style="align-items:center"><span class="dday ${sc}">${esc(sl)}</span>${heartBtn(r.kind,r.ref_id,r.title)}</span></div>`}).join('')}</div>`
       :`<div class="empty">아직 담은 게 없어요. 공매·매물·지원사업 상세 화면의 하트를 누르면 여기에 모여요.</div>`}`:''}
+    ${MY_TAB==='credit'?creditTab():''}
     ${MY_TAB==='posts'?(AFTER.push(loadMyPosts),`<div class="panel" id="myPosts"><div class="note">불러오는 중…</div></div>`):''}
     ${MY_TAB==='info'?`<div class="formcard wide" style="margin:0">
       <form id="profileForm" class="fgrid">

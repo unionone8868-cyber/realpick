@@ -126,6 +126,8 @@ document.addEventListener('click',async e=>{
   const t=e.target;
   const h=t.closest('[data-heart]'); if(h){e.preventDefault();e.stopPropagation();const [kind,...rest]=h.dataset.heart.split('|');toggleFav(kind,rest.join('|'),h.dataset.title,h);return}
   const mt=t.closest('[data-mytab]'); if(mt){e.preventDefault();MY_TAB=mt.dataset.mytab;render();return}
+  const ct=t.closest('[data-ctest]'); if(ct){e.preventDefault();creditTestCharge(+ct.dataset.ctest);return}
+  const gc=t.closest('[data-gocredit]'); if(gc){e.preventDefault();MY_TAB='credit';CREDIT.hist=null;if(route()==='my')render();else location.hash='#my';return}
   const gr=t.closest('[data-goregion]'); if(gr){AF=Object.assign(AF_DEFAULT(),{view:AF.view,sido:gr.dataset.goregion});location.hash='#auctions';return}
 },true);
 document.addEventListener('change',async e=>{
