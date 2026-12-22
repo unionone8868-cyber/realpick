@@ -386,7 +386,7 @@ function winRatio(sido,cat,court,fails,sgg){
   // 법원경매: 지역·종류·유찰횟수별 '최저가 대비 낙찰가' 중간값 (2026-12 검증: 오차 중간값 12% → 8.8%)
   if(court&&d0.ratioC){const f=Math.min(+fails||0,3),cn=AUC_CATS.find(c=>c[1]&&c[1].includes(cat))?.[0]||'전체';
     for(const [k,lab] of [[`${sido}|${sgg}|${cat}|${f}`,`${sido} ${sgg} ${cn}`],[`${sido}|${cat}|${f}`,`${sido} ${cn}`],[`*|${cat}|${f}`,`전국 ${cn}`],[`*|*|${f}`,'전국 전체']]){const v=d0.ratioC[k];
-      if(v)return {r:v[0],basis:`법원경매 ${lab} 유찰 ${f>=3?'3회 이상':f+'회'} 낙찰 ${v[1].toLocaleString()}건 중간값`}}}
+      if(v)return {r:v[0],basis:`법원경매 ${lab} 유찰 ${f>=3?'3회 이상':f+'회'} 낙찰 ${v[1].toLocaleString()}건 기준`}}}
   // 법원경매 물건은 법원경매 낙찰 결과가 충분하면(10건 이상) 그것으로, 아니면 온비드 결과로
   const useC=court&&Object.values(d0.monthsC||{}).reduce((n,m)=>n+Object.values(m).reduce((k,b)=>k+(b.rn||0),0),0)>=30;
   const d={months:useC?d0.monthsC:d0.months};

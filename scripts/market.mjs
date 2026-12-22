@@ -225,7 +225,21 @@ export async function buildCourtMarket({ readJson, writeJson, nowKST, log = cons
   // [중간값, 건수, 하위20%, 상위20%] — 20%·80% 값은 AI 의견의 입찰가 범위(보수적·적극적)에 쓴다 (교차검증 적중 약 53%, 목표 50%)
   const qt = (a, q) => { const b = [...a].sort((x, y) => x - y), p = (b.length - 1) * q, i = Math.floor(p); return b[i] + (b[Math.min(i + 1, b.length - 1)] - b[i]) * (p - i); };
   const r1 = v => Math.round(v * 1000) / 10;
-  mk.ratioC = Object.fromEntries(Object.entries(grp).filter(([k, a]) => a.length >= (k.split('|').length === 4 ? 5 : 8)).map(([k, a]) => [k, [r1(med(a)), a.length, r1(qt(a, .2)), r1(qt(a, .8))]]));
+  // 2026-12-22 개선: 칸 값을 그대로 쓰지 않고, 한 단계 넓은 칸(시군구→시도→전국 종류→전국 전체) 값 쪽으로 건수만큼 당겨 쓴다
+  //   (가중치 = 건수/(건수+20), 로그 기준 · 칸은 전처럼 시군구 5건, 나머지 8건 이상일 때만 둔다)
+  //   매각 전 기준 교차검증(12/1~12/21 낙찰 5,072건): ±10% 이내 58.5% → 59.9%, ±20% 이내 89.0% → 90.6% · 기간을 앞뒤로 나눠도 둘 다 좋아짐
+  const SHR = 20, parentOf = (k) => { const p = k.split('|'); return p.length === 4 ? `${p[0]}|${p[2]}|${p[3]}` : p[0] !== '*' ? `*|${p[1]}|${p[2]}` : p[1] !== '*' ? `*|*|${p[2]}` : null; };
+  const depth = (k) => { let d = 0, x = k; while ((x = parentOf(x))) d++; return d; };
+  const RC = {};
+  for (const k of Object.keys(grp).sort((a, b) => depth(a) - depth(b))) {
+    const a = grp[k], n = a.length;
+    if (n < (k.split('|').length === 4 ? 5 : 8)) continue;
+    let pk = parentOf(k); while (pk && !RC[pk]) pk = parentOf(pk);
+    const md = med(a), par = pk ? RC[pk] : null, w = n / (n + SHR);
+    const m = par ? Math.exp(w * Math.log(md) + (1 - w) * Math.log(par._m)) : md;
+    RC[k] = { _m: m, _lo: qt(a, .2) / md, _hi: qt(a, .8) / md, n };
+  }
+  mk.ratioC = Object.fromEntries(Object.entries(RC).map(([k, v]) => [k, [r1(v._m), v.n, r1(v._m * v._lo), r1(v._m * v._hi)]]));
   // 유찰 횟수별로 실제 매각된 비율 [매각, 전체] (같은 기일에 유찰된 것 포함)
   const sell = {};
   for (const [id, date, won, amt, minp, apsl, sido, sgg, cat, fails] of cr.rows) {

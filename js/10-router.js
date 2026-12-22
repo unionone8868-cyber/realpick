@@ -281,7 +281,7 @@ async function aiFocusCtx(q){
   const d0=MKT.data;
   if(ct&&d0?.ratioC){const f=Math.min(+it.fails||0,3);let v=null,lab='';
     for(const [k,l] of [[`${it.sido}|${it.sgg}|${it.cat}|${f}`,`${it.sido} ${it.sgg}`],[`${it.sido}|${it.cat}|${f}`,it.sido],[`*|${it.cat}|${f}`,'전국'],[`*|*|${f}`,'전국 전체']]){if(d0.ratioC[k]){v=d0.ratioC[k];lab=l;break}}
-    if(v){const w=x=>wonKRW(Math.ceil(it.minp*x/100/1e5)*1e5);L.push(`예상 낙찰가 ${w(v[0])} (${lab} 같은 종류·유찰 ${f>=3?'3회 이상':f+'회'} 낙찰 ${v[1]}건 중간값, 최저가의 ${v[0]}%)`+(v[2]!=null?` · 입찰가 범위: 보수적 ${w(Math.max(100,v[2]))} / 보통 ${w(Math.max(100,v[0]))} / 적극적 ${w(Math.max(100,v[3]))} (과거 비슷한 물건 약 절반이 이 범위에서 낙찰)`:''))}
+    if(v){const w=x=>wonKRW(Math.ceil(it.minp*x/100/1e5)*1e5);L.push(`예상 낙찰가 ${w(v[0])} (${lab} 같은 종류·유찰 ${f>=3?'3회 이상':f+'회'} 낙찰 ${v[1]}건 기준, 최저가의 ${v[0]}%)`+(v[2]!=null?` · 입찰가 범위: 보수적 ${w(Math.max(100,v[2]))} / 보통 ${w(Math.max(100,v[0]))} / 적극적 ${w(Math.max(100,v[3]))} (과거 비슷한 물건 약 절반이 이 범위에서 낙찰)`:''))}
     const S=d0.sellC||{};const sv=S[`${it.sido}|${it.cat}|${f}`]||S[`*|${it.cat}|${f}`]||S[`*|*|${f}`];if(sv&&sv[1]>=20)L.push(`이 유찰 횟수에서 매각기일에 실제 팔린 비율 ${Math.round(sv[0]/sv[1]*100)}% (${sv[1]}건 중 ${sv[0]}건)`)}
   if(ct){let info=AUCX[it.id]?.cinfo;
     if(!info){try{info=(await Promise.race([fetch(CPH_URL+'?info=1&id='+encodeURIComponent(it.id)).then(r=>r.ok?r.json():null),new Promise(r=>setTimeout(()=>r(null),6000))]))?.info||null;if(info)info=decEnt(info)}catch(e){}}
