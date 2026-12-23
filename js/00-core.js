@@ -181,10 +181,10 @@ function accSlide(i,n){   // 메인 배너: 예상가 적중률
           <p class="sub">${A?`<b class="acc-r">예상가는 낙찰가의 ${A.ratio}%</b><span class="acc-n">매각 전 화면에 표시한 예상가 ${A.n.toLocaleString()}건 기준 (${accD(A.from)}~${accD(A.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${A.w10}%</span>`:'매각 전에 보여 드린 예상가와 실제 낙찰가를 매일 비교해요.'}</p>
           <a class="cta" href="#market">예상가 vs 낙찰가 보기 →</a></div></div>`;
 }
-function hitsSlide(i,n){   // 메인 배너: 지난주 거의 적중 5건 (예상가·낙찰가 차이 10만 원 이하)
+function hitsSlide(i,n){   // 메인 배너: 지난주 예상가 그대로 낙찰 5건 (예상가·낙찰가 차이 10만 원 이하)
   const A=ACC&&ACC.hits&&ACC.hits.length?ACC:null;
   return `<div class="slide s2 s5" role="group" aria-label="${i} / ${n}"><div>
-          <div class="kick">${A?`${accD(A.hitFrom)}~${accD(A.hitTo)} 낙찰된 법원경매`:'지난주 낙찰된 법원경매'}</div><div class="big">${A?`거의 적중 ${A.hits.length}건`:'예상가 거의 적중'}</div>
+          <div class="kick">${A?`${accD(A.hitFrom)}~${accD(A.hitTo)} 낙찰된 법원경매`:'지난주 낙찰된 법원경매'}</div><div class="big">${A?`예상가 그대로 낙찰 ${A.hits.length}건`:'예상가 그대로 낙찰'}</div>
           ${A?`<p class="sub">매각 전 리얼픽 예상가와 실제 낙찰가 차이가 10만 원 이하였던 물건이에요.</p>
           <div class="acc-hl">${A.hits.map(h=>{const gap=Math.abs(h.pred-h.amt);
             return `<div class="acc-h"><b>${esc(h.sido)} ${esc(String(h.sgg).split(' ')[0])} ${CATN_KO[h.cat]||''}</b><span>${esc(h.case)}</span><span>예상 ${won(Math.round(h.pred/1e4))}</span><span>낙찰 ${won(Math.round(h.amt/1e4))}</span><em>${gap<1e4?'1만 원 미만':Math.round(gap/1e4)+'만 원'} 차이</em></div>`}).join('')}</div>`
