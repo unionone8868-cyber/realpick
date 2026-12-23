@@ -114,7 +114,16 @@ EMPTY_RE = re.compile(r"^[\s\-–—.·]*(해당\s*사항\s*없음|해당\s*없�
 KW = [("lien", r"유치권"), ("sup", r"법정지상권"), ("share", r"지분"), ("farm", r"농지취득|농취증"), ("viol", r"위반건축"),
       ("nolandright", r"대지권\s*미등기|대지권\s*없"), ("tenant", r"대항력|선순위\s*임차|임차인"), ("sepreg", r"별도\s*등기"),
       ("bulk", r"일괄\s*매각"), ("extra", r"제시\s*외"), ("grave", r"분묘"), ("noroad", r"맹지"), ("resale", r"재매각"), ("special", r"특별\s*매각\s*조건")]
+def won(t):
+    # "50,000,000원", "5,000만원", "1억 5천만원", "3천만원", "1억원" → 원 (못 읽으면 None)
+    t = t.replace(",", "").replace(" ", "").split("원")[0]
+    U = {"억": 1e8, "천만": 1e7, "백만": 1e6, "만": 1e4, "천": 1e3, "백": 1e2, "": 1}
+    parts = re.findall(r"(\d+(?:\.\d+)?)(억|천만|백만|만|천|백)?", t)
+    v = sum(float(n) * U[u or ""] for n, u in parts)
+    return int(v) if v >= 1e5 else None
 def rights(d):
+    # 반환: [기호들, 인수 가능 보증금(만 원)|None, 최선순위 설정일 YYYYMMDD|None, 명세서 작성일|None]
+    #   보증금은 명세서 요약 문장에서 '보증금' 바로 뒤 금액 중 가장 큰 값만 숫자로 남긴다 (문장·이름은 저장하지 않음)
     g = d.get("dspslGdsDxdyInfo") or {}
     keep, sup = g.get("ndstrcRghCtt"), g.get("sprfcExstcDts")
     txt = " ".join(str(v or "") for v in [keep, sup, g.get("gdsSpcfcRmk"), g.get("dspslGdsRmk")])
@@ -122,7 +131,18 @@ def rights(d):
     if keep and not EMPTY_RE.match(str(keep)): f.append("keep")
     if sup and not EMPTY_RE.match(str(sup)): f.append("supx")
     f += [k for k, rx in KW if re.search(rx, txt)]
-    return " ".join(sorted(set(f)))
+    amts = []
+    for m in re.finditer(r"보증금", txt):
+        seg = txt[m.end():m.end() + 30]
+        mm = re.search(r"\d[\d,]*(?:\.\d+)?\s*(?:억|천|백|만)?[\d,\s억천백만]*원", seg)
+        if mm:
+            v = won(mm.group(0))
+            if v: amts.append(v)
+    if re.search(r"인수", txt) and amts: f.append("takeamt")
+    base = re.search(r"(20\d{2}|19\d{2})[.\-/년]\s*(\d{1,2})[.\-/월]\s*(\d{1,2})", str(g.get("tprtyRnkHypthcStngDts") or ""))
+    base = "%s%02d%02d" % (base[1], int(base[2]), int(base[3])) if base else None
+    wrt = re.sub(r"\D", "", str(g.get("gdsSpcfcWrtYmd") or ""))[:8] or None
+    return [" ".join(sorted(set(f))), round(max(amts) / 1e4) if amts else None, base, wrt]
 
 # ---------- 보관함 ----------
 def oidc():
@@ -212,8 +232,25 @@ def main():
         g = {c: {p: ",".join(v) for p, v in d.items()} for c, d in g.items()}
         store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(cur), "g": g}, separators=(",", ":")).encode())},
                                       *[{"path": "keep-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "처리한 물건 [사진 있음 1/0, 마지막으로 목록에서 본 날] · 35일 보관", "ids": {k: [v, seen.get(k, today_s)] for k, v in done.items() if shard(k) == d}}, separators=(",", ":")).encode())} for d in range(10)],
-                                      *[{"path": "rights-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시(있음/없음 기호만, 이름·원문 없음). 매각 후에도 120일 보관", "ids": {k: v for k, v in rts.items() if shard(k) == d}}, separators=(",", ":"), ensure_ascii=False).encode())} for d in range(10)]]})
+                                      *[{"path": "rights-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시 [읽은 날, 기호들, 인수 가능 보증금(만 원), 최선순위 설정일, 명세서 작성일] (이름·원문 없음). 매각 후에도 120일 보관", "ids": {k: v for k, v in rts.items() if shard(k) == d}}, separators=(",", ":"), ensure_ascii=False).encode())} for d in range(10)]]})
     t_start = time.time(); MAXMIN = float(os.environ.get("BLUR_MAX_MIN", "105"))
+    # 권리 다시 읽기: 매각물건명세서는 매각기일 7일 전쯤 올라오므로, 사진을 먼저 처리한 주거용 물건은 매각 8일 전부터 한 번 더 읽는다
+    #   (명세서 작성일이 기록되면 다시 읽지 않음 · 한 번에 최대 RIGHTS_LIMIT건, 사진 처리와 같은 간격으로)
+    soon = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600 + 8 * 86400))
+    rtodo = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if i.get("cat") in ("apt", "rh", "offi", "sh")
+             and (i.get("bidEnd") or "") <= soon and k in done and not (len(rts.get(k) or []) >= 5 and rts[k][4])][:int(os.environ.get("RIGHTS_LIMIT", "150"))]
+    print("권리 다시 읽기", len(rtodo), "건")
+    nr = 0
+    for cid in rtodo:
+        if time.time() - t_start > 25 * 60: break
+        time.sleep(GAP + random.random() * 2)
+        try: _, rflag = pictures(cid)
+        except Blocked: print("차단 신호 → 권리 다시 읽기 멈춤"); break
+        except Exception as e: print("권리 읽기 실패", cid, str(e)[:60]); continue
+        rts[cid] = [now[:10]] + rflag; nr += 1
+        if DRY and nr <= 3: print("권리 예시", rflag[0], "보증금", rflag[1], "기준일 있음" if rflag[2] else "-", "명세서", "있음" if rflag[3] else "-")
+    if nr: save_index(); print("권리 다시 읽음", nr, "건 · 보증금 금액 있음", sum(1 for k in rtodo if (rts.get(k) or [None, None, None])[2]))
+    if DRY: print("시험 실행: 사진 처리는 건너뜀"); return
     for cid in todo:
         if time.time() - t_start > MAXMIN * 60: print("시간 한도", MAXMIN, "분 → 저장하고 멈춤"); break
         wait = GAP + random.random() * 2 - (time.time() - t_last)   # 사진 처리에 걸린 시간만큼 덜 쉰다
@@ -246,7 +283,7 @@ def main():
         files = [{"path": cid + "/boxes.json", "b64": b64(json.dumps({"v": 1, "p": P}, separators=(",", ":")).encode())}]
         if thumb: files.append({"path": cid + "/t.webp", "b64": b64(thumb)})
         store({"op": "put", "files": files})
-        done[cid] = 1 if thumb else 0; seen[cid] = today_s; n += 1; rts[cid] = [now[:10], rflag]
+        done[cid] = 1 if thumb else 0; seen[cid] = today_s; n += 1; rts[cid] = [now[:10]] + rflag
         if n % 50 == 0: save_index(); print("…", n, "건 · 가린 곳", nb)
         if DRY and n >= 3:
             print("시험 예시", cid, json.dumps(P)[:300]); break
