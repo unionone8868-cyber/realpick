@@ -238,7 +238,7 @@ def main():
     #   (명세서 작성일이 기록되면 다시 읽지 않음 · 한 번에 최대 RIGHTS_LIMIT건, 사진 처리와 같은 간격으로)
     soon = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600 + 8 * 86400))
     rtodo = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if i.get("cat") in ("apt", "rh", "offi", "sh")
-             and (i.get("bidEnd") or "") <= soon and k in done and not (len(rts.get(k) or []) >= 5 and rts[k][4])][:int(os.environ.get("RIGHTS_LIMIT", "150"))]
+             and (i.get("bidEnd") or "") <= soon and k in done and not (len(rts.get(k) or []) >= 5 and rts[k][4])][:(10 if DRY else int(os.environ.get("RIGHTS_LIMIT", "150")))]
     print("권리 다시 읽기", len(rtodo), "건")
     nr = 0
     for cid in rtodo:
