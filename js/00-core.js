@@ -185,8 +185,7 @@ function hitsSlide(i,n){   // 메인 배너: 지난주 예상가 그대로 낙�
   const A=ACC&&ACC.hits&&ACC.hits.length?ACC:null;
   return `<div class="slide s2 s5" role="group" aria-label="${i} / ${n}"><div>
           <div class="kick">${A?`${accD(A.hitFrom)}~${accD(A.hitTo)} 낙찰된 법원경매`:'지난주 낙찰된 법원경매'}</div><div class="big">${A?`예상가 그대로 낙찰 ${A.hits.length}건`:'예상가 그대로 낙찰'}</div>
-          ${A?`<p class="sub">매각 전 리얼픽 예상가와 실제 낙찰가 차이가 10만 원 이하였던 물건이에요.</p>
-          <div class="acc-hl">${A.hits.map(h=>{const gap=Math.abs(h.pred-h.amt);
+          ${A?`          <div class="acc-hl">${A.hits.map(h=>{const gap=Math.abs(h.pred-h.amt);
             return `<div class="acc-h"><b>${esc(h.sido)} ${esc(String(h.sgg).split(' ')[0])} ${CATN_KO[h.cat]||''}</b><span>${esc(h.case)}</span><span>예상 ${won(Math.round(h.pred/1e4))}</span><span>낙찰 ${won(Math.round(h.amt/1e4))}</span><em>${gap<1e4?'1만 원 미만':Math.round(gap/1e4)+'만 원'} 차이</em></div>`}).join('')}</div>`
           :'<p class="sub">매주 월요일, 지난주 예상가가 거의 맞은 물건을 보여 드려요.</p>'}
           <a class="cta" href="#auctions" data-gomode="court">경매 보러가기 →</a></div></div>`;
