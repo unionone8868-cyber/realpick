@@ -1,0 +1,19 @@
+name: trend-test
+# 시험용(수동 실행): 실거래가 캐시로 월별 가격 흐름표를 만들어 결과물로 올린다 (저장소에는 아무것도 커밋하지 않음)
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 20 }
+      - uses: actions/cache/restore@v4
+        with:
+          path: rtms-cache.json
+          key: rtms-${{ github.run_id }}
+          restore-keys: rtms-
+      - run: node scripts/trend-test.mjs
+      - uses: actions/upload-artifact@v4
+        with: { name: trend, path: trend.json, retention-days: 3 }
