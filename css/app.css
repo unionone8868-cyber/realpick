@@ -1319,13 +1319,7 @@ footer{background:var(--sunk);border-top:0}
 html.app-ui .plan-note{padding:0 20px}
 .aiop-dot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--accent);margin-right:6px;vertical-align:1px;animation:aipulse 1s ease-in-out infinite}@keyframes aipulse{50%{opacity:.25}}@media (prefers-reduced-motion:reduce){.aiop-dot{animation:none}}
 
-/* 홈 적중률 배너 */
-.accbar{display:block;margin:14px 0 0;padding:18px 22px;border-radius:22px;background:#13161f;color:#fff;text-decoration:none;text-align:center}
-.accbar:hover{text-decoration:none;filter:brightness(1.08)}
-.accbar .acc-k{font-size:13px;color:#9fb6ff;font-weight:700;letter-spacing:-.2px}
-.accbar .acc-big{display:flex;flex-wrap:wrap;justify-content:center;align-items:baseline;gap:4px 10px;margin-top:6px;font-size:18px;font-weight:700;letter-spacing:-.4px}
-.accbar .acc-big b{font-size:30px;color:#fff;font-variant-numeric:tabular-nums}
-.accbar .acc-big span:last-child b{color:#7fa2ff}
-.accbar .acc-dot{color:#596079}
-.accbar .acc-note{margin-top:8px;font-size:11.5px;color:#8a90a3;line-height:1.5}
-@media (max-width:560px){.accbar{padding:16px 14px}.accbar .acc-big{font-size:15px}.accbar .acc-big b{font-size:25px}}
+/* 메인 배너 1번 칸: 예상가 적중률 */
+.slide.s4{background:linear-gradient(120deg,#e8efff 0%,#eef4ff 50%,#e6f3ff 100%);--b1:#a9c2ff;--b2:#b8e0ff;--g1:#1f4fe0;--g2:#2f9bff}
+.slide .acc-r{display:block;font-size:clamp(17px,2vw,22px);color:#1f3a8a;letter-spacing:-.03em;margin-bottom:6px}
+.slide .acc-n{display:block;font-size:12.5px;color:#6b7386}

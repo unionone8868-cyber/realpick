@@ -171,15 +171,13 @@ function homeDeals(){
 /* 홈 적중률 배너 (court-acc.json: 매각 전 화면에 보여 준 예상가 vs 실제 낙찰가, 최근 30일) — 내부 테스트 단계 문구 */
 let ACC=null,ACC_LOADING=false;
 async function loadAcc(){if(ACC||ACC_LOADING)return;ACC_LOADING=true;try{const r=await fetch('court-acc.json',{cache:'no-cache'});if(r.ok){ACC=(await r.json()).acc||false;if(route()==='home')render()}}catch(e){}ACC_LOADING=false}
-function accBar(){
-  if(ACC===null){AFTER.push(loadAcc);return ''}
-  if(!ACC||!ACC.n)return '';
-  const d=s=>s?s.slice(5).replace('-','.'):'';
-  return `<a class="accbar" href="#market" aria-label="리얼픽 예상 낙찰가 적중률">
-    <div class="acc-k">입찰하기 전에 본 리얼픽 예상가</div>
-    <div class="acc-big"><span>적중률 <b>${ACC.hit}%</b></span><span class="acc-dot">·</span><span>예상가는 낙찰가의 <b>${ACC.ratio}%</b></span></div>
-    <div class="acc-note">매각 전 화면에 표시한 예상가 ${ACC.n.toLocaleString()}건 기준 (${d(ACC.from)}~${d(ACC.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${ACC.w10}%</div>
-  </a>`;
+function accSlide(n){   // 메인 배너 1번 칸: 예상가 적중률
+  if(ACC===null)AFTER.push(loadAcc);
+  const A=ACC&&ACC.n?ACC:null, d=x=>x?x.slice(5).replace('-','.'):'';
+  return `<div class="slide s4" role="group" aria-label="1 / ${n}"><div>
+          <div class="kick">입찰하기 전에 본 리얼픽 예상가</div><div class="big">${A?`적중률 ${A.hit}%`:'예상가 적중률'}</div>
+          <p class="sub">${A?`<b class="acc-r">예상가는 낙찰가의 ${A.ratio}%</b><span class="acc-n">매각 전 화면에 표시한 예상가 ${A.n.toLocaleString()}건 기준 (${d(A.from)}~${d(A.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${A.w10}%</span>`:'매각 전에 보여 드린 예상가와 실제 낙찰가를 매일 비교해요.'}</p>
+          <a class="cta" href="#market">예상가 vs 낙찰가 보기 →</a></div></div>`;
 }
 function viewHome(){
   if(sb) AFTER.push(()=>loadHomePosts('전체'));
@@ -190,24 +188,24 @@ function viewHome(){
   return `<section class="block">
     <div class="banner" id="banner" aria-roledescription="carousel" aria-label="리얼픽 소개">
       <div class="btrack" id="btrack">
-        <div class="slide s1" role="group" aria-label="1 / 3"><div>
+        ${accSlide(4)}
+        <div class="slide s1" role="group" aria-label="2 / 4"><div>
           <div class="kick">물어보면 골라주는</div><div class="big">리얼픽 AI 상담</div>
           <p class="sub">“대구 수성구 3억 이하 아파트 경매 있어?” 처럼 말로 물어보면 진행 중인 경매·공매와 매물에서 후보를 골라 드려요.</p>
           <button type="button" class="cta" data-open-chat>AI에게 물어보기 →</button></div></div>
-        <div class="slide s2" role="group" aria-label="2 / 3"><div>
+        <div class="slide s2" role="group" aria-label="3 / 4"><div>
           <div class="kick">주변 시세보다 싸게 시작하는</div><div class="big">경매 ${cheap?cheap.toLocaleString()+'건':'물건'}</div>
           <p class="sub">전국 법원경매 ${cOpen?cOpen.toLocaleString()+'건을':'물건을'} 매일 모아 국토부 실거래가와 비교했어요. 30% 이상 싸게 시작하는 물건만 모아 보세요.</p>
           <a class="cta" href="#auctions" data-gomode="court">경매 보러가기 →</a></div></div>
-        <div class="slide s3" role="group" aria-label="3 / 3"><div>
+        <div class="slide s3" role="group" aria-label="4 / 4"><div>
           <div class="kick">투자 경험을 나누는</div><div class="big">리얼픽 커뮤니티</div>
           <p class="sub">낙찰 후기, 명도 질문, 지역 시장 이야기까지. 중개사와 투자자가 함께 답해요.</p>
           <a class="cta" href="#community">커뮤니티 바로가기 →</a></div></div>
       </div>
       <button type="button" class="barrow prev" data-bslide="-1" aria-label="이전 배너">‹</button>
       <button type="button" class="barrow next" data-bslide="1" aria-label="다음 배너">›</button>
-      <div class="bdots">${[0,1,2].map(i=>`<button type="button" data-bgo="${i}" aria-label="${i+1}번 배너" aria-current="${i===0}"></button>`).join('')}</div>
+      <div class="bdots">${[0,1,2,3].map(i=>`<button type="button" data-bgo="${i}" aria-label="${i+1}번 배너" aria-current="${i===0}"></button>`).join('')}</div>
     </div>
-    ${accBar()}
     <form class="aisearch" id="heroForm"><input id="heroIn" placeholder="예: 대구 수성구 10억 이하 수익형 꼬마빌딩" autocomplete="off" aria-label="AI에게 물어보기"><button class="btn primary" type="submit">AI로 찾기</button></form>
     <div class="aichips"><button type="button" data-ask="대구 수성구 3억 이하 아파트 경매 있어?">대구 3억 이하 아파트 경매</button><button type="button" data-ask="감정가보다 많이 떨어진 토지 경매 알려줘">감정가보다 많이 떨어진 토지</button><button type="button" data-ask="지금 신청할 수 있는 소상공인 지원사업 알려줘">소상공인 지원사업</button></div>
     <nav class="qround" aria-label="바로가기">

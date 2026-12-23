@@ -308,7 +308,7 @@ document.addEventListener('submit',async e=>{
 let BAN={i:0,timer:null};
 function bannerGo(i){
   const tr=$('#btrack'); if(!tr) return;
-  BAN.i=(i+3)%3; tr.style.transform=`translateX(${-100*BAN.i}%)`;
+  const n=tr.children.length||1; BAN.i=((i%n)+n)%n; tr.style.transform=`translateX(${-100*BAN.i}%)`;
   document.querySelectorAll('[data-bgo]').forEach((b,k)=>b.setAttribute('aria-current',k===BAN.i));
 }
 function initBanner(){
