@@ -36,6 +36,9 @@ const FIELD = {
   name: [/^onbidCltrNm$/i, /CltrNm$/i],
   method: [/^dspsMthodNm$/i]
 };
+// 아파트 면적대 (ratioA 열쇠)
+const aptBand = (a) => (a < 60 ? 's' : a < 85 ? 'm' : 'l');
+
 function findFields(sample) {
   const keys = Object.keys(sample || {}), out = {};
   for (const [f, pats] of Object.entries(FIELD)) {
@@ -240,6 +243,17 @@ export async function buildCourtMarket({ readJson, writeJson, nowKST, log = cons
     RC[k] = { _m: m, _lo: qt(a, .2) / md, _hi: qt(a, .8) / md, n };
   }
   mk.ratioC = Object.fromEntries(Object.entries(RC).map(([k, v]) => [k, [r1(v._m), v.n, r1(v._m * v._lo), r1(v._m * v._hi)]]));
+  // 2026-12-23 추가: 아파트는 전용면적대(60㎡ 미만 s · 60~85㎡ m · 85㎡ 이상 l)로 한 번 더 나눈 값 [중간값, 건수]
+  //   쓰는 쪽에서 위 ratioC 값에서 시작해 전국→시도→시군구 면적대 칸 쪽으로 건수만큼 당긴다 (가중치 = 건수/(건수+20), 로그 기준)
+  //   매각 전 기준 순차 검증(12/7~12/22 낙찰 4,939건): 아파트 ±10% 이내 61.9% → 63.7%, 전체 58.4% → 59.2% · 앞뒤 기간 둘 다 좋아짐, ±20%는 그대로
+  const ga = {};
+  for (const [id, date, won, amt, minp, apsl, sido, sgg, cat, fails, area] of cr.rows) {
+    if (!won || !amt || !minp || cat !== 'apt' || !area) continue;
+    const v = amt / minp; if (v < 0.5 || v > 5) continue;
+    const f = Math.min(fails || 0, 3), A = aptBand(area);
+    for (const k of [`${sido}|${sgg}|apt|${f}|${A}`, `${sido}|apt|${f}|${A}`, `*|apt|${f}|${A}`]) (ga[k] ||= []).push(v);
+  }
+  mk.ratioA = Object.fromEntries(Object.entries(ga).filter(([k, a]) => a.length >= (k.startsWith('*') || k.split('|').length < 5 ? 8 : 5)).map(([k, a]) => [k, [r1(med(a)), a.length]]));
   // 유찰 횟수별로 실제 매각된 비율 [매각, 전체] (같은 기일에 유찰된 것 포함)
   const sell = {};
   for (const [id, date, won, amt, minp, apsl, sido, sgg, cat, fails] of cr.rows) {

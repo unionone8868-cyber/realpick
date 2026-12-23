@@ -230,8 +230,11 @@ async function writeCourtHome(items) {
 async function writeCourtSnap(items) {
   const prev = await readJson("court-snap.json", { ids: {} });
   const ids = prev.ids || {};
-  const R = (await readJson("market.json", {}))?.ratioC || {};
-  const ratio = (i) => { const f = Math.min(+i.fails || 0, 3); for (const k of [`${i.sido}|${i.sgg}|${i.cat}|${f}`, `${i.sido}|${i.cat}|${f}`, `*|${i.cat}|${f}`, `*|*|${f}`]) if (R[k]) return R[k][0]; return null; };
+  const MK = await readJson("market.json", {}), R = MK?.ratioC || {}, RA = MK?.ratioA || {};
+  // 아파트는 전용면적대 값 쪽으로 당겨 쓴다 (js/03-report.js aptAdj와 같은 규칙)
+  const aptAdj = (i, f, m) => { if (i.cat !== "apt" || !i.area) return m; const A = i.area < 60 ? "s" : i.area < 85 ? "m" : "l";
+    for (const k of [`*|apt|${f}|${A}`, `${i.sido}|apt|${f}|${A}`, `${i.sido}|${i.sgg}|apt|${f}|${A}`]) { const v = RA[k]; if (v) { const w = v[1] / (v[1] + 20); m = Math.exp(w * Math.log(v[0]) + (1 - w) * Math.log(m)); } } return m; };
+  const ratio = (i) => { const f = Math.min(+i.fails || 0, 3); for (const k of [`${i.sido}|${i.sgg}|${i.cat}|${f}`, `${i.sido}|${i.cat}|${f}`, `*|${i.cat}|${f}`, `*|*|${f}`]) if (R[k]) return aptAdj(i, f, R[k][0]); return null; };
   for (const i of items) {
     const c = i.compare, d = String(i.bidEnd || "").slice(2, 10).replace(/-/g, "");
     if (!i.minp || d.length !== 6) continue;
