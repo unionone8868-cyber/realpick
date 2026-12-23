@@ -1,0 +1,12 @@
+name: tenant-probe
+# 시험용(수동 실행): 물건 상세 응답의 항목 이름만 확인 (값은 출력·저장 안 함)
+on: workflow_dispatch
+permissions: { contents: read }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q requests && python scripts/tenant-probe.py
