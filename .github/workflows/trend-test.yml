@@ -11,7 +11,10 @@ jobs:
         with: { node-version: 20 }
       - uses: actions/cache/restore@v4
         with:
-          path: rtms-cache.json
+          path: |
+            rtms-cache.json
+            geo-cache.json
+            photo-cache.json
           key: rtms-${{ github.run_id }}
           restore-keys: rtms-
       - run: node scripts/trend-test.mjs
