@@ -171,16 +171,25 @@ function homeDeals(){
 /* 홈 적중률 배너 (court-acc.json: 매각 전 화면에 보여 준 예상가 vs 실제 낙찰가, 최근 30일) — 내부 테스트 단계 문구 */
 let ACC=null,ACC_LOADING=false;
 async function loadAcc(){if(ACC||ACC_LOADING)return;ACC_LOADING=true;try{const r=await fetch('court-acc.json',{cache:'no-cache'});if(r.ok){ACC=(await r.json()).acc||false;if(route()==='home')render()}}catch(e){}ACC_LOADING=false}
-function accSlide(n){   // 메인 배너 1번 칸: 예상가 적중률
+const CATN_KO={apt:'아파트',offi:'오피스텔',rh:'빌라',sh:'단독·다가구',land:'토지',nrg:'상가·업무',indu:'공장·창고',etc:'기타'};
+const accD=x=>x?x.slice(5).replace('-','.'):'';
+function accSlide(i,n){   // 메인 배너: 예상가 적중률
   if(ACC===null)AFTER.push(loadAcc);
-  const A=ACC&&ACC.n?ACC:null, d=x=>x?x.slice(5).replace('-','.'):'';
-  return `<div class="slide s4" role="group" aria-label="1 / ${n}"><div>
+  const A=ACC&&ACC.n?ACC:null;
+  return `<div class="slide s4" role="group" aria-label="${i} / ${n}"><div>
           <div class="kick">입찰하기 전에 본 리얼픽 예상가</div><div class="big">${A?`적중률 ${A.hit}%`:'예상가 적중률'}</div>
-          <p class="sub">${A?`<b class="acc-r">예상가는 낙찰가의 ${A.ratio}%</b><span class="acc-n">매각 전 화면에 표시한 예상가 ${A.n.toLocaleString()}건 기준 (${d(A.from)}~${d(A.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${A.w10}%</span>`:'매각 전에 보여 드린 예상가와 실제 낙찰가를 매일 비교해요.'}</p>
-          ${A&&A.hits&&A.hits.length?`<div class="acc-hits"><div class="acc-ht">거의 적중한 물건 · ${d(A.hitFrom)}~${d(A.hitTo)} 낙찰 · 예상가와 차이 10만 원 이하</div>
-            <div class="acc-hl">${A.hits.map(h=>{const gap=Math.abs(h.pred-h.amt),cn={apt:'아파트',offi:'오피스텔',rh:'빌라',sh:'단독·다가구',land:'토지',nrg:'상가·업무',indu:'공장·창고',etc:'기타'}[h.cat]||'';
-              return `<div class="acc-h"><b>${esc(h.sido)} ${esc(String(h.sgg).split(' ')[0])} ${cn}</b><span>${esc(h.case)}</span><span>예상 ${won(Math.round(h.pred/1e4))}</span><span>낙찰 ${won(Math.round(h.amt/1e4))}</span><em>${gap<1e4?'1만 원 미만':Math.round(gap/1e4)+'만 원'} 차이</em></div>`}).join('')}</div></div>`:''}
+          <p class="sub">${A?`<b class="acc-r">예상가는 낙찰가의 ${A.ratio}%</b><span class="acc-n">매각 전 화면에 표시한 예상가 ${A.n.toLocaleString()}건 기준 (${accD(A.from)}~${accD(A.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${A.w10}%</span>`:'매각 전에 보여 드린 예상가와 실제 낙찰가를 매일 비교해요.'}</p>
           <a class="cta" href="#market">예상가 vs 낙찰가 보기 →</a></div></div>`;
+}
+function hitsSlide(i,n){   // 메인 배너: 지난주 거의 적중 5건 (예상가·낙찰가 차이 10만 원 이하)
+  const A=ACC&&ACC.hits&&ACC.hits.length?ACC:null;
+  return `<div class="slide s2 s5" role="group" aria-label="${i} / ${n}"><div>
+          <div class="kick">${A?`${accD(A.hitFrom)}~${accD(A.hitTo)} 낙찰된 법원경매`:'지난주 낙찰된 법원경매'}</div><div class="big">${A?`거의 적중 ${A.hits.length}건`:'예상가 거의 적중'}</div>
+          ${A?`<p class="sub">매각 전 리얼픽 예상가와 실제 낙찰가 차이가 10만 원 이하였던 물건이에요.</p>
+          <div class="acc-hl">${A.hits.map(h=>{const gap=Math.abs(h.pred-h.amt);
+            return `<div class="acc-h"><b>${esc(h.sido)} ${esc(String(h.sgg).split(' ')[0])} ${CATN_KO[h.cat]||''}</b><span>${esc(h.case)}</span><span>예상 ${won(Math.round(h.pred/1e4))}</span><span>낙찰 ${won(Math.round(h.amt/1e4))}</span><em>${gap<1e4?'1만 원 미만':Math.round(gap/1e4)+'만 원'} 차이</em></div>`}).join('')}</div>`
+          :'<p class="sub">매주 월요일, 지난주 예상가가 거의 맞은 물건을 보여 드려요.</p>'}
+          <a class="cta" href="#auctions" data-gomode="court">경매 보러가기 →</a></div></div>`;
 }
 function viewHome(){
   if(sb) AFTER.push(()=>loadHomePosts('전체'));
@@ -191,15 +200,12 @@ function viewHome(){
   return `<section class="block">
     <div class="banner" id="banner" aria-roledescription="carousel" aria-label="리얼픽 소개">
       <div class="btrack" id="btrack">
-        ${accSlide(4)}
+        ${accSlide(1,4)}
         <div class="slide s1" role="group" aria-label="2 / 4"><div>
           <div class="kick">물어보면 골라주는</div><div class="big">리얼픽 AI 상담</div>
           <p class="sub">“대구 수성구 3억 이하 아파트 경매 있어?” 처럼 말로 물어보면 진행 중인 경매·공매와 매물에서 후보를 골라 드려요.</p>
           <button type="button" class="cta" data-open-chat>AI에게 물어보기 →</button></div></div>
-        <div class="slide s2" role="group" aria-label="3 / 4"><div>
-          <div class="kick">주변 시세보다 싸게 시작하는</div><div class="big">경매 ${cheap?cheap.toLocaleString()+'건':'물건'}</div>
-          <p class="sub">전국 법원경매 ${cOpen?cOpen.toLocaleString()+'건을':'물건을'} 매일 모아 국토부 실거래가와 비교했어요. 30% 이상 싸게 시작하는 물건만 모아 보세요.</p>
-          <a class="cta" href="#auctions" data-gomode="court">경매 보러가기 →</a></div></div>
+        ${hitsSlide(3,4)}
         <div class="slide s3" role="group" aria-label="4 / 4"><div>
           <div class="kick">투자 경험을 나누는</div><div class="big">리얼픽 커뮤니티</div>
           <p class="sub">낙찰 후기, 명도 질문, 지역 시장 이야기까지. 중개사와 투자자가 함께 답해요.</p>
