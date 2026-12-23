@@ -1325,7 +1325,7 @@ html.app-ui .plan-note{padding:0 20px}
 .slide .acc-n{display:block;font-size:12.5px;color:#6b7386}
 .slide.s5>div{width:100%;min-width:0}
 .slide.s5 .sub{margin-left:auto;margin-right:auto;margin-bottom:14px}
-.slide .acc-hl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:940px;margin:0 auto 20px}
+.slide .acc-hl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;max-width:940px;margin:14px auto 20px}
 .slide .acc-h{background:rgba(255,255,255,.8);border:1px solid color-mix(in srgb,var(--g1) 22%,transparent);border-radius:12px;padding:9px 11px;text-align:left;font-size:12.5px;line-height:1.5;color:#4b5468;min-width:0}
 .slide .acc-h b{display:block;color:#1f2a44;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .slide .acc-h span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
