@@ -235,14 +235,15 @@ def main():
                                       *[{"path": "rights-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시 [읽은 날, 기호들, 인수 가능 보증금(만 원), 최선순위 설정일, 명세서 작성일] (이름·원문 없음). 매각 후에도 120일 보관", "ids": {k: v for k, v in rts.items() if shard(k) == d}}, separators=(",", ":"), ensure_ascii=False).encode())} for d in range(10)]]})
     t_start = time.time(); MAXMIN = float(os.environ.get("BLUR_MAX_MIN", "105"))
     # 권리 다시 읽기: 매각물건명세서는 매각기일 7일 전쯤 올라오므로, 사진을 먼저 처리한 주거용 물건은 매각 8일 전부터 한 번 더 읽는다
-    #   (명세서 작성일이 기록되면 다시 읽지 않음 · 한 번에 최대 RIGHTS_LIMIT건, 사진 처리와 같은 간격으로)
+    #   (명세서 작성일이 기록되면 다시 읽지 않음 · 사진 밀린 물건이 1,500건 넘으면 한 번에 80건, 아니면 300건 · 사진 처리와 같은 간격으로)
+    #   사진 처리 시간(105분)은 권리 읽기가 끝난 뒤부터 센다 → 사진 붙는 속도는 그대로
     soon = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600 + 8 * 86400))
     rtodo = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if i.get("cat") in ("apt", "rh", "offi", "sh")
-             and (i.get("bidEnd") or "") <= soon and k in done and not (len(rts.get(k) or []) >= 5 and rts[k][4])][:(10 if DRY else int(os.environ.get("RIGHTS_LIMIT", "150")))]
+             and (i.get("bidEnd") or "") <= soon and k in done and not (len(rts.get(k) or []) >= 5 and rts[k][4])][:(10 if DRY else int(os.environ.get("RIGHTS_LIMIT") or (80 if len([k for k in live if k not in done]) > 1500 else 300)))]
     print("권리 다시 읽기", len(rtodo), "건")
     nr = 0
     for cid in rtodo:
-        if time.time() - t_start > 25 * 60: break
+        if time.time() - t_start > 40 * 60: break
         time.sleep(GAP + random.random() * 2)
         try: _, rflag = pictures(cid)
         except Blocked: print("차단 신호 → 권리 다시 읽기 멈춤"); break
@@ -251,6 +252,7 @@ def main():
         if DRY and nr <= 3: print("권리 예시", rflag[0], "보증금", rflag[1], "기준일 있음" if rflag[2] else "-", "명세서", "있음" if rflag[3] else "-")
     if nr: save_index(); print("권리 다시 읽음", nr, "건 · 보증금 금액 있음", sum(1 for k in rtodo if (rts.get(k) or [None, None, None])[2]))
     if DRY: print("시험 실행: 사진 처리는 건너뜀"); return
+    t_start = time.time()
     for cid in todo:
         if time.time() - t_start > MAXMIN * 60: print("시간 한도", MAXMIN, "분 → 저장하고 멈춤"); break
         wait = GAP + random.random() * 2 - (time.time() - t_last)   # 사진 처리에 걸린 시간만큼 덜 쉰다
