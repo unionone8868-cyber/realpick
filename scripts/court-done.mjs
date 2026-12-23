@@ -63,9 +63,19 @@ console.log("court-done.json:", sum);
   };
   let hits = pickHits(wkStart, wkEnd), hitFrom = wkStart, hitTo = wkEnd;
   if (hits.length < 5) { hitTo = S[0]?.[1] || wkEnd; hitFrom = new Date(Date.parse(hitTo) - 13 * 864e5).toISOString().slice(0, 10); hits = pickHits(hitFrom, hitTo); }
+  // 아파트는 최소 1건: 위에서 아파트가 안 뽑혔으면, 같은 기간 아파트 중 차이가 가장 작은 1건(낙찰가의 0.3% 이내)을 마지막 칸에 넣는다
+  if (!hits.some((h) => h.cat === "apt")) {
+    const ap = S.filter((x) => x[4] === "apt" && x[1] >= hitFrom && x[1] <= hitTo && x[8] >= 3e7 && Math.abs(x[9] - x[8]) <= x[8] * 0.003)
+      .sort((a, b) => Math.abs(a[9] - a[8]) / a[8] - Math.abs(b[9] - b[8]) / b[8])[0];
+    if (ap) {
+      const m = String(ap[0]).match(/^C[A-Z]\d+-(\d{4})0130(\d+)-(\d+)$/);
+      const h = { case: m ? `${m[1]}타경${+m[2]}${+m[3] > 1 ? `(${m[3]})` : ""}` : ap[0], date: ap[1], sido: ap[2], sgg: ap[3], cat: ap[4], pred: ap[9], amt: ap[8] };
+      if (hits.length >= 5) hits[4] = h; else hits.push(h);
+    }
+  }
   if (acc) Object.assign(acc, { hits, hitFrom, hitTo });
   await writeFile(new URL("../court-acc.json", import.meta.url), JSON.stringify({ updatedAt: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) + "+09:00",
-    note: "매각 전 리얼픽 화면에 표시한 예상 낙찰가와 실제 낙찰가 비교 (최근 30일). hit=100-평균 절대오차, ratio=예상가/낙찰가 평균, hits=지난주 예상가·낙찰가 차이 10만 원 이하 물건", acc }));
+    note: "매각 전 리얼픽 화면에 표시한 예상 낙찰가와 실제 낙찰가 비교 (최근 30일). hit=100-평균 절대오차, ratio=예상가/낙찰가 평균, hits=지난주 예상가·낙찰가 차이 10만 원 이하 물건(아파트 1건은 0.3% 이내 허용)", acc }));
   console.log("court-acc.json:", acc);
 }
 
