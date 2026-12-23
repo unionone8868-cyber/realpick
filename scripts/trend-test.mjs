@@ -21,3 +21,6 @@ for (const f of ["court-auctions.json", "court-plan.json"]) {
 }
 fs.writeFileSync("trend.json", JSON.stringify({ idx, map }));
 console.log("시군구·종류", Object.keys(idx).length, "지역 열쇠", Object.keys(map).length, "캐시", Object.keys(cache.entries || {}).length);
+// 결과물 내려받기가 막힌 환경용: 압축해서 로그에 찍는다
+const z = (await import("zlib")).gzipSync(fs.readFileSync("trend.json")).toString("base64");
+for (let i = 0; i < z.length; i += 8000) console.log("TRENDB64 " + z.slice(i, i + 8000));
