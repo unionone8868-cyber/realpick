@@ -18,6 +18,7 @@ for cid in ids:
     j = r.json(); dd = j.get("data") or {}
     print("물건", cid[:12] + "…", "상태", r.status_code, "최상위", sorted(j.keys()), "data", {k: type(v).__name__ for k, v in dd.items()}, "메시지", str(j.get("message"))[:60])
     d = dd.get("dma_result") or {}
+    print("  dma_result", {k: (type(v).__name__ + (f"[{len(v)}]" if isinstance(v, (list, dict)) else "")) for k, v in d.items()}, "ipcheck", dd.get("ipcheck"))
     for k, v in d.items():
         if isinstance(v, list): print("  목록", k, len(v), "건", sorted(v[0].keys()) if v and isinstance(v[0], dict) else "")
         elif isinstance(v, dict): print("  묶음", k, sorted(v.keys()))
