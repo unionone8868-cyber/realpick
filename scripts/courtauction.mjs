@@ -24,7 +24,10 @@ const sidoShort = s => SIDO[s] || (s || '').replace(/(특별자치도|특별자�
 const SDCD = { 11: '서울', 26: '부산', 27: '대구', 28: '인천', 29: '광주', 30: '대전', 31: '울산', 36: '세종', 41: '경기', 42: '강원', 51: '강원', 43: '충북', 44: '충남', 45: '전북', 52: '전북', 46: '전남', 47: '경북', 48: '경남', 50: '제주' };
 const sidoOfRow = (r, sido) => SIDO[sido] || SDCD[String(r.srchHjguSiguCd || r.daepyoSidoCd || '').slice(0, 2)] || sidoShort(sido);
 function catOf(r) { const u = strip(r.dspslUsgNm) || ''; if (/근린|상가|점포|사무|업무|숙박|공장|창고|의료|교육|종교|판매|운동|위락|주유/.test(u)) return 'com'; if (/아파트|다세대|연립|빌라|주택|다가구|오피스텔|도시형/.test(u)) return 'res'; if (r.lclsUtilCd === '10000' || /토지|대지|전|답|임야|잡종|과수|목장|도로|구거/.test(u)) return 'land'; return 'etc' }
+// 매각 전 관심 신호: 법원 사이트 조회수(inqCnt)·관심물건 등록 수(gwansMulRegCnt) → court-interest.json (경쟁 물건 예측용)
+const INT = new Map();
 function map(r) {
+  INT.set('C' + (r.boCd || '') + '-' + (r.saNo || '') + '-' + (r.maemulSer || '1'), [ymd(r.maeGiil), num(r.inqCnt) || 0, num(r.gwansMulRegCnt) || 0]);
   const minA = num(r.minArea), maxA = num(r.maxArea), apsl = num(r.gamevalAmt), minp = num(r.notifyMinmaePrice1) || num(r.minmaePrice); // minmaePrice는 직전 기일 최저가라, 이번 매각기일 최저가(notifyMinmaePrice1)를 먼저 쓴다 (2026-12 확인: 광주지법 50건 중 46건 차이)
   const sido = strip(r.hjguSido), addr = [sido, strip(r.hjguSigu), strip(r.hjguDong)].filter(Boolean).join(' ');
   const full = strip(r.printSt) || strip(r.convAddr) || [addr, strip(r.hjguRd), strip(r.daepyoLotno), strip(r.buldNm)].filter(Boolean).join(' ');
@@ -104,5 +107,12 @@ if (PLAN) {
   fs.writeFileSync('court-plan.json', JSON.stringify({ source: '대법원 법원경매정보 매각예정물건(courtauction.go.kr)', updatedAt: new Date().toISOString(), window: [w.bidBgngYmd, w.bidEndYmd], note: '매각기일은 잡혔지만 매각 공고 전인 물건. 일정·가격이 바뀔 수 있음. 사람 이름·비고는 저장하지 않음.', count: plan.length, items: plan }));
   console.log('예정물건 저장', plan.length, '건 (공고된 물건과 겹친', items.length - plan.length, '건 제외)');
   process.exit(0);
+}
+{ // 관심 신호 기록: 물건마다 매각기일 전 마지막으로 본 값 [매각기일, 조회수, 관심등록 수, 기록일]. 60일 보관
+  const today = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); let prevI = {}; try { prevI = JSON.parse(fs.readFileSync('court-interest.json', 'utf8')).ids || {} } catch {}
+  for (const [id, [d, v, w]] of INT) if (d && d >= today) prevI[id] = [d, v, w, today];
+  const cutI = new Date(Date.now() + 9 * 3600e3 - 60 * 864e5).toISOString().slice(0, 10);
+  for (const id in prevI) if (!prevI[id][0] || prevI[id][0] < cutI) delete prevI[id];
+  fs.writeFileSync('court-interest.json', JSON.stringify({ updatedAt: new Date().toISOString(), note: 'id: [매각기일, 법원 사이트 조회수, 관심물건 등록 수, 기록일] — 매각기일 전 마지막 기록', ids: prevI }));
 }
 fs.writeFileSync('court-auctions.json', JSON.stringify({ source: '대법원 법원경매정보(courtauction.go.kr)', updatedAt: new Date().toISOString(), window: [kst(0), kst(DAYS)], note: '매각기일 기준 오늘부터 ' + DAYS + '일. 사람 이름·비고는 저장하지 않음.', count: items.length, items }));
