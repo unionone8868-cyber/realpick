@@ -43,6 +43,11 @@ outer: for (const [lcl, mcl] of USG) for (const [st, won] of STAT) {
     if (d && d.ipcheck === false || /차단/.test(r.j?.message || '')) { blocked = true; console.log('차단 신호 → 멈춤'); break outer }
     if (r.s !== 200 || !d) { console.log('오류', mcl, st, pg, r.s, r.raw || r.j?.message); break }
     const rows = d.dlt_srchResult || [], total = num(d.dma_pageInfo?.totalCnt) || 0;
+    if (DRY && calls === 1 && rows[0]) {   // 시험 실행: 응답에 어떤 항목이 있는지 확인 (이름·비고 값은 찍지 않는다)
+      console.log('항목', Object.keys(rows[0]).join(','));
+      const pick = (o) => Object.fromEntries(Object.entries(o).filter(([k, v]) => /cnt|ncnt|num|bid|ipc|jnum|Cnt/i.test(k) && !/nm|name|bigo|rmk/i.test(k)));
+      for (const r of rows.slice(0, 3)) console.log('숫자 항목', JSON.stringify(pick(r)));
+    }
     for (const x of rows) {
       const id = 'C' + x.boCd + '-' + x.saNo + '-' + (x.maemulSer || '1'), date = ymd(x.maeGiil);
       if (!date) continue;

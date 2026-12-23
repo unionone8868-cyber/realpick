@@ -19,6 +19,7 @@ jobs:
         with: { node-version: 22 }
       - run: npm i --no-save playwright@1.49 && npx playwright install --with-deps chromium
       - run: node scripts/court-results.mjs
+        env: { COURT_DRY: '${{ inputs.dry }}' }
       - run: node scripts/ai-score.mjs || true
       - run: node scripts/court-done.mjs || true
         env: { COURT_DRY: '${{ inputs.dry }}' }
