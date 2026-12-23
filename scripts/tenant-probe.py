@@ -15,8 +15,9 @@ for cid in ids:
     m = re.match(r"^C(B\d{6})-(\d{8,16})-(\d{1,3})$", cid)
     r = S.post(B + "/pgj/pgj15B/selectAuctnCsSrchRslt.on", timeout=40, json={"dma_srchGdsDtlSrch": {"csNo": m[2], "cortOfcCd": m[1], "dspslGdsSeq": m[3], "pgmId": "PGJ151F01", "srchInfo": {}}},
                headers={"Content-Type": "application/json;charset=UTF-8", "Accept": "application/json", "Origin": B, "Referer": B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ15BM01.xml&pgjId=15BM01", "submissionid": "mf_wfm_mainFrame_sbm_selectGdsDtlSrchDtlInfo", "sc-userid": "SYSTEM"})
-    d = (r.json().get("data") or {}).get("dma_result") or {}
-    print("물건", cid[:12] + "…", "상태", r.status_code)
+    j = r.json(); dd = j.get("data") or {}
+    print("물건", cid[:12] + "…", "상태", r.status_code, "최상위", sorted(j.keys()), "data", {k: type(v).__name__ for k, v in dd.items()}, "메시지", str(j.get("message"))[:60])
+    d = dd.get("dma_result") or {}
     for k, v in d.items():
         if isinstance(v, list): print("  목록", k, len(v), "건", sorted(v[0].keys()) if v and isinstance(v[0], dict) else "")
         elif isinstance(v, dict): print("  묶음", k, sorted(v.keys()))
