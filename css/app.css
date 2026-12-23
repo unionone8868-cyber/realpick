@@ -1333,3 +1333,7 @@ html.app-ui .plan-note{padding:0 20px}
 @media (max-width:760px){.slide .acc-hl{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.slide .acc-h{flex:0 0 46%;scroll-snap-align:start}}
 .slide.s4>div{width:100%;min-width:0}
 .slide.s4 .sub{margin-left:auto;margin-right:auto}
+.rpt-tiles .hl.hl-warn{background:#fff4ec}
+.rpt-tiles .hl.hl-warn>b{color:#d4541b}
+.rpt-tiles .hl.hl-warn em b{color:#2a3147;font-size:inherit;font-weight:700}
+.rpt-tiles .hl.hl-warn em{display:block;margin-top:3px}

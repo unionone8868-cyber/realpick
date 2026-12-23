@@ -103,6 +103,14 @@ function aucAnalyze(it){
     const lo=Math.max(minp,est*0.78), hi=Math.max(minp,est*0.88);
     fair={lo:Math.round(lo/1e5)*1e5,hi:Math.round(hi/1e5)*1e5};fair.mid=Math.round((fair.lo+fair.hi)/2/1e5)*1e5;
     fair.tight=minp>est*0.88;
+    if(fair.tight){
+      // 최저가가 시세 기준 적정가보다 높을 때: 이번 회차는 입찰 비추천. 적정가 범위와 유찰 후 다음 최저가를 따로 보여 준다 (2026-12-23)
+      //   법원경매는 유찰마다 보통 20%(법원에 따라 30%), 공매는 보통 10%씩 최저가가 내려간다
+      const court=it.src==='court', step=court?0.8:0.9;
+      fair.rawLo=Math.round(est*0.78/1e5)*1e5; fair.rawHi=Math.round(est*0.88/1e5)*1e5;
+      fair.next=Math.round(minp*step/1e5)*1e5; fair.stepPct=Math.round((1-step)*100); fair.court=court;
+      let n=0,p=minp; while(p>est*0.88&&n<6){p*=step;n++} fair.rounds=n;
+    }
   }
   // 점수
   let score=60; const pros=[],cons=[];
@@ -148,7 +156,7 @@ function aucAnalyze(it){
   }
   const expBid=fair?fair.mid:null;
   if(sim){
-    const how=`참고 입찰가(${M(fair.mid)})에 낙찰받아 2년 뒤 시세에 팔면`;
+    const how=fair.tight?`최저가(${M(minp)})에 낙찰받아도 2년 뒤 시세에 팔면`:`참고 입찰가(${M(fair.mid)})에 낙찰받아 2년 뒤 시세에 팔면`;
     if(sim.profit<0){score-=12;cons.push(`${how} 세금·명도·수리·이자를 빼고 손해예요`)}
     else if(sim.roi<10){score-=8;cons.push(`${how} 내 돈 대비 ${Math.round(sim.roi)}% 남아 수익 여유가 적어요`)}
     else if(sim.roi>=20){score+=5;pros.push(`${how} 내 돈 대비 약 ${Math.round(sim.roi)}% 수익이에요`)}
@@ -300,7 +308,8 @@ function aucReportHtml0(it){
       const t=[];
       if(!noMk) t.push(`<div><span>${it.compare?.src==='gsj'?'공시지가 기반 시세 추정':'주변 시세 추정'}</span><b class="num">${M(a.est)}</b><em>${a.disc!=null?`최저가 ${pctTxt(a.disc)}`:''}</em></div>`);
       t.push(noRk&&a.rights.level!=='loading'?'':`<div><span>권리 위험</span><b class="rk-${rc}">${rk}</b><em>${esc(a.rights.why[0]||'')}</em></div>`);
-      if(a.fair) t.push(`<div class="hl"><span>시세 기반 참고 입찰가</span><b class="num">${a.fair.lo===a.fair.hi?M(a.fair.lo):`${M(a.fair.lo).replace('원','')}~${M(a.fair.hi)}`}</b><em>${a.fair.tight?'최저가가 이미 시세의 88%를 넘어 최저가 입찰 기준이에요':'시세의 78~88% 구간'}</em></div>`);
+      if(a.fair&&a.fair.tight) t.push(`<div class="hl hl-warn"><span>시세 기반 참고 입찰가</span><b class="num">이번 회차 입찰 비추천</b><em>시세 기준 적정가는 <b>${M(a.fair.rawLo).replace('원','')}~${M(a.fair.rawHi)}</b>인데 최저가(${M(it.minp)})가 이보다 높아요</em><em>유찰되면 다음 최저가 약 <b>${M(a.fair.next)}</b> (보통 ${a.fair.stepPct}% 하락${a.fair.court?', 법원에 따라 30%':''})${a.fair.rounds>1?` · 적정가 범위까지 유찰 약 ${a.fair.rounds}회`:''}</em></div>`);
+      else if(a.fair) t.push(`<div class="hl"><span>시세 기반 참고 입찰가</span><b class="num">${a.fair.lo===a.fair.hi?M(a.fair.lo):`${M(a.fair.lo).replace('원','')}~${M(a.fair.hi)}`}</b><em>시세의 78~88% 구간</em></div>`);
       if(sim) t.push(`<div><span>예상 순수익 <small>2년 보유 후 시세에 매도</small></span><b class="num ${sim.profit<0?'rk-hot':''}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)} · ${M(sim.assume_.bid)}에 낙찰 가정</em><em class="sim-alt">비슷한 물건 평균가(${M(sim.assume_.avgBid)})에 낙찰되면 ${M(sim.assume_.avgProfit)} (${pctTxt(sim.assume_.avgRoi)})</em><em class="sim-alt">최저가(${M(it.minp)})에 낙찰되면 ${M(sim.assume_.minProfit)} (${pctTxt(sim.assume_.minRoi)})</em><em class="sim-why">평균가는 ${esc(sim.assume_.basis)} 낙찰 결과로 최저가의 ${Math.round(sim.assume_.ratio)}%예요</em></div>`);
       const tiles=t.filter(Boolean);
       const miss=[];
