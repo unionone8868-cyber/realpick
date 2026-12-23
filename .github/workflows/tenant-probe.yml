@@ -1,6 +1,9 @@
 name: tenant-probe
-# 시험용(수동 실행): 물건 상세 응답의 항목 이름만 확인 (값은 출력·저장 안 함)
-on: workflow_dispatch
+# 시험용(수동 실행): 물건 상세 관련 화면·응답의 항목 이름만 확인 (값은 출력·저장 안 함)
+on:
+  workflow_dispatch:
+    inputs:
+      script: { description: 'probe 파일', default: 'tenant-probe2.py' }
 permissions: { contents: read }
 jobs:
   run:
@@ -9,4 +12,4 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with: { python-version: '3.12' }
-      - run: pip install -q requests && python scripts/tenant-probe.py
+      - run: pip install -q requests && python scripts/${{ inputs.script }}
