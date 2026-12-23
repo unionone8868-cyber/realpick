@@ -24,8 +24,10 @@ const STAT = [['02', 1], ['03', 0]];   // 매각, 유찰
 
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ locale: 'ko-KR' })).newPage();
-await page.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ158M00.xml', { waitUntil: 'domcontentloaded', timeout: 90000 });
-await sleep(5000);
+// 첫 화면(물건 수집과 같은 주소)으로 세션을 연 뒤, 매각결과 화면은 열리면 열고 안 열려도 그대로 진행한다 (검색 요청은 같은 사이트 안에서 보내면 된다)
+await page.goto(B + '/pgj/index.on', { waitUntil: 'networkidle', timeout: 90000 }); await sleep(3000);
+try { await page.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ158M00.xml', { waitUntil: 'domcontentloaded', timeout: 45000 }); } catch (e) { console.log('매각결과 화면 열기 실패 → 첫 화면에서 진행:', e.name); }
+await sleep(4000);
 async function search(lcl, mcl, st, pageNo) {
   return page.evaluate(async ([lcl, mcl, st, pageNo, size]) => {
     const body = { dma_pageInfo: { pageNo, pageSize: size, bfPageNo: '', startRowNo: '', totalCnt: '', totalYn: 'Y', groupTotalCount: '' },
