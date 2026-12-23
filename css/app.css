@@ -1323,3 +1323,13 @@ html.app-ui .plan-note{padding:0 20px}
 .slide.s4{background:linear-gradient(120deg,#e8efff 0%,#eef4ff 50%,#e6f3ff 100%);--b1:#a9c2ff;--b2:#b8e0ff;--g1:#1f4fe0;--g2:#2f9bff}
 .slide .acc-r{display:block;font-size:clamp(17px,2vw,22px);color:#1f3a8a;letter-spacing:-.03em;margin-bottom:6px}
 .slide .acc-n{display:block;font-size:12.5px;color:#6b7386}
+.slide .acc-hits{margin:-8px auto 18px;max-width:920px}
+.slide .acc-ht{font-size:12.5px;font-weight:700;color:#3b4a6b;margin-bottom:8px}
+.slide .acc-hl{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px}
+.slide .acc-h{background:rgba(255,255,255,.75);border:1px solid #d6e0fb;border-radius:12px;padding:8px 10px;text-align:left;font-size:12px;line-height:1.45;color:#4b5468;min-width:0}
+.slide .acc-h b{display:block;color:#1f2a44;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slide .acc-h span{display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.slide .acc-h em{display:block;font-style:normal;font-weight:800;color:#1f4fe0}
+@media (max-width:760px){.slide .acc-hl{display:flex;overflow-x:auto;scroll-snap-type:x mandatory;padding-bottom:4px}.slide .acc-h{flex:0 0 46%;scroll-snap-align:start}}
+.slide.s4>div{width:100%;min-width:0}
+.slide.s4 .sub{margin-left:auto;margin-right:auto}

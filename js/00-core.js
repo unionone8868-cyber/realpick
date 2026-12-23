@@ -177,6 +177,9 @@ function accSlide(n){   // 메인 배너 1번 칸: 예상가 적중률
   return `<div class="slide s4" role="group" aria-label="1 / ${n}"><div>
           <div class="kick">입찰하기 전에 본 리얼픽 예상가</div><div class="big">${A?`적중률 ${A.hit}%`:'예상가 적중률'}</div>
           <p class="sub">${A?`<b class="acc-r">예상가는 낙찰가의 ${A.ratio}%</b><span class="acc-n">매각 전 화면에 표시한 예상가 ${A.n.toLocaleString()}건 기준 (${d(A.from)}~${d(A.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${A.w10}%</span>`:'매각 전에 보여 드린 예상가와 실제 낙찰가를 매일 비교해요.'}</p>
+          ${A&&A.hits&&A.hits.length?`<div class="acc-hits"><div class="acc-ht">거의 적중한 물건 · ${d(A.hitFrom)}~${d(A.hitTo)} 낙찰 · 예상가와 차이 10만 원 이하</div>
+            <div class="acc-hl">${A.hits.map(h=>{const gap=Math.abs(h.pred-h.amt),cn={apt:'아파트',offi:'오피스텔',rh:'빌라',sh:'단독·다가구',land:'토지',nrg:'상가·업무',indu:'공장·창고',etc:'기타'}[h.cat]||'';
+              return `<div class="acc-h"><b>${esc(h.sido)} ${esc(String(h.sgg).split(' ')[0])} ${cn}</b><span>${esc(h.case)}</span><span>예상 ${won(Math.round(h.pred/1e4))}</span><span>낙찰 ${won(Math.round(h.amt/1e4))}</span><em>${gap<1e4?'1만 원 미만':Math.round(gap/1e4)+'만 원'} 차이</em></div>`}).join('')}</div></div>`:''}
           <a class="cta" href="#market">예상가 vs 낙찰가 보기 →</a></div></div>`;
 }
 function viewHome(){

@@ -46,8 +46,26 @@ console.log("court-done.json:", sum);
   const avg = (v) => v.reduce((t, x) => t + x, 0) / v.length, r1 = (x) => Math.round(x * 10) / 10;
   const acc = S.length ? { n: S.length, hit: r1(100 - avg(a)), ratio: r1(100 + avg(e)), w10: r1(a.filter((x) => x <= 10).length / a.length * 100),
     from: S.at(-1)[1], to: S[0][1] } : null;
+  // 주간 거의 적중 5건: 지난주(월~일, 한국 시간) 매각 중 예상가와 낙찰가 차이가 10만 원 이하인 물건
+  //   - 아주 싼 물건(낙찰가 3천만 원 미만)은 빼고, 같은 시군구·같은 종류는 1건만 (한 매수자가 같은 비율로 사들인 묶음이 몰리지 않게)
+  //   - 지난주에 5건이 안 되면 최근 14일로 넓힌다. 차이가 작은 순
+  const today = new Date(Date.now() + 9 * 3600e3), dow = (today.getUTCDay() + 6) % 7;
+  const wkEnd = new Date(today - (dow + 1) * 864e5).toISOString().slice(0, 10), wkStart = new Date(today - (dow + 7) * 864e5).toISOString().slice(0, 10);
+  const pickHits = (from, to) => {
+    const seen = new Set(), H = [];
+    for (const x of S.filter((x) => x[1] >= from && x[1] <= to && x[8] >= 3e7 && Math.abs(x[9] - x[8]) <= 1e5).sort((a, b) => Math.abs(a[9] - a[8]) - Math.abs(b[9] - b[8]) || b[8] - a[8])) {
+      const k = x[2] + "|" + x[3] + "|" + x[4]; if (seen.has(k)) continue; seen.add(k);
+      const m = String(x[0]).match(/^C[A-Z]\d+-(\d{4})0130(\d+)-(\d+)$/);
+      H.push({ case: m ? `${m[1]}타경${+m[2]}${+m[3] > 1 ? `(${m[3]})` : ""}` : x[0], date: x[1], sido: x[2], sgg: x[3], cat: x[4], pred: x[9], amt: x[8] });
+      if (H.length >= 5) break;
+    }
+    return H;
+  };
+  let hits = pickHits(wkStart, wkEnd), hitFrom = wkStart, hitTo = wkEnd;
+  if (hits.length < 5) { hitTo = S[0]?.[1] || wkEnd; hitFrom = new Date(Date.parse(hitTo) - 13 * 864e5).toISOString().slice(0, 10); hits = pickHits(hitFrom, hitTo); }
+  if (acc) Object.assign(acc, { hits, hitFrom, hitTo });
   await writeFile(new URL("../court-acc.json", import.meta.url), JSON.stringify({ updatedAt: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) + "+09:00",
-    note: "매각 전 리얼픽 화면에 표시한 예상 낙찰가와 실제 낙찰가 비교 (최근 30일). hit=100-평균 절대오차, ratio=예상가/낙찰가 평균", acc }));
+    note: "매각 전 리얼픽 화면에 표시한 예상 낙찰가와 실제 낙찰가 비교 (최근 30일). hit=100-평균 절대오차, ratio=예상가/낙찰가 평균, hits=지난주 예상가·낙찰가 차이 10만 원 이하 물건", acc }));
   console.log("court-acc.json:", acc);
 }
 
