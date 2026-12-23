@@ -6,7 +6,10 @@ UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like 
 S = requests.Session(); S.headers.update({"User-Agent": UA, "Accept-Language": "ko-KR,ko;q=0.9"})
 S.get(B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00", timeout=30)
 L = json.load(open("court-list.json"))["items"]
-ids = [i["id"] for i in L if i.get("cat") in ("rh", "sh")][:2] + [i["id"] for i in L if i.get("cat") == "apt"][:1]
+import datetime
+T = (datetime.datetime.utcnow() + datetime.timedelta(hours=9, days=3)).strftime("%Y-%m-%d")
+F = [i for i in L if str(i.get("bidEnd") or "") >= T]
+ids = [i["id"] for i in F if i.get("cat") in ("rh", "sh")][:2] + [i["id"] for i in F if i.get("cat") == "apt"][:1]
 def shape(v, depth=0):
     if isinstance(v, dict): return {k: shape(x, depth + 1) for k, x in v.items()} if depth < 2 else "{...}"
     if isinstance(v, list): return [f"{len(v)}건", sorted(v[0].keys()) if v and isinstance(v[0], dict) else None]
