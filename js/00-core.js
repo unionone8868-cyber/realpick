@@ -168,6 +168,19 @@ function homeDeals(){
       ${r.length?`<div class="panel"><h3 style="margin:0 0 12px;font-size:16px">최근 2주 거래 많은 지역</h3>${r.slice(0,6).map(x=>`<div class="rbar"><span>${esc(x.name)}</span><span class="rb"><i style="width:${Math.round(x.n/mx*100)}%"></i></span><b class="num">${x.n.toLocaleString()}</b></div>`).join('')}</div>`:''}
     </div><p class="note" style="margin-top:8px">${esc(DEALS.basis||'')} · 자료: 국토교통부 실거래가</p></section>`;
 }
+/* 홈 적중률 배너 (court-acc.json: 매각 전 화면에 보여 준 예상가 vs 실제 낙찰가, 최근 30일) — 내부 테스트 단계 문구 */
+let ACC=null,ACC_LOADING=false;
+async function loadAcc(){if(ACC||ACC_LOADING)return;ACC_LOADING=true;try{const r=await fetch('court-acc.json',{cache:'no-cache'});if(r.ok){ACC=(await r.json()).acc||false;if(route()==='home')render()}}catch(e){}ACC_LOADING=false}
+function accBar(){
+  if(ACC===null){AFTER.push(loadAcc);return ''}
+  if(!ACC||!ACC.n)return '';
+  const d=s=>s?s.slice(5).replace('-','.'):'';
+  return `<a class="accbar" href="#market" aria-label="리얼픽 예상 낙찰가 적중률">
+    <div class="acc-k">입찰하기 전에 본 리얼픽 예상가</div>
+    <div class="acc-big"><span>적중률 <b>${ACC.hit}%</b></span><span class="acc-dot">·</span><span>예상가는 낙찰가의 <b>${ACC.ratio}%</b></span></div>
+    <div class="acc-note">매각 전 화면에 표시한 예상가 ${ACC.n.toLocaleString()}건 기준 (${d(ACC.from)}~${d(ACC.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${ACC.w10}%</div>
+  </a>`;
+}
 function viewHome(){
   if(sb) AFTER.push(()=>loadHomePosts('전체'));
   const latest=[...FEED.items].filter(n=>statusOf(n)!=='closed').sort((a,b)=>b.creatPnttm.localeCompare(a.creatPnttm)).slice(0,4);
@@ -194,6 +207,7 @@ function viewHome(){
       <button type="button" class="barrow next" data-bslide="1" aria-label="다음 배너">›</button>
       <div class="bdots">${[0,1,2].map(i=>`<button type="button" data-bgo="${i}" aria-label="${i+1}번 배너" aria-current="${i===0}"></button>`).join('')}</div>
     </div>
+    ${accBar()}
     <form class="aisearch" id="heroForm"><input id="heroIn" placeholder="예: 대구 수성구 10억 이하 수익형 꼬마빌딩" autocomplete="off" aria-label="AI에게 물어보기"><button class="btn primary" type="submit">AI로 찾기</button></form>
     <div class="aichips"><button type="button" data-ask="대구 수성구 3억 이하 아파트 경매 있어?">대구 3억 이하 아파트 경매</button><button type="button" data-ask="감정가보다 많이 떨어진 토지 경매 알려줘">감정가보다 많이 떨어진 토지</button><button type="button" data-ask="지금 신청할 수 있는 소상공인 지원사업 알려줘">소상공인 지원사업</button></div>
     <nav class="qround" aria-label="바로가기">

@@ -39,6 +39,17 @@ await writeFile(new URL("../court-done.json", import.meta.url), JSON.stringify({
   fields: ["id", "date", "sido", "sgg", "cat", "area", "apsl", "minp", "amt", "pred", "fails", "src"], sum, rows: out.slice(0, 5000),
 }));
 console.log("court-done.json:", sum);
+// 홈 배너용 요약 (court-acc.json): 매각 전 사이트에 실제로 보여 준 예상가(src s)만으로 계산
+//   hit = 100 − 평균 절대오차(%), ratio = 예상가 ÷ 낙찰가 평균(%), w10 = 오차 ±10% 이내 비율
+{
+  const S = out.filter((x) => x[11] === "s"), e = S.map((x) => (x[9] - x[8]) / x[8] * 100), a = e.map(Math.abs);
+  const avg = (v) => v.reduce((t, x) => t + x, 0) / v.length, r1 = (x) => Math.round(x * 10) / 10;
+  const acc = S.length ? { n: S.length, hit: r1(100 - avg(a)), ratio: r1(100 + avg(e)), w10: r1(a.filter((x) => x <= 10).length / a.length * 100),
+    from: S.at(-1)[1], to: S[0][1] } : null;
+  await writeFile(new URL("../court-acc.json", import.meta.url), JSON.stringify({ updatedAt: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) + "+09:00",
+    note: "매각 전 리얼픽 화면에 표시한 예상 낙찰가와 실제 낙찰가 비교 (최근 30일). hit=100-평균 절대오차, ratio=예상가/낙찰가 평균", acc }));
+  console.log("court-acc.json:", acc);
+}
 
 // 같은 건물·단지 지난 경매 이력: court-hist/00~31.json (건물 열쇠 bk로 나눔). 물건 상세에서 그 물건의 열쇠가 든 파일 하나만 받는다
 const HN = 32, hshard = (k) => { let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % HN; };

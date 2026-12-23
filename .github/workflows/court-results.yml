@@ -25,7 +25,7 @@ jobs:
       - name: 저장
         run: |
           git config user.name "github-actions"; git config user.email "actions@github.com"
-          git add -A court-results.json ai-score.json court-done.json court-hist 2>/dev/null || true
+          git add -A court-results.json ai-score.json court-done.json court-acc.json court-hist 2>/dev/null || true
           git diff --cached --quiet && echo "변경 없음" || (git commit -m "법원경매 매각결과 갱신" && for i in 1 2 3; do git pull --rebase -q && git push -q && break; sleep 5; done)
       - name: 실패 알림 (GitHub 이슈 → 메일)
         if: failure()
