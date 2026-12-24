@@ -57,7 +57,7 @@ function viewMarket(){
   if(rows.length&&rows.length<30) lines.push(`물건 수가 ${rows.length}건으로 적어서 통계는 참고만 해 주세요.`);
   const kpi=(t,v,s)=>`<div class="mk-kpi"><span>${t}</span><b>${v}</b><small>${s}</small></div>`;
   return `<section class="block mk">${secHead(mkC()?'법원경매 · 매각 결과와 진행 물건':'온비드 공매 · 낙찰 결과와 진행 물건','경공매 시장 리포트')}
-  <nav class="subnav" aria-label="경공매 메뉴"><a href="#auctions">물건 목록</a><a href="#market" aria-current="page">📊 시장 리포트</a><a href="#analyze">🔎 경매 물건 분석기</a><a href="#calc">🧮 수익률 계산기</a></nav>
+  <nav class="subnav" aria-label="경공매 메뉴"><a href="#auctions">물건 목록</a><a href="#rank">🏆 등급 순위</a><a href="#market" aria-current="page">📊 시장 리포트</a><a href="#analyze">🔎 경매 물건 분석기</a><a href="#calc">🧮 수익률 계산기</a></nav>
   ${mkSrcNav()}
   <div class="mk-filter"><select id="mkSido" aria-label="지역"><option value="전체">전국 (${all.length.toLocaleString()})</option>${sidos.map(([s,n])=>`<option value="${esc(s)}" ${s===MK.sido?'selected':''}>${esc(s)} (${n.toLocaleString()})</option>`).join('')}</select>
     <div class="tabs">${AUC_CATS.map(([k])=>`<button type="button" data-mkcat="${k}" aria-pressed="${k===MK.cat}">${k}</button>`).join('')}</div></div>

@@ -211,6 +211,7 @@ function viewAuctions(){
     ${AF.mode==='trust'?`<div class="trustbar"><span class="note" style="font-weight:700">신탁회사</span>${[['전체',trusts.reduce((s,[,n])=>s+n,0)],...trusts].map(([t,n])=>`<button type="button" class="tchip" aria-pressed="${AF.trust===t}" data-auctrust="${esc(t)}">${esc(t)} <span class="num">${n}</span></button>`).join('')}</div>`:''}
     ${AF.mode==='kdic'&&!kdicN?'<div class="empty" style="margin-bottom:14px">지금 온비드에 올라온 예금보험공사 공매 물건이 없어요. 새로 올라오면 자동으로 여기에 모입니다.</div>':''}
     ${S?(SRVL.loading&&!SRVL.items.length?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 불러오는 중이에요…</div>':''):isC&&COURT.preview&&(!COURT.loaded||COURT.loading)?`<p class="note" style="margin:0 0 12px">전체 ${COURT.preview.total.toLocaleString()}건 중 매각기일이 가까운 물건부터 보여드려요. 나머지를 불러오는 중이에요… (검색·필터는 잠시 뒤 전체에 적용돼요)</p>`:isC&&!COURT.loaded||isC&&COURT.loading?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 불러오는 중이에요…</div>':isC&&COURT.failed?'<div class="empty" style="margin-bottom:14px">법원경매 물건을 아직 준비하지 못했어요. 매일 새벽에 자동으로 모으니 잠시 뒤 다시 확인해 주세요.</div>':''}
+    ${isC?'<a class="rank-link" href="#rank">🏆 등급 순위로 보기 <span class="note">A등급·권리 깨끗·특수물건을 한눈에</span></a>':''}
     <div class="feed"><span class="dot"></span><span>${isC?'대법원 법원경매정보 · 매각기일 5주 치':'한국자산관리공사 온비드 공매'}</span><span>·</span><span>${(isC?COURT.updatedAt:AUC.updatedAt)?'마지막 동기화 '+fmtTime(isC?COURT.updatedAt:AUC.updatedAt):'동기화 대기 중'}</span></div>
     <form class="search" id="aucForm">
       <div class="sbox"><input id="aucQ" value="${esc(AF.q)}" placeholder="주소, 물건명, 사건번호로 검색 (예: 범어동, 2025타경1234)" autocomplete="off"><button class="btn primary" type="submit">검색</button></div>
@@ -284,7 +285,7 @@ function aucCardApp(it,ph){
   const c=it.compare, [dl,dc]=aucDday(it), [dd,dt]=aucDue(it);
   const cheap=cheapOK(it)&&c.minVsEst<0&&c.minVsEst>-85?Math.abs(c.minVsEst).toFixed(0):null;
   return `<a class="lcard acard arow" href="#auc-${esc(it.id)}">
-    <div class="athumb${ph?'':' noph'}" data-k="${aucKind(it)}">${ph?`<img src="${esc(ph)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noph');this.remove()">`:''}<span class="aph-ph">${aucIcon(it)}</span></div>
+    <div class="athumb${ph?'':' noph'}" data-k="${aucKind(it)}">${ph?`<img src="${esc(ph)}" alt="" loading="lazy" decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noph');this.remove()">`:''}<span class="aph-ph">${aucIcon(it)}</span>${thumbBadges(it)}</div>
     <div class="lbody">
       <div class="kind"><span class="due ${dc}">${dc==='closed'?esc(dl):`${dd} ${dt} ${it.src==='court'?'매각':'마감'}`}</span>${it.src==='court'?(it.plan?'<span style="color:#b45309;font-weight:700">공고 전</span>':'<span>법원경매</span>'):''}${it.fails?`<span>유찰 ${it.fails}회</span>`:it.relist?'<span title="이번 공고 첫 회차부터 감정가보다 낮게 시작했어요 (이전 공고에서 유찰)">재공고</span>':''}${trustOf(it.org)?'<span>신탁</span>':''}</div>
       <div class="ttl">${esc(it.title)}</div>
@@ -342,7 +343,7 @@ function aucCard(it,o){
   if(document.documentElement.classList.contains('app-ui')) return aucCardApp(it,ph);
   return `<a class="lcard acard" href="#auc-${esc(it.id)}">
     <div class="athumb${ph?'':' noph'}" data-k="${aucKind(it)}">${ph?`<img src="${esc(ph)}" alt="" ${o?.thumb?'fetchpriority="high"':'loading="lazy"'} decoding="async" referrerpolicy="no-referrer" onerror="this.parentNode.classList.add('noph');this.remove()">`:''}<span class="aph-ph">${aucIcon(it)}<em>${esc((it.usage||'').split(' > ').pop()||'사진 없음')}</em></span>
-      <span class="dday ${dc}">${dl}</span>${AUTH.session&&sb?`<span class="aheart">${heartBtn('auction',it.id,it.title)}</span>`:''}
+      <span class="dday ${dc}">${dl}</span>${thumbBadges(it)}${AUTH.session&&sb?`<span class="aheart">${heartBtn('auction',it.id,it.title)}</span>`:''}
       ${it.fails?`<span class="afail num">유찰 ${it.fails}회</span>`:it.relist?'<span class="afail">재공고</span>':''}</div>
     <div class="lbody">
       <div class="kind">${esc(it.sido||'-')} ${esc(it.sgg||'')} · ${esc((it.usage||'-').split(' > ').pop())}${trustOf(it.org)?` <span class="chip-s trust">신탁</span>`:''}${it.src==='court'?` <span class="chip-s">${esc(it.caseNo||'법원경매')}</span>`:''}</div>
@@ -591,3 +592,41 @@ async function loadAucExtra(it){
   if(route()==='auc-'+it.id){const p=$('#aucPhotos'),e=$('#aucExtra');if(p)p.innerHTML=aucPhotosHtml(it.id);if(e)e.innerHTML=aucExtraHtml(it);paintAucReport(it.id)}
 }
 
+
+/* ───── 리얼픽 등급 순위: 시세보다 싸게 시작하는 진행 중 법원경매 물건(할인율 상위 600건)을 등급으로 다시 줄 세운다 ───── */
+const RANK={tab:'all',cat:'전체',rows:null,loading:false,key:'',shown:30};
+const RANK_TABS=[['all','전체 순위'],['A','A등급'],['B','B등급'],['clean','권리 깨끗'],['special','특수물건']];
+async function rankLoad(){
+  const key=RANK.cat;if(RANK.loading&&RANK.key===key||RANK.key===key&&RANK.rows)return;
+  RANK.loading=true;RANK.key=key;RANK.rows=null;
+  const cats=AUC_CATS.find(c=>c[0]===RANK.cat)?.[1];let all=[];
+  try{
+    if(srvOnAny()){   // 감정가 10% 이상만 서버에서 고르고, 할인율 큰 순 1,000건을 한 번에(5번 나눠 동시에) 받아 -85% 밑 극단값은 아래에서 뺀다
+      const js=await Promise.all([0,200,400,600,800].map(off=>srvRpc('court_search',{p:{cheap:true,rMin:10,sort:'disc',group:false,offset:off,limit:200,...(cats?{cats}:{})}}).catch(()=>null)));
+      js.forEach(j=>{all=all.concat((j?.items||[]).map(g=>courtX({...g.d,_d:false})))})
+      const have=new Set(AUC.items.map(i=>i.id));all.forEach(i=>{if(!have.has(i.id)){AUC.items.push(i);have.add(i.id)}})}
+    else{if(!COURT.loaded)await loadCourt();all=AUC.items.filter(i=>i.src==='court'&&aucDday(i)[1]!=='closed'&&cheapOK(i)&&i.compare.minVsEst<0&&i.compare.minVsEst>-85&&!(+i.ratio&&+i.ratio<10)&&(!cats||cats.includes(i.cat))).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst).slice(0,600)}
+  }catch(e){}
+  if(RANK.key!==key)return;
+  // 감정가의 10% 밑으로 떨어진 극단 물건·시세 차이가 너무 큰(-85% 밑) 물건은 추정이 불안해 순위에서 뺀다. 같은 점수면 비교 거래가 많은(믿을 만한) 물건 먼저
+  RANK.rows=all.filter(it=>it.compare&&it.compare.minVsEst>-85&&!(+it.ratio&&+it.ratio<10)).slice(0,600).map(it=>({it,...aucGrade(it),tags:specialTags(it)})).filter(r=>r.grade!=='-').sort((a,b)=>b.score-a.score||cheapRank(a.it,b.it));
+  RANK.loading=false;softRender();
+}
+function viewRank(){
+  if(!RANK.rows&&!RANK.loading||RANK.key!==RANK.cat)AFTER.push(rankLoad);
+  const rows=(RANK.rows||[]).filter(r=>RANK.tab==='all'||RANK.tab==='A'&&r.grade==='A'||RANK.tab==='B'&&r.grade==='B'||RANK.tab==='clean'&&(r.level==='low'||r.level==='none')&&!r.tags.length||RANK.tab==='special'&&r.tags.length);
+  const cnt=k=>(RANK.rows||[]).filter(r=>k==='all'||k==='A'&&r.grade==='A'||k==='B'&&r.grade==='B'||k==='clean'&&(r.level==='low'||r.level==='none')&&!r.tags.length||k==='special'&&r.tags.length).length;
+  return `<section class="block">${secHead('가격·시세·유찰·명세서 권리로 매긴 리얼픽 등급 순','등급 순위')}
+    <nav class="subnav" aria-label="경공매 메뉴"><a href="#auctions">물건 목록</a><a href="#rank" aria-current="page">🏆 등급 순위</a><a href="#market">📊 시장 리포트</a><a href="#analyze">🔎 경매 분석기</a></nav>
+    <div class="tabs" role="tablist">${RANK_TABS.map(([k,l])=>`<button type="button" aria-pressed="${RANK.tab===k}" data-ranktab="${k}">${l}${RANK.rows?` <span class="num">${cnt(k).toLocaleString()}</span>`:''}</button>`).join('')}</div>
+    <div class="rank-cats">${AUC_CATS.filter(([k])=>['전체','아파트','오피스텔','빌라','단독·다가구'].includes(k)||/상가|토지|공장/.test(k)).map(([k])=>`<button type="button" class="tchip" aria-pressed="${RANK.cat===k}" data-rankcat="${esc(k)}">${esc(k)}</button>`).join('')}</div>
+    <p class="note" style="margin:8px 0 14px">시세보다 싸게 시작하는 진행 중 법원경매 물건 중 할인율이 큰 600건을 리얼픽 등급 점수로 다시 줄 세웠어요 (감정가의 10% 밑이거나 시세보다 85% 넘게 싼 극단 물건은 추정이 불안해 뺐어요). <b>특수물건</b>(지분·유치권·법정지상권 등)은 빼지 않고 꼬리표로 표시해요. 권리는 매각물건명세서가 나온 물건만 반영돼요. 참고용 계산이에요.</p>
+    ${RANK.loading||!RANK.rows?'<div class="empty">물건을 불러와 등급을 매기는 중이에요…</div>':!rows.length?'<div class="empty">이 조건에 맞는 물건이 없어요.</div>':
+      `<div class="rail rank-rail">${rows.slice(0,RANK.shown).map((r,i)=>`<div class="rank-it"><span class="rank-no num">${i+1}</span>${aucCard(r.it)}</div>`).join('')}</div>${rows.length>RANK.shown?`<div style="text-align:center;margin-top:14px"><button type="button" class="btn" data-rankmore>더 보기 (${(rows.length-RANK.shown).toLocaleString()}건 남음)</button></div>`:''}`}
+  </section>`;
+}
+document.addEventListener('click',e=>{
+  const t=e.target.closest('[data-ranktab]');if(t){RANK.tab=t.dataset.ranktab;RANK.shown=30;render();return}
+  const c=e.target.closest('[data-rankcat]');if(c){RANK.cat=c.dataset.rankcat;RANK.shown=30;render();return}
+  if(e.target.closest('[data-rankmore]')){RANK.shown+=30;softRender()}
+});
