@@ -135,7 +135,13 @@ let SRV_FAIL=false, SRVI=null, SRVI_P=null, SRVL={key:'',items:[],total:0,groups
 const srvOn=()=>SRV&&!SRV_FAIL&&AF.mode==='court';
 async function srvRpc(fn,body){const C=window.REALPICK_CONFIG||{};const r=await fetch(C.supabaseUrl+'/rest/v1/rpc/'+fn,{method:'POST',headers:{'Content-Type':'application/json',apikey:C.supabaseAnonKey,Authorization:'Bearer '+C.supabaseAnonKey},body:JSON.stringify(body||{})});if(!r.ok)throw new Error(fn+' '+r.status);return r.json()}
 function srvFail(e){if(SRV_FAIL)return;SRV_FAIL=true;try{console.warn('서버 검색 실패 → 파일 방식으로',e)}catch(_){}loadCourt();softRender()}
-function srvInfo(){return SRVI_P||(SRVI_P=srvRpc('court_info').then(j=>{if(!j)throw new Error('no data');SRVI=j;COURT.updatedAt=j.info?.updatedAt||j.updatedAt;softRender()}).catch(srvFail))}
+/* 검색 결과 기억: 같은 조건은 10분 동안 이 기기에 저장해 두고 바로 보여준 뒤, 1분이 지났으면 뒤에서 새로 받아 바꾼다 */
+const SRVC=new Map(), SRVC_TTL=10*60e3;
+function srvCGet(key){let e=SRVC.get(key);if(!e){try{e=JSON.parse(localStorage.getItem('rp_cs')||'{}')[key];if(e)SRVC.set(key,e)}catch(_){}}return e&&Date.now()-e.t<SRVC_TTL?e:null}
+function srvCPut(key,j){const e={t:Date.now(),j};SRVC.set(key,e);try{const s=JSON.parse(localStorage.getItem('rp_cs')||'{}');s[key]=e;Object.keys(s).sort((a,b)=>s[b].t-s[a].t).forEach((k,i)=>{if(i>=12||Date.now()-s[k].t>SRVC_TTL)delete s[k]});localStorage.setItem('rp_cs',JSON.stringify(s))}catch(_){}}
+function srvInfoSet(j){SRVI=j;COURT.updatedAt=j.info?.updatedAt||j.updatedAt}
+function srvInfo(){if(SRVI_P)return SRVI_P;const c=srvCGet('@info');if(c)srvInfoSet(c.j);
+  return SRVI_P=srvRpc('court_info').then(j=>{if(!j)throw new Error('no data');srvInfoSet(j);srvCPut('@info',j);softRender()}).catch(e=>{if(!c)srvFail(e)})}
 function srvParams(){
   const {sidos,words}=splitRegionQuery(String(AF.q||'').replace(/(\d{2,4})\s*타경\s*(\d+)(?:\s*\(\s*\d+\s*\))?/g,'$1타경$2'));
   const py=AF.unit==='py'?3.3058:1, n=v=>v===''||v==null?undefined:Number(v), a=v=>v===''||v==null?undefined:Number(v)*py;
@@ -148,16 +154,29 @@ function srvParams(){
 function srvEnsure(){
   srvInfo();
   const p=srvParams(), key=JSON.stringify(p), want=Math.max(AF.shown,24);
-  if(key!==SRVL.key){SRVL={key,items:[],total:0,groups:0,cats:{},all:0,loading:true,seq:SRVL.seq+1,fresh:true};srvLoad(p,0,want,SRVL.seq);return}
+  if(key!==SRVL.key){SRVL={key,items:[],total:0,groups:0,cats:{},all:0,loading:true,seq:SRVL.seq+1,fresh:true};
+    const c=srvCGet(key);if(c){srvApply(c.j,0);if(Date.now()-c.t>60e3)srvLoad(p,0,Math.max(want,c.j.items?.length||0),SRVL.seq,true);return}
+    srvLoad(p,0,want,SRVL.seq);return}
   if(!SRVL.loading&&SRVL.items.length<want&&SRVL.items.length<SRVL.groups){SRVL.loading=true;srvLoad(p,SRVL.items.length,want-SRVL.items.length,SRVL.seq)}
 }
-async function srvLoad(p,offset,limit,seq){
-  try{const j=await srvRpc('court_search',{p:{...p,offset,limit}});if(seq!==SRVL.seq)return;if(!j)throw new Error('no data');
-    const have=new Map(AUC.items.map((x,i)=>[x.id,i]));
-    const its=(j.items||[]).map(g=>{const it=courtX({...g.d,_d:false});if(have.has(it.id))AUC.items[have.get(it.id)]=it;else{AUC.items.push(it);have.set(it.id,AUC.items.length-1)}return {it,n:g.n,lo:g.lo,hi:g.hi,gk:g.gk,gname:g.gname}});
-    SRVL={...SRVL,items:offset?SRVL.items.concat(its):its,total:j.total,groups:j.groups,cats:j.cats||{},all:j.all,loading:false,fresh:false};softRender()}
-  catch(e){if(seq===SRVL.seq)srvFail(e)}
+function srvApply(j,offset){
+  const have=new Map(AUC.items.map((x,i)=>[x.id,i]));
+  const its=(j.items||[]).map(g=>{const it=courtX({...g.d,_d:false});if(have.has(it.id))AUC.items[have.get(it.id)]=it;else{AUC.items.push(it);have.set(it.id,AUC.items.length-1)}return {it,n:g.n,lo:g.lo,hi:g.hi,gk:g.gk,gname:g.gname}});
+  SRVL={...SRVL,items:offset?SRVL.items.concat(its):its,total:j.total,groups:j.groups,cats:j.cats||{},all:j.all,loading:false,fresh:false};
 }
+async function srvLoad(p,offset,limit,seq,quiet){
+  try{const j=await srvRpc('court_search',{p:{...p,offset,limit}});if(!j)throw new Error('no data');
+    const key=JSON.stringify(p);if(!offset)srvCPut(key,j);
+    if(seq!==SRVL.seq)return;
+    if(quiet&&SRVL.items.length>(j.items||[]).length)return;   // 뒤에서 새로 받는 동안 더 보기로 늘린 목록은 그대로 둔다
+    srvApply(j,offset);softRender();if(!offset&&!quiet)srvPrefetch(p)}
+  catch(e){if(!quiet&&seq===SRVL.seq)srvFail(e)}
+}
+/* 첫 목록이 뜬 뒤 한가할 때 아파트 탭을 미리 받아 둔다(가장 많이 누르는 탭) */
+let SRVPF=false;
+function srvPrefetch(p){if(SRVPF||p.cats||p.no||p.words?.length)return;SRVPF=true;const q={...p,cats:['apt']},k=JSON.stringify(q);if(srvCGet(k))return;
+  const go=()=>srvRpc('court_search',{p:{...q,offset:0,limit:24}}).then(j=>{if(j)srvCPut(k,j)}).catch(()=>{});
+  (window.requestIdleCallback||(f=>setTimeout(f,1200)))(go,{timeout:3000})}
 function srvGroupCard(g){
   if(!(g.n>1&&g.gk))return aucCard(g.it);
   const html=aucCard(g.it), lo=g.lo||g.it.minp, hi=g.hi||lo;

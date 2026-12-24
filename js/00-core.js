@@ -80,9 +80,9 @@ async function loadNoticeFiles(){
 async function loadFeed(){
   // 모든 자료를 동시에 받고, 작은 파일이 오면 먼저 그린 뒤 큰 공고 파일(notices)이 오면 다시 그린다
   const get=f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
-  // 공고 목록은 첨부 파일 목록을 뺀 가벼운 판(notices-lite)을 받는다. 홈에서는 화면이 뜬 뒤 2초 있다가 받는다 (휴대폰 회선을 첫 화면에 양보)
+  // 공고 목록은 첨부 파일 목록을 뺀 가벼운 판(notices-lite)을 받는다. 정부지원금·공고 화면이 아니면 2~2.5초 있다가 받는다 (휴대폰 회선을 첫 화면에 양보)
   const getN=()=>get('notices-lite.json').then(j=>j||get('notices.json'));
-  const pN=route()==='home'?new Promise(r=>setTimeout(()=>r(getN()),2000)):getN(), pR=get('rates.json'), pI=get('insight.json'), pH=get('housing.json'), pD=get('deals.json');
+  const r0=route(), pN=/^(support|notice-)/.test(r0)?getN():new Promise(r=>setTimeout(()=>r(getN()),r0==='home'?2000:2500)), pR=get('rates.json'), pI=get('insight.json'), pH=get('housing.json'), pD=get('deals.json');
   const [rj,ij,hj,dj]=await Promise.all([pR,pI,pH,pD]);
   if(rj&&rj.series&&rj.series.length) RATES=rj;
   if(ij&&Array.isArray(ij.items)) INS={...ij,items:ij.items.filter(i=>!i.hide),loaded:true};
