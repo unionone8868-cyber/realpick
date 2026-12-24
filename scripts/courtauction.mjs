@@ -92,7 +92,11 @@ for (const cort of CORTS) {
     if (!rows.length || pg * SIZE >= (total || 0)) break; pg++;
     if (DRY && pg > 1) break;
   }
-  if (DIAG) DG.rows.push(`${cort} 총${total} 받은줄${rawN.n} 물건${seen.size}`);
+  if (DIAG) { let big = '';
+    // 한 번에 다 받아 보기: 겹침이 페이지 넘김 탓인지(한 번에 받으면 물건 수가 늘어남), 한 물건이 여러 줄인 탓인지 가린다
+    try { await pause(); const r = await search(1, Math.min(total || 50, 3000), cort); const rows = r.j?.data?.dlt_srchResult || []; const ids = rows.map(x => map(x).id), u = new Set(ids);
+      const firstDup = ids.findIndex((x, i) => ids.indexOf(x) !== i); big = ` · 한번에 받은줄${rows.length} 물건${u.size}` + (firstDup >= 0 ? ` (겹침예: ${ids[firstDup]} 위치 ${ids.indexOf(ids[firstDup])}·${firstDup}, 목록 ${strip(rows[firstDup].buldList || rows[firstDup].jimokList || '').slice(0, 30)} / ${strip(rows[ids.indexOf(ids[firstDup])].buldList || rows[ids.indexOf(ids[firstDup])].jimokList || '').slice(0, 30)})` : '') } catch (e) { big = ' · 한번에 실패 ' + e.message }
+    DG.rows.push(`${cort} 총${total} 받은줄${rawN.n} 물건${seen.size}${big}`) }
   if (blocked) break;
   if (DRY && CORTS.indexOf(cort) >= 2) break;
 }
