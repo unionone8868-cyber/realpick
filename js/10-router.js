@@ -139,7 +139,17 @@ function render(){
 // 배경 갱신(매물 새로고침, 로그인 토큰 갱신)이 작성 중인 폼을 지우지 않게
 function softRender(){ if(document.querySelector('#app form[data-keep]')&&route()===lastRoute) return; render(); }
 let lastRoute=route();
-addEventListener('hashchange',()=>{const r=route();render();if(r!==lastRoute)scrollTo({top:0});lastRoute=r});
+/* 목록 스크롤 위치 기억: 물건·글 상세에서 목록으로 돌아오면 보던 자리로 (데이터가 늦게 와도 최대 3초 동안 맞춰 줌, 그 사이 직접 스크롤하면 멈춤) */
+try{history.scrollRestoration='manual'}catch(e){}
+const SCR={}, DETAIL_RE=/^(auc-|l-|h-|post-|ins-|notice-)/;
+let scrJob=0;
+function restoreScroll(y){const job=++scrJob,t0=Date.now();const stop=()=>{scrJob++;off()},off=()=>{removeEventListener('wheel',stop);removeEventListener('touchstart',stop);removeEventListener('keydown',stop)};
+  addEventListener('wheel',stop,{passive:true,once:true});addEventListener('touchstart',stop,{passive:true,once:true});addEventListener('keydown',stop,{once:true});
+  const tick=()=>{if(job!==scrJob)return;const max=document.documentElement.scrollHeight-innerHeight;scrollTo(0,Math.min(y,Math.max(0,max)));if(max>=y-2||Date.now()-t0>3000){off();return}setTimeout(tick,100)};
+  requestAnimationFrame(tick)}
+addEventListener('hashchange',()=>{const r=route();SCR[lastRoute]=scrollY;const from=lastRoute;render();
+  if(r!==from){if(DETAIL_RE.test(from)&&!DETAIL_RE.test(r)&&SCR[r]>0)restoreScroll(SCR[r]);else{scrJob++;scrollTo({top:0})}}
+  lastRoute=r});
 
 /* 이벤트 위임 */
 document.addEventListener('click',async e=>{

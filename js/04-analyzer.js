@@ -140,6 +140,7 @@ function viewAnalyze(){
   <form id="anaForm" class="panel ana-form" autocomplete="off" onsubmit="return false">
     <h3>1. 사건 정보</h3>
     <div class="ana-g3">${inp('caseNo','사건번호','예: 2025타경12345')}${inp('court','법원 (선택)','예: 대구지방법원')}${inp('bidDay','매각기일 (선택)','예: 2026-12-10')}</div>
+    <div id="anaSug" aria-live="polite">${anaSugHtml()}</div>
     <h3>2. 물건 정보</h3>
     <div class="ana-g3">
       <label class="cf"><span>물건 종류</span><div class="cin"><select name="cat">${ANA_CATS.map(([k,l])=>`<option value="${k}" ${k===f.cat?'selected':''}>${l}</option>`).join('')}</select></div></label>
@@ -175,11 +176,48 @@ function anaOutHtml(it){
   <p class="note" style="margin-top:8px">출처: 국토교통부 실거래가 공개 자료 (지분·해제 거래 제외)</p></div>
   ${storefitBox(it,{external:ANA.embed})}</div>`;
 }
+/* 사건번호·물건명 자동 연동: 입력하면 리얼픽이 가진 진행 중 법원경매 물건에서 찾아 바로 채운다 */
+const ANAS={q:'',items:[],loading:false,seq:0,t:0};
+function anaSugHtml(){
+  if(ANAS.loading) return '<p class="note ana-sug-note">진행 중인 법원경매 물건에서 찾는 중…</p>';
+  if(!ANAS.q) return '';
+  if(!ANAS.items.length) return `<p class="note ana-sug-note">진행 중인 물건에서 '${esc(ANAS.q)}'을(를) 찾지 못했어요. 아래 칸을 직접 채워 주세요.</p>`;
+  return `<div class="ana-sug"><p class="note">진행 중인 물건에서 찾았어요. 고르면 아래 칸을 자동으로 채우고 바로 분석해요.</p>${ANAS.items.map((it,i)=>`<div class="ana-sug-row"><button type="button" class="ana-sug-pick" data-anapick="${i}"><b>${esc(it.caseNo||'')}${it.item>1?` (${it.item})`:''}</b> <span>${esc(it.title||'')}</span><small class="note">${esc(it.court||'')} · ${esc((it.bidEnd||it.saleDate||'').slice(0,10))} · 최저 ${wonKRW(it.minp)}</small></button><a class="note" href="#auc-${esc(it.id)}">상세 보기</a></div>`).join('')}</div>`;
+}
+function anaSugSet(){const el=document.getElementById('anaSug');if(el)el.innerHTML=anaSugHtml()}
+function anaLookup(kind,v){
+  clearTimeout(ANAS.t);v=String(v||'').trim();
+  const no=kind==='caseNo'?v.replace(/\s+/g,'').replace(/(\d{2,4})타경(\d+).*/,'$1타경$2'):'';
+  const ok=kind==='caseNo'?/\d{2,4}타경\d{2,}/.test(no):v.length>=2;
+  if(!ok){if(ANAS.q){ANAS.q='';ANAS.items=[];anaSugSet()}return}
+  ANAS.t=setTimeout(async()=>{const seq=++ANAS.seq;ANAS.loading=true;ANAS.q=kind==='caseNo'?no:v;anaSugSet();
+    let items=[];
+    try{if(typeof srvOnAny==='function'&&srvOnAny()){const j=await srvRpc('court_search',{p:kind==='caseNo'?{no,sort:'end',group:false,limit:8}:{words:v.split(/\s+/).filter(Boolean),sort:'end',group:false,limit:8}});items=(j?.items||[]).map(g=>courtX({...g.d,_d:false}))}
+      else{const q=kind==='caseNo'?no:v;items=AUC.items.filter(i=>i.src==='court'&&(kind==='caseNo'?String(i.caseNo||'').replace(/\s+/g,'').includes(q):String(i.title||'').includes(q))).slice(0,8)}}catch(e){}
+    if(seq!==ANAS.seq)return;ANAS.loading=false;ANAS.items=items;anaSugSet()},450);
+}
+function anaFill(it){
+  const f={...ANA_DEF()},sggs=ANA.sggs||[];
+  f.caseNo=it.caseNo||'';f.court=it.court||'';f.bidDay=(it.saleDate||it.bidEnd||'').slice(0,10);
+  f.cat=ANA_CATS.some(c=>c[0]===it.cat)?it.cat:it.cat==='com'?'nrg':'apt';
+  const sg=[`${it.sido} ${it.sgg}`,`${it.sido} ${String(it.sgg||'').split(' ')[0]}`].find(k=>sggs.includes(k));if(sg)f.sgg=sg;
+  f.emd=it.emd||'';f.area=it.area?String(Math.round(it.area*100)/100):'';f.fails=String(Math.min(+it.fails||0,8));
+  f.apsl=it.apsl?String(Math.round(it.apsl/1e4)):'';f.minp=it.minp?String(Math.round(it.minp/1e4)):'';
+  // 주소 끝 괄호 '(쌍암동,첨단에이엠씨티3차)'에서 동 이름과 단지·건물 이름을 꺼낸다
+  const pm=String(it.title||'').match(/\(([^()]*)\)\s*$/), pp=pm?pm[1].split(/[,，]/).map(x=>x.trim()).filter(Boolean):[];
+  if(!f.emd){const d=pp.find(x=>/(동|리|가|읍|면)$/.test(x)&&x.length<=6);if(d)f.emd=d}
+  if(['apt','offi','rh'].includes(f.cat)){const nm=pp.filter(x=>!/(동|리|가|읍|면)$/.test(x)||x.length>6).pop();if(nm)f.name=nm.slice(0,30)}
+  ANA.f=f;ANA.item=null;ANA.res=null;ANA.err='';ANAS.q='';ANAS.items=[];anaSave();render();
+  const miss=[!f.sgg&&'시·군·구',!f.area&&'면적',!f.apsl&&'감정가',!f.minp&&'최저가'].filter(Boolean);
+  if(miss.length)toast(miss.join(', ')+'은(는) 직접 넣어 주세요');else anaRun();
+}
+document.addEventListener('click',e=>{const p=e.target.closest('[data-anapick]');if(!p)return;const it=ANAS.items[+p.dataset.anapick];if(it)anaFill(it)});
 document.addEventListener('input',e=>{
   const fm=e.target.closest('#anaForm');if(!fm)return;
   if(e.target.id==='anaAddr')return;
   const n=e.target.name;if(!n||!(n in ANA.f)||e.target.type==='checkbox')return;
   ANA.f[n]=e.target.value;anaSave();
+  if(n==='caseNo'||n==='name')anaLookup(n,e.target.value);
   const h=document.querySelector(`[data-anah="${n}"]`);if(h)h.textContent=anaNum(e.target.value)?M(anaNum(e.target.value)*1e4):'';
   const rt=document.querySelector('.ana-ratio b');if(rt)rt.textContent=anaNum(ANA.f.apsl)&&anaNum(ANA.f.minp)?Math.round(anaNum(ANA.f.minp)/anaNum(ANA.f.apsl)*100)+'%':'-';
 });
