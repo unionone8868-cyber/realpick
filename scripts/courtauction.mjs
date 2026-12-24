@@ -79,28 +79,29 @@ if (!CORTS.length) { console.error('법원 목록을 읽지 못했어요'); proc
 if (ONLY.length) CORTS = CORTS.filter(c => ONLY.includes(c));
 const out = new Map(); let calls = 0, blocked = false;
 // 점검(COURT_DIAG): 법원별 총건수·받은 줄 수·서로 다른 물건 수, 겹친 줄이 같은 매각기일인지 다른 기일인지 센다 (저장 안 함)
-const DG = { raw: 0, sameDate: 0, diffDate: 0, rows: [] };
+const DG = { raw: 0, sameDate: 0, diffDate: 0, rows: [], dist: { adj: 0, page: 0, far: 0 }, keys: {} };
 for (const cort of CORTS) {
-  let pg = 1, total = null; const seen = new Map(), rawN = { n: 0 };
+  let pg = 1, total = null; const seen = new Map(), rawN = { n: 0 }, firstRow = new Map(), firstPos = new Map();
   while (pg <= MAXP) {
     await pause(); const r = await search(pg, SIZE, cort); calls++;
     const d = r.j?.data; if (d && d.ipcheck === false || /차단/.test(r.j?.message || '')) { blocked = true; console.log('차단 신호 → 멈춤'); break }
     if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); break }
     total = num(d.dma_pageInfo?.totalCnt); const rows = d.dlt_srchResult || [];
-    for (const row of rows) { const m = map(row); if (DIAG) { rawN.n++; DG.raw++; const pd = seen.get(m.id); if (pd != null) { if (pd === m.saleDate) DG.sameDate++; else DG.diffDate++ } seen.set(m.id, m.saleDate) } out.set(m.id, m) }
+    for (const row of rows) { const m = map(row); if (DIAG) { rawN.n++; DG.raw++; const pd = seen.get(m.id);
+        if (pd != null) { if (pd === m.saleDate) DG.sameDate++; else DG.diffDate++;
+          const d = rawN.n - firstPos.get(m.id); DG.dist[d === 1 ? 'adj' : d < SIZE ? 'page' : 'far']++;
+          const a = firstRow.get(m.id); for (const k of new Set([...Object.keys(a), ...Object.keys(row)])) if (JSON.stringify(a[k]) !== JSON.stringify(row[k])) DG.keys[k] = (DG.keys[k] || 0) + 1 }
+        else { firstRow.set(m.id, row); firstPos.set(m.id, rawN.n) }
+        seen.set(m.id, m.saleDate) } out.set(m.id, m) }
     if (pg === 1) process.stdout.write(`${cort}:${total} `);
     if (!rows.length || pg * SIZE >= (total || 0)) break; pg++;
     if (DRY && pg > 1) break;
   }
-  if (DIAG) { let big = '';
-    // 한 번에 다 받아 보기: 겹침이 페이지 넘김 탓인지(한 번에 받으면 물건 수가 늘어남), 한 물건이 여러 줄인 탓인지 가린다
-    try { await pause(); const r = await search(1, Math.min(total || 50, 3000), cort); const rows = r.j?.data?.dlt_srchResult || []; const ids = rows.map(x => map(x).id), u = new Set(ids);
-      const firstDup = ids.findIndex((x, i) => ids.indexOf(x) !== i); big = ` · 한번에 받은줄${rows.length} 물건${u.size}` + (firstDup >= 0 ? ` (겹침예: ${ids[firstDup]} 위치 ${ids.indexOf(ids[firstDup])}·${firstDup}, 목록 ${strip(rows[firstDup].buldList || rows[firstDup].jimokList || '').slice(0, 30)} / ${strip(rows[ids.indexOf(ids[firstDup])].buldList || rows[ids.indexOf(ids[firstDup])].jimokList || '').slice(0, 30)})` : '') } catch (e) { big = ' · 한번에 실패 ' + e.message }
-    DG.rows.push(`${cort} 총${total} 받은줄${rawN.n} 물건${seen.size}${big}`) }
+  if (DIAG) DG.rows.push(`${cort} 총${total} 받은줄${rawN.n} 물건${seen.size}`);
   if (blocked) break;
   if (DRY && CORTS.indexOf(cort) >= 2) break;
 }
-if (DIAG) { console.log('\n[점검]', DG.rows.join(' | ')); console.log('[점검] 받은 줄', DG.raw, '· 서로 다른 물건', out.size, '· 겹친 줄(같은 기일)', DG.sameDate, '· 겹친 줄(다른 기일)', DG.diffDate); await browser.close(); process.exit(0) }
+if (DIAG) { console.log('\n[점검]', DG.rows.join(' | ')); console.log('[점검] 받은 줄', DG.raw, '· 서로 다른 물건', out.size, '· 겹친 줄(같은 기일)', DG.sameDate, '· 겹친 줄(다른 기일)', DG.diffDate); console.log('[점검] 겹친 줄 거리', JSON.stringify(DG.dist), '· 서로 다른 칸', JSON.stringify(Object.entries(DG.keys).sort((a, b) => b[1] - a[1]).slice(0, 25))); await browser.close(); process.exit(0) }
 console.log('');
 await browser.close();
 const items = [...out.values()].sort((a, b) => (a.saleDate || '').localeCompare(b.saleDate || ''));
