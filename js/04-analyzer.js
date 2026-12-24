@@ -206,7 +206,7 @@ function anaFill(it){
   // 주소 끝 괄호 '(쌍암동,첨단에이엠씨티3차)'에서 동 이름과 단지·건물 이름을 꺼낸다
   const pm=String(it.title||'').match(/\(([^()]*)\)\s*$/), pp=pm?pm[1].split(/[,，]/).map(x=>x.trim()).filter(Boolean):[];
   if(!f.emd){const d=pp.find(x=>/(동|리|가|읍|면)$/.test(x)&&x.length<=6);if(d)f.emd=d}
-  if(['apt','offi','rh'].includes(f.cat)){const nm=pp.filter(x=>!/(동|리|가|읍|면)$/.test(x)||x.length>6).pop();if(nm)f.name=nm.slice(0,30)}
+  if(['apt','offi','rh'].includes(f.cat)){let nm=pp.filter(x=>!/(동|리|가|읍|면)$/.test(x)||x.length>6).pop();if(!nm){const m=String(it.title||'').match(/(?:동|리|가|로|길)\s+(?:산\s*)?\d+(?:-\d+)?\s+(.+?)\s+(?:제?\s*[\dA-Z-]+동|제?\s*[\dA-Z]+층|제?\s*[\dA-Z-]+호)/);if(m&&!/\d{2,}/.test(m[1]))nm=m[1]}if(nm)f.name=nm.slice(0,30)}
   ANA.f=f;ANA.item=null;ANA.res=null;ANA.err='';ANAS.q='';ANAS.items=[];anaSave();render();
   const miss=[!f.sgg&&'시·군·구',!f.area&&'면적',!f.apsl&&'감정가',!f.minp&&'최저가'].filter(Boolean);
   if(miss.length)toast(miss.join(', ')+'은(는) 직접 넣어 주세요');else anaRun();
