@@ -11,7 +11,7 @@ const toWgs = (x, y) => { try { const [lo, la] = proj4(KATEC, 'WGS84', [x, y]); 
 const B = 'https://www.courtauction.go.kr';
 // COURT_MODE=plan: '매각예정물건'(매각기일은 잡혔지만 아직 매각 공고 전인 물건)을 따로 받아 court-plan.json에 저장 (2026-12 추가)
 const PLAN = process.env.COURT_MODE === 'plan';
-const DAYS = +(process.env.COURT_DAYS || 35), DRY = !!process.env.COURT_DRY, MAXP = +(process.env.COURT_MAXPAGES || 80);
+const DAYS = +(process.env.COURT_DAYS || 35), DRY = !!process.env.COURT_DRY, DIAG = !!process.env.COURT_DIAG, ONLY = (process.env.COURT_ONLY || '').split(',').filter(Boolean), MAXP = +(process.env.COURT_MAXPAGES || 80);
 const sleep = ms => new Promise(r => setTimeout(r, ms)), pause = () => sleep(2500 + Math.random() * 1000);
 const kst = d => new Date(Date.now() + 9 * 3600e3 + d * 86400e3).toISOString().slice(0, 10).replace(/-/g, '');
 const strip = v => typeof v === 'string' ? v.replace(/<[^>]*>/g, ' ').replace(/&nbsp;/g, ' ').replace(/\s+/g, ' ').trim() : v;
@@ -74,22 +74,27 @@ if (!CORTS.length) CORTS = await page.evaluate(async () => { const r = await fet
 if (!CORTS.length) CORTS = await page.evaluate(async () => { const r = await fetch('/pgj/pgj002/selectCortOfcLst.on', { method: 'POST', headers: { 'Content-Type': 'application/json;charset=UTF-8', 'Accept': 'application/json' }, body: JSON.stringify({ cortExecrOfcDvsCd: '00079B' }) }); const j = await r.json(); return (j.data?.cortOfcLst || []).map(x => x.code).filter(v => /^B\d{6}$/.test(v)) }).catch(() => []);
 console.log(PLAN ? '매각예정물건 · 기간 ' + tmpl.dma_srchGdsDtlSrchInfo.bidBgngYmd + '~' + tmpl.dma_srchGdsDtlSrchInfo.bidEndYmd : '', '법원 수', CORTS.length);
 if (!CORTS.length) { console.error('법원 목록을 읽지 못했어요'); process.exit(1) }
+if (ONLY.length) CORTS = CORTS.filter(c => ONLY.includes(c));
 const out = new Map(); let calls = 0, blocked = false;
+// 점검(COURT_DIAG): 법원별 총건수·받은 줄 수·서로 다른 물건 수, 겹친 줄이 같은 매각기일인지 다른 기일인지 센다 (저장 안 함)
+const DG = { raw: 0, sameDate: 0, diffDate: 0, rows: [] };
 for (const cort of CORTS) {
-  let pg = 1, total = null;
+  let pg = 1, total = null; const seen = new Map(), rawN = { n: 0 };
   while (pg <= MAXP) {
     await pause(); const r = await search(pg, SIZE, cort); calls++;
     const d = r.j?.data; if (d && d.ipcheck === false || /차단/.test(r.j?.message || '')) { blocked = true; console.log('차단 신호 → 멈춤'); break }
     if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); break }
     total = num(d.dma_pageInfo?.totalCnt); const rows = d.dlt_srchResult || [];
-    for (const row of rows) { const m = map(row); out.set(m.id, m) }
+    for (const row of rows) { const m = map(row); if (DIAG) { rawN.n++; DG.raw++; const pd = seen.get(m.id); if (pd != null) { if (pd === m.saleDate) DG.sameDate++; else DG.diffDate++ } seen.set(m.id, m.saleDate) } out.set(m.id, m) }
     if (pg === 1) process.stdout.write(`${cort}:${total} `);
     if (!rows.length || pg * SIZE >= (total || 0)) break; pg++;
     if (DRY && pg > 1) break;
   }
+  if (DIAG) DG.rows.push(`${cort} 총${total} 받은줄${rawN.n} 물건${seen.size}`);
   if (blocked) break;
   if (DRY && CORTS.indexOf(cort) >= 2) break;
 }
+if (DIAG) { console.log('\n[점검]', DG.rows.join(' | ')); console.log('[점검] 받은 줄', DG.raw, '· 서로 다른 물건', out.size, '· 겹친 줄(같은 기일)', DG.sameDate, '· 겹친 줄(다른 기일)', DG.diffDate); await browser.close(); process.exit(0) }
 console.log('');
 await browser.close();
 const items = [...out.values()].sort((a, b) => (a.saleDate || '').localeCompare(b.saleDate || ''));
