@@ -138,6 +138,8 @@ async function updateNotices(key) {
     .slice(0, 1500);
 
   await writeJson("notices.json", { source: "기업마당 지원사업정보 Open API (bizinfo.go.kr)", updatedAt: nowKST(), items });
+  // 화면 첫 로딩용 가벼운 판: 첨부 파일 목록(files)만 빼고 개수(nf)만 남긴다. 공고 상세를 열 때만 notices.json 전체를 받는다
+  await writeJson("notices-lite.json", { source: "기업마당 지원사업정보 Open API (bizinfo.go.kr)", updatedAt: nowKST(), items: items.map(({ files, ...x }) => ({ ...x, nf: Array.isArray(files) ? files.length : 0 })) });
   console.log(`notices.json: 새로 받은 ${fresh.length}건, 저장 ${items.length}건`);
 }
 

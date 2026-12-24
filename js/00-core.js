@@ -3,6 +3,8 @@
  * 주요 함수: toast, statusOf, ddayLabel, loadFeed, listingCard, postItem, noticeMini, rateCard, homeHousing, homeDeals, viewHome, columnCard, viewListings, insightNav 외 13개
  * 모든 js/*.js는 index.html에서 번호 순서대로 읽는 일반 스크립트라 서로의 함수·변수를 그대로 쓴다 (전역). 순서를 바꾸지 말 것.
  * 고친 뒤에는 node scripts/stamp.mjs 로 index.html의 파일 지문(?v=)을 갱신할 것 */
+/* 오래된 브라우저(iOS 15.3 이하 등)용: Array/String .at() 보충 */
+for(const P of [Array.prototype,String.prototype])if(!P.at)Object.defineProperty(P,'at',{value:function(i){i=Math.trunc(i)||0;if(i<0)i+=this.length;return i<0||i>=this.length?undefined:this[i]},writable:true,configurable:true});
 const TODAY = new Date(new Date(Date.now()+9*3600e3).toISOString().slice(0,10)+'T00:00:00+09:00');
 const $ = (s, r=document) => r.querySelector(s);
 const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -66,10 +68,21 @@ function ddayLabel(n){
   return d===0?'D-DAY':'D-'+d;
 }
 const ST_NAME={all:'전체',open:'진행중',soon:'마감임박',upcoming:'접수예정',closed:'마감',budget:'예산 소진 시까지'};
+// 공고 상세에서만: 전체 notices.json을 한 번 받아 첨부 파일 목록을 채운다
+let NFULL=null;
+async function loadNoticeFiles(){
+  if(NFULL===null){NFULL=fetch('notices.json',{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null)}
+  const j=await NFULL; if(!j||!Array.isArray(j.items)) return;
+  const m=new Map(j.items.map(x=>[x.pblancId,x.files||[]]));
+  let ch=false; for(const n of FEED.items){if(!n.files&&m.has(n.pblancId)){n.files=m.get(n.pblancId);ch=true}}
+  if(ch&&route().startsWith('notice-')) render();
+}
 async function loadFeed(){
   // 모든 자료를 동시에 받고, 작은 파일이 오면 먼저 그린 뒤 큰 공고 파일(notices)이 오면 다시 그린다
   const get=f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
-  const pN=get('notices.json'), pR=get('rates.json'), pI=get('insight.json'), pH=get('housing.json'), pD=get('deals.json');
+  // 공고 목록은 첨부 파일 목록을 뺀 가벼운 판(notices-lite)을 받는다. 홈에서는 화면이 뜬 뒤 2초 있다가 받는다 (휴대폰 회선을 첫 화면에 양보)
+  const getN=()=>get('notices-lite.json').then(j=>j||get('notices.json'));
+  const pN=route()==='home'?new Promise(r=>setTimeout(()=>r(getN()),2000)):getN(), pR=get('rates.json'), pI=get('insight.json'), pH=get('housing.json'), pD=get('deals.json');
   const [rj,ij,hj,dj]=await Promise.all([pR,pI,pH,pD]);
   if(rj&&rj.series&&rj.series.length) RATES=rj;
   if(ij&&Array.isArray(ij.items)) INS={...ij,items:ij.items.filter(i=>!i.hide),loaded:true};
@@ -430,7 +443,7 @@ function viewNotice(id){
     <div class="dsec"><h2>지원 대상</h2><p>${esc(n.trgetNm)} · 지원 가능 지역 ${esc(n.region)}</p></div>
     <div class="dsec"><h2>신청 방법</h2><p>${esc(n.reqstMthPapersCn||'공고 원문의 신청 방법을 확인하세요.')}</p>${n.applyUrl?`<p style="margin-top:10px"><a class="btn primary" href="${esc(n.applyUrl)}" target="_blank" rel="noopener">온라인 신청 페이지</a></p>`:''}</div>
     ${n.refrncNm?`<div class="dsec"><h2>문의처</h2><p>${esc(n.refrncNm)}</p></div>`:''}
-    <div class="dsec"><h2>공고문 · 첨부 파일</h2>${(n.files&&n.files.length)?n.files.map(f=>{const nm=typeof f==='string'?f:f.name, u=typeof f==='string'?null:f.url;return `<div class="file"><span class="ext">${esc(nm.split('.').pop().toUpperCase())}</span><span>${esc(nm)}</span>${u?`<a class="btn" style="margin-left:auto;padding:5px 10px" href="${esc(u)}" target="_blank" rel="noopener">내려받기</a>`:''}</div>`}).join(''):'<p class="note" style="font-size:14px">첨부 파일은 기업마당 원문에서 내려받을 수 있습니다.</p>'}
+    <div class="dsec"><h2>공고문 · 첨부 파일</h2>${(!n.files&&n.nf>0&&(AFTER.push(loadNoticeFiles),1))?'<p class="note">첨부 파일 목록을 불러오는 중…</p>':(n.files&&n.files.length)?n.files.map(f=>{const nm=typeof f==='string'?f:f.name, u=typeof f==='string'?null:f.url;return `<div class="file"><span class="ext">${esc(nm.split('.').pop().toUpperCase())}</span><span>${esc(nm)}</span>${u?`<a class="btn" style="margin-left:auto;padding:5px 10px" href="${esc(u)}" target="_blank" rel="noopener">내려받기</a>`:''}</div>`}).join(''):'<p class="note" style="font-size:14px">첨부 파일은 기업마당 원문에서 내려받을 수 있습니다.</p>'}
       <p style="margin-top:12px"><a class="btn" href="${url}" target="_blank" rel="noopener">${svg('link').replace('<svg','<svg style="width:16px;height:16px;stroke:currentColor;fill:none;stroke-width:1.8"')}기업마당 원문 보기</a></p></div>
   </div>
   <aside class="side">
