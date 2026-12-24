@@ -11,7 +11,7 @@ const courtX=it=>({...(it.plan?{_noAI:1}:{}),prpt:'법원경매',method:'매각'
 /* 홈 화면용 법원경매 추천 후보(court-home.json, 수십 건): 전체 목록을 받기 전에도 홈 카드와 상세가 바로 뜨게 */
 let COURTH=[], COURTHM={};
 function mergeCourtH(){if(COURT.loaded||!COURTH.length)return;const have=new Set(AUC.items.map(i=>i.id));AUC.items=AUC.items.concat(COURTH.filter(i=>!have.has(i.id)))}
-async function loadCourtHome(){try{const r=await fetch('court-home.json',{cache:'no-cache'});if(r.ok){const j=await r.json();COURTH=(j.items||[]).map(courtX);COURTHM={open:j.open||0,cheap:j.cheap||0};mergeCourtH();softRender()}}catch(e){}}
+async function loadCourtHome(){try{const r=await fetch('court-home.json',{cache:'no-cache'});if(r.ok){const j=await r.json();COURTH=(j.items||[]).map(courtX);COURTHM={open:j.open||0,cheap:j.cheap||0};mergeCourtH();softRender();return}}catch(e){}COURTHM={failed:true};softRender()}
 /* 화면용 가벼운 목록(court-lite.json·auc-lite.json): 항목 이름은 fields에 한 번만, 각 줄은 [시세비교, 값…] */
 function liteRows(j){const F=j.fields||[],C=j.cfields||[];return (j.rows||[]).map(r=>{const o={};for(let i=1;i<r.length;i++)if(r[i]!==null)o[F[i-1]]=r[i];const c=r[0];if(Array.isArray(c)){const co={};for(let i=0;i<c.length;i++)if(c[i]!==null)co[C[i]]=c[i];o.compare=co}return o})}
 /* 법원경매 상세에서만 쓰는 값(담당계·전화·매각장소·구조·비교 기준)은 court-detail/00~47.json에서 물건을 열 때 받는다 */
@@ -36,8 +36,9 @@ function loadPlan(){if(PLAN.loaded)return Promise.resolve();return PLAN_P||(PLAN
 const planWanted=()=>AF.mode==='court';   // 법원경매 탭에서는 공고 전 예정 물건도 늘 함께 (2026-12 결정)
 const COURT_CASE_URL='https://www.courtauction.go.kr/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ159M00.xml&pgjId=159M00';
 async function loadAuctions(){
-  try{let [r]=await Promise.all([fetch('auc-lite.json',{cache:'no-cache'}).catch(()=>null),loadMkt()]);if(!r?.ok)r=await fetch('auctions.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j.lite&&Array.isArray(j.rows))j.items=liteRows(j);if(Array.isArray(j.items)){const keepC=(AUC.items||[]).filter(i=>i.src==='court');AUC={...j,loaded:true};AUC.items=AUC.items.concat(keepC)}}}catch(e){}
-  AUC.loaded=true; mergeCourtH(); softRender();
+  let ok=false;
+  try{let [r]=await Promise.all([fetch('auc-lite.json',{cache:'no-cache'}).catch(()=>null),loadMkt()]);if(!r?.ok)r=await fetch('auctions.json',{cache:'no-cache'});if(r.ok){const j=await r.json();if(j.lite&&Array.isArray(j.rows))j.items=liteRows(j);if(Array.isArray(j.items)){const keepC=(AUC.items||[]).filter(i=>i.src==='court');AUC={...j,loaded:true};AUC.items=AUC.items.concat(keepC);ok=true}}}catch(e){}
+  AUC.failed=!ok; AUC.loaded=true; mergeCourtH(); softRender();
 }
 function onbidUrl(it){
   if(it.url) return safeUrl(it.url);

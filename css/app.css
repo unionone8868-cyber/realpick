@@ -1357,3 +1357,10 @@ html.app-ui .plan-note{padding:0 20px}
 .ta .note{margin-left:8px}
 .ticket-adm{border-bottom:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
 .ticket-adm textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit}
+
+/* 불러오는 중 자리 표시 */
+.ld-skel,.ld-blank{display:inline-block;height:.9em;border-radius:6px;vertical-align:-.05em}
+.ld-blank{visibility:hidden}
+.hm-n .ld-skel{height:.8em;opacity:.35}
+.hs-blue .ld-skel{background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(255,255,255,.38),rgba(255,255,255,.18));background-size:200% 100%}
+.hm-retry{border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:2px 10px;font:inherit;font-weight:700;cursor:pointer;margin-left:6px}

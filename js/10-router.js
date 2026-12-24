@@ -20,6 +20,17 @@ function paintAppTop(r){
   document.getElementById('appBack')?.addEventListener('click',()=>{history.length>1?history.back():(location.hash='#home')});
   document.querySelectorAll('.apptab [data-tab]').forEach(a=>{const t=a.dataset.tab;const on=t==='home'?home:t==='auctions'?/^(auctions|auc-|market|calc|analyze)/.test(r):t==='listings'?/^(listings|l-|h-)/.test(r):t==='my'?/^(my|login|signup|join|agent|admin)/.test(r):false;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
 }
+/* 불러오는 중 표시 규칙(실장님 기준): 0.15초 안에 오면 아무것도 안 띄움 → 넘으면 스켈레톤, 한 번 띄우면 최소 0.3초 유지 → 5초 넘게 안 오면 '다시 시도' */
+const LDS={};
+function ldPhase(key,ready){
+  const now=performance.now();let s=LDS[key];
+  if(!s){if(ready)return 'ready';s=LDS[key]={t0:now,skelAt:0,done:false};setTimeout(softRender,160);setTimeout(softRender,5020)}
+  if(s.done)return 'ready';
+  if(ready){if(!s.skelAt){s.done=true;return 'ready'}const left=300-(now-s.skelAt);if(left<=0){s.done=true;return 'ready'}if(!s.hold){s.hold=1;setTimeout(softRender,left+10)}return 'skel'}
+  const el=now-s.t0;if(el>=5000)return 'retry';if(el>=150){if(!s.skelAt)s.skelAt=now;return 'skel'}return 'blank';
+}
+const LD_RETRY={home:()=>{if(AUC.failed){AUC.failed=false;AUC.loaded=false;loadAuctions()}if(COURTHM.failed){COURTHM={};loadCourtHome()}}};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-ldretry]');if(!b)return;const k=b.dataset.ldretry;delete LDS[k];LD_RETRY[k]?.();render()});
 function viewAppHome(){
   const live=AUC.items.filter(i=>aucDday(i)[1]!=='closed');
   const bkey=i=>String(i.title||'').replace(/\s*(제?\s*[\dA-Z]+층|제?\s*[\dA-Z-]+호|외\s*\d+[건필]).*$/,'').trim();
@@ -33,6 +44,9 @@ function viewAppHome(){
   const soon=live.filter(i=>{const t=Date.parse((i.bidEnd||'').replace(' ','T')+':00+09:00');return t>now&&t-now<3*864e5}).sort((a,b)=>(a.bidEnd||'').localeCompare(b.bidEnd||''));
   const today=live.filter(i=>(i.bidStart||'').slice(0,10)===new Date(now+9*3600e3).toISOString().slice(0,10)).length;
   const mk=(()=>{try{if(!MKT.data)return null;let s=mktSel();if(!(s&&s.last3.rn)){const o=MK.src;MK.src='onbid';s=mktSel();MK.src=o}return s&&s.last3.rn?s.last3.r/s.last3.rn:null}catch(e){return null}})();
+  // 공매 목록(auc-lite)과 법원경매 집계(court-home)가 다 와야 숫자가 맞다 → 그 전에는 숫자 대신 자리만 잡아 둔다
+  const ph=AUC.failed||COURTHM.failed?'retry':ldPhase('home',AUC.loaded&&COURTHM.open!=null);
+  const V=(v,w)=>ph==='ready'?v:ph==='retry'?'-':`<span class="${ph==='blank'?'ld-blank':'skel ld-skel'}" style="width:${w}" aria-hidden="true">&nbsp;</span>`;
   if(!MKT.loaded) loadMkt();
   const rate=RATES?.series?.[0]?.points?.slice(-1)[0]?.v??RATES?.series?.[0]?.last??null;
   const ins=(INS.items||[]).slice(0,3);
@@ -47,10 +61,10 @@ function viewAppHome(){
   return `<section class="hm">
     <div class="hs hs-top hs-blue">
       <p class="hm-hi">${nick?esc(nick)+'님, ':''}오늘 진행 중인 경매·공매</p>
-      <h1 class="hm-n num">${liveN.toLocaleString()}<small>건</small></h1>
-      ${today?`<p class="hm-new">오늘 새로 올라온 물건 ${today.toLocaleString()}건</p>`:''}
+      <h1 class="hm-n num">${V(liveN.toLocaleString(),'5.2em')}<small>건</small></h1>
+      ${ph==='retry'?`<p class="hm-new">물건 수를 불러오지 못했어요. <button type="button" class="hm-retry" data-ldretry="home">다시 시도</button></p>`:ph!=='ready'?`<p class="hm-new">${V('','11em')}</p>`:today?`<p class="hm-new">오늘 새로 올라온 물건 ${today.toLocaleString()}건</p>`:''}
       <form class="hm-search" id="appSearch">${svg('search')}<input name="q" placeholder="지역, 가격, 종류로 찾아보세요" autocomplete="off" enterkeyhint="search" aria-label="경공매 찾기"></form>
-      <dl class="hm-stat"><div><dt>평균 낙찰가율</dt><dd class="num">${mk!=null?mk.toFixed(1)+'%':'-'}</dd></div><div><dt>3일 안에 마감</dt><dd class="num">${soon.length.toLocaleString()}건</dd></div><a href="#rates"><dt>기준금리</dt><dd class="num">${rate!=null?rate+'%':'-'}</dd></a></dl>
+      <dl class="hm-stat"><div><dt>평균 낙찰가율</dt><dd class="num">${V(mk!=null?mk.toFixed(1)+'%':'-','3.5em')}</dd></div><div><dt>3일 안에 마감</dt><dd class="num">${V(soon.length.toLocaleString()+'건','3.5em')}</dd></div><a href="#rates"><dt>기준금리</dt><dd class="num">${rate!=null?rate+'%':'-'}</dd></a></dl>
     </div>
     <div class="hs"><nav class="hq-grid" aria-label="바로가기">${q('#listings','map','지도','#2f6bff')}${q('#auctions','gavel','경공매','#f2622e')}${q('#market','trend','시장 리포트','#12a150')}${q('#calc','coin','수익 계산','#e5a000')}${q('#ai','ai','AI 상담','#7a5cff')}${q('#community','chat','커뮤니티','#0aa5c2')}${q('#support','book','지원사업','#e0457b')}${q('#space','cube','스토어핏','#4b5cf0')}</nav></div>
     ${cheap.length?`<div class="hs"><div class="hh"><h2>시세보다 싸게 나온 ${cheapC.length?'경매':'물건'}</h2><a href="#auctions"${cheapC.length?' data-gomode="court"':''}>전체보기</a></div>
@@ -338,7 +352,7 @@ document.addEventListener('click',e=>{ if(e.target.closest('#drawer a[href^="#"]
 {const fw=document.querySelector('footer .wrap'); if(fw) fw.innerHTML=footerInfo();}
 render(); loadFeed();
 /* 공매 목록(auc-lite)은: 홈이면 화면이 뜬 뒤에, 경공매(법원경매 탭 기본)·법원경매 물건이면 법원경매 목록을 먼저 받은 뒤에 받는다 (휴대폰 회선을 나눠 쓰지 않게) */
-{const r0=route();if(r0==='home')setTimeout(loadAuctions,1800);else if(SRV&&((r0==='auctions'&&AF.mode==='court')||/^auc-C/.test(r0)))setTimeout(loadAuctions,2500);   // 서버 검색 방식: 법원경매 전체 파일은 받지 않음
+{const r0=route();if(r0==='home')setTimeout(loadAuctions,document.documentElement.classList.contains('app-ui')?500:1800);else if(SRV&&((r0==='auctions'&&AF.mode==='court')||/^auc-C/.test(r0)))setTimeout(loadAuctions,2500);   // 서버 검색 방식: 법원경매 전체 파일은 받지 않음
   else if((r0==='auctions'&&AF.mode==='court')||/^auc-C/.test(r0))loadCourt().finally(loadAuctions);else loadAuctions()}
 loadCourtHome(); loadCourtPix(); initAuth(); loadMarket();
 
