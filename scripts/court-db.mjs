@@ -22,8 +22,18 @@ const cmpOdd = (i) => !!(i.compare && !i.compare.skip && i.compare.apslVsEst != 
 const overApsl = (i) => !!(+i.apsl && +i.minp > +i.apsl * 1.05);
 const cheapOK = (i) => !!(i.compare && !i.compare.skip && !i.compare.bundle && !cmpOdd(i) && !overApsl(i));
 
+// 매각물건명세서 요약(court_blur가 읽어 둔 권리 표시: 기호·인수 가능 보증금·최선순위 설정일·명세서 작성일, 이름·원문 없음)
+//   명세서가 나온(작성일 있는) 물건만 d.rt = [기호들, 보증금(만 원), 최선순위 설정일, 명세서 작성일] 로 붙인다
+const PUB = "https://yyfpkwxqgmwqslsdbilf.supabase.co/storage/v1/object/public/court-photos/";
+let RIGHTS = {};
+export async function loadRights(log = console.log) {
+  const R = {};
+  for (let d = 0; d < 10; d++) { try { const r = await fetch(PUB + `rights-${d}.json?t=${Date.now()}`); if (r.ok) Object.assign(R, (await r.json()).ids || {}); } catch {} }
+  RIGHTS = R; const n = Object.values(R).filter((v) => v?.[4]).length; log(`court-db: 명세서 권리 표시 ${n}건 (읽은 물건 ${Object.keys(R).length}건)`); return R;
+}
 export function toRow(src, plan) {
   const it = { ...src }; for (const k of DETAIL) delete it[k];
+  { const r = RIGHTS[it.id]; if (r && r[4]) it.rt = [r[1] || "", r[2] ?? null, r[3] || null, r[4]]; }
   if (it.compare) { it.compare = { ...it.compare }; delete it.compare.samples; delete it.compare.basis; }
   if (plan) it.plan = 1;
   const org = [it.court, it.dept].filter(Boolean).join(" "), land = !!(it.land || it.cat === "land");
@@ -68,6 +78,7 @@ export async function syncCourtDb(log = console.log) {
   let p = await rd("court-plan-list.json");
   if (!p) { const l = await rd("court-plan-lite.json"); if (l?.rows) p = { updatedAt: l.updatedAt, items: l.rows.map((r) => { const o = {}; for (let i = 1; i < r.length; i++) if (r[i] !== null) o[l.fields[i - 1]] = r[i]; if (Array.isArray(r[0])) { const co = {}; r[0].forEach((v, i) => { if (v !== null) co[l.cfields[i]] = v; }); o.compare = co; } return o; }) }; }
   if (!c?.items?.length) { log("court-db: 목록 없음 → 건너뜀"); return; }
+  await loadRights(log);
   const have = new Set(c.items.map((i) => i.id));
   const rows = [...c.items.map((i) => toRow(i, false)), ...(p?.items || []).filter((i) => !have.has(i.id)).map((i) => toRow(i, true))];
   const sggs = {}, usages = {};

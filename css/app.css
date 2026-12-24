@@ -1364,3 +1364,5 @@ html.app-ui .plan-note{padding:0 20px}
 .hm-n .ld-skel{height:.8em;opacity:.35}
 .hs-blue .ld-skel{background:linear-gradient(90deg,rgba(255,255,255,.18),rgba(255,255,255,.38),rgba(255,255,255,.18));background-size:200% 100%}
 .hm-retry{border:1px solid currentColor;background:transparent;color:inherit;border-radius:999px;padding:2px 10px;font:inherit;font-weight:700;cursor:pointer;margin-left:6px}
+.rpt-score small .rpt-rk0{display:inline-block;margin:3px 0 0 6px;padding:1px 6px;border-radius:6px;background:#fff4d6;color:#8a5a00;opacity:1}
+[data-theme=dark] .rpt-score small .rpt-rk0{background:#3a2e10;color:#f3c969}

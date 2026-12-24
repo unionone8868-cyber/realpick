@@ -76,6 +76,27 @@ const cheapRank=(a,b)=>cheapRel(b)-cheapRel(a)||String(a.bidEnd||'').localeCompa
 const apslSane=i=>i.compare.apslVsEst==null||i.compare.apslVsEst>-25;   // 감정가가 추정 시세보다 25% 넘게 낮으면 추정이 빗나간 경우가 많다
 /* 공매 상세에서 이용자가 명세서를 보고 직접 체크한 권리 항목 (이 기기에만 저장) */
 const RCK_OPEN=new Set();
+/* 법원경매: 매각물건명세서 요약(d.rt = [기호들, 인수 가능 보증금(만 원), 최선순위 설정일, 명세서 작성일])으로 권리 위험을 정한다
+   명세서는 보통 매각기일 7일 전에 공개 → 그 전에는 'unknown'(권리 확인 전). 기호 뜻은 scripts/court_blur.py rights()와 같다 */
+const SPEC_HIGH={keep:'인수되는 권리(소멸되지 않는 등기·가처분)가 적혀 있어요',lien:'유치권 관련 내용이 있어요',sup:'법정지상권 관련 내용이 있어요',supx:'매각으로 설정되는 지상권이 적혀 있어요',nolandright:'대지권 미등기·대지권 없음 관련 내용이 있어요'};
+const SPEC_MID={tenant:'임차인 관련 내용이 있어요 — 대항력·보증금 인수 여부 확인',share:'지분 매각이에요 — 공유자 우선매수·명도 확인',viol:'위반건축물 관련 내용이 있어요',farm:'농지취득자격증명이 필요할 수 있어요',grave:'분묘 관련 내용이 있어요',sepreg:'토지 별도등기 관련 내용이 있어요',noroad:'맹지(도로 없는 땅) 관련 내용이 있어요',special:'특별매각조건이 있어요 (입찰보증금 할증 등)',resale:'재매각 사건이에요 (보증금 할증 여부 확인)'};
+const SPEC_CAU={extra:'제시외 건물(등기 안 된 건물)이 있어요'};
+function specRights(it){
+  const r=it.rt;
+  if(!r||!r[3]) return {level:'unknown',why:[],spec:false};
+  const f=String(r[0]||'').split(' ').filter(Boolean), why=[];
+  const d=String(r[3]), when=d.length===8?`${+d.slice(4,6)}. ${+d.slice(6)}.`:'';
+  if(r[1]) why.push(`매각물건명세서상 인수될 수 있는 임차인 보증금 약 ${(+r[1]).toLocaleString()}만 원`);
+  f.forEach(k=>{if(SPEC_HIGH[k])why.push(SPEC_HIGH[k])});
+  const high=!!r[1]||f.some(k=>SPEC_HIGH[k]);
+  f.forEach(k=>{if(SPEC_MID[k])why.push(SPEC_MID[k])});
+  const mid=f.some(k=>SPEC_MID[k]);
+  f.forEach(k=>{if(SPEC_CAU[k])why.push(SPEC_CAU[k])});
+  if(f.includes('bulk')) why.push('일괄매각 물건이에요 (여러 물건을 한 번에 매각)');
+  const level=high?'high':mid?'mid':f.some(k=>SPEC_CAU[k])?'caution':'low';
+  if(level==='low') why.unshift('매각물건명세서상 인수되는 권리·특이사항이 없어요');
+  return {level,why,spec:true,specDay:when};
+}
 const RCK={get(id){try{return (JSON.parse(localStorage.getItem('rp_rck')||'{}'))[id]||null}catch(e){return null}},
   set(id,v){try{const m=JSON.parse(localStorage.getItem('rp_rck')||'{}');if(v)m[id]={...v,t:Date.now()};else delete m[id];const ks=Object.keys(m);if(ks.length>300)ks.sort((a,b)=>m[a].t-m[b].t).slice(0,ks.length-300).forEach(k=>delete m[k]);localStorage.setItem('rp_rck',JSON.stringify(m))}catch(e){}}};
 document.addEventListener('change',e=>{const t=e.target.closest('[data-rck]');if(!t)return;const id=t.dataset.rck,k=t.dataset.k;const cur=RCK.get(id)||{checked:false,rights:{}};
@@ -90,7 +111,7 @@ function aucAnalyze(it){
   const disc=est?(minp/est-1)*100:null;
   // 권리 위험
   const L=x?.detail?.lists||{}, S=x?.detail?.scalars||{};
-  const rights=it._rights||{level:it.src==='court'?'unknown':x?(x.detail?'low':'unknown'):'loading',why:[]};
+  const rights=it._rights||(it.src==='court'?specRights(it):{level:x?(x.detail?'low':'unknown'):'loading',why:[]});
   if(!it._rights&&x?.detail){
     const blob=JSON.stringify([L.rgstPrmrInfList,L.leasInfList,L.ocpyRelList,S.cltrEtcCont,S.icdlCdtnCont]||'');
     const hard=['가처분','가등기','유치권','법정지상권','예고등기','선순위','대항력','인수'].filter(k=>blob.includes(k));
@@ -148,7 +169,7 @@ function aucAnalyze(it){
   if(rights.level==='high'){score-=30;cons.push('권리 관계에 위험 신호가 있어요')}
   else if(rights.level==='mid'){if(!rights.court)score-=10;cons.push('권리·명도 확인이 필요해요')}
   else if(rights.level==='caution') score-=5; // 꼬리표(why)는 아래 '확인할 점'에 붙는다
-  else if(rights.level==='low') pros.push(it._rights?(it._rck?'내가 체크한 명세서 내용상 권리 문제가 적어요':'입력하신 명세서 내용상 권리 문제가 적어요'):'공고상 권리 문제가 적어 보여요');
+  else if(rights.level==='low') pros.push(it._rights?(it._rck?'내가 체크한 명세서 내용상 권리 문제가 적어요':'입력하신 명세서 내용상 권리 문제가 적어요'):rights.spec?'매각물건명세서상 인수되는 권리가 없어요':'공고상 권리 문제가 적어 보여요');
   else if(rights.level==='unknown'&&it._rights) score-=12;
   if(x?.building?.useAprDay){const y=+String(x.building.useAprDay).slice(0,4);if(y&&new Date().getFullYear()-y>=30){score-=5;cons.push(`사용승인 ${y}년 — 30년 넘은 건물`)}}
   // 등급에 쓰는 수익은 보수적으로: 참고 입찰가(시세의 78~88% 중간)에 낙찰받는다고 가정
@@ -307,19 +328,19 @@ function aucReportHtml0(it){
   const sim=a.sim;
   const ai=AUCAI[it.id];
   return `<div class="rpt">
-    <div class="rpt-head"><div><b>리얼픽 분석</b><span class="note">공고·실거래 데이터로 자동 계산한 참고 자료예요</span></div><span class="rpt-score g-${a.grade==='-'?'x':a.grade}"><i>${a.grade}</i><small>${GRADE_TXT[a.grade]}${a.basis==='apsl'?'<em class="rpt-basis">감정가 기준</em>':a.basis==='gsj'?'<em class="rpt-basis">공시지가 추정</em>':''}</small></span></div>
+    <div class="rpt-head"><div><b>리얼픽 분석</b><span class="note">공고·실거래 데이터로 자동 계산한 참고 자료예요</span></div><span class="rpt-score g-${a.grade==='-'?'x':a.grade}"><i>${a.grade}</i><small>${a.rights.level==='unknown'&&a.grade==='A'?'가격 조건 좋음':a.rights.level==='unknown'&&a.grade==='B'?'가격 조건 괜찮음':GRADE_TXT[a.grade]}${a.rights.level==='unknown'&&a.grade!=='-'?'<em class="rpt-basis rpt-rk0">권리 확인 전</em>':''}${a.basis==='apsl'?'<em class="rpt-basis">감정가 기준</em>':a.basis==='gsj'?'<em class="rpt-basis">공시지가 추정</em>':''}</small></span></div>
     ${(()=>{
       const noMk=!a.est, noRk=a.rights.level==='unknown';
       const t=[];
       if(!noMk) t.push(`<div><span>${it.compare?.src==='gsj'?'공시지가 기반 시세 추정':'주변 시세 추정'}</span><b class="num">${M(a.est)}</b><em>${a.disc!=null?`최저가 ${pctTxt(a.disc)}`:''}</em></div>`);
-      t.push(noRk&&a.rights.level!=='loading'?'':`<div><span>권리 위험</span><b class="rk-${rc}">${rk}</b><em>${esc(a.rights.why[0]||'')}</em></div>`);
+      t.push(noRk&&a.rights.level!=='loading'?'':`<div><span>권리 위험${a.rights.spec?` <small>매각물건명세서${a.rights.specDay?' '+a.rights.specDay+' 작성':''} 요약 기준</small>`:''}</span><b class="rk-${rc}">${rk}</b><em>${esc(a.rights.why[0]||'')}</em></div>`);
       if(a.fair&&a.fair.tight) t.push(`<div class="hl hl-warn"><span>시세 기반 참고 입찰가</span><b class="num">이번 회차는 유찰 후 검토</b><em>시세 기준 적정가는 <b>${M(a.fair.rawLo).replace('원','')}~${M(a.fair.rawHi)}</b>인데 최저가(${M(it.minp)})가 이보다 높아요</em><em>유찰되면 다음 최저가 약 <b>${M(a.fair.next)}</b> (보통 ${a.fair.stepPct}% 하락${a.fair.court?', 법원에 따라 30%':''})${a.fair.rounds>1?` · 적정가 범위까지 유찰 약 ${a.fair.rounds}회`:''}</em></div>`);
       else if(a.fair) t.push(`<div class="hl"><span>시세 기반 참고 입찰가</span><b class="num">${a.fair.lo===a.fair.hi?M(a.fair.lo):`${M(a.fair.lo).replace('원','')}~${M(a.fair.hi)}`}</b><em>시세의 78~88% 구간</em></div>`);
       if(sim) t.push(`<div><span>예상 순수익 <small>2년 보유 후 시세에 매도</small></span><b class="num ${sim.profit<0?'rk-hot':''}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)} · ${M(sim.assume_.bid)}에 낙찰 가정</em><em class="sim-alt">비슷한 물건 평균가(${M(sim.assume_.avgBid)})에 낙찰되면 ${M(sim.assume_.avgProfit)} (${pctTxt(sim.assume_.avgRoi)})</em><em class="sim-alt">최저가(${M(it.minp)})에 낙찰되면 ${M(sim.assume_.minProfit)} (${pctTxt(sim.assume_.minRoi)})</em><em class="sim-why">평균가는 ${esc(sim.assume_.basis)} 낙찰 결과로 최저가의 ${Math.round(sim.assume_.ratio)}%예요</em></div>`);
       const tiles=t.filter(Boolean);
       const miss=[];
       if(noMk) miss.push(`주변에 비교할 실거래가 부족해 <b>시세·참고 입찰가·예상 수익</b>은 계산하지 않았어요.${it.compare?.skip?' ('+esc(it.compare.skip)+')':''} ${a.basis==='apsl'?`그래서 등급은 <b>감정가(${it.apslAdj?`지금 가격 환산 ${M(it.apslAdj)}`:M(it.apsl)}) 대비 최저가</b>와 유찰·권리만으로 매겼어요. 실제 시세와 다를 수 있어 최고 B등급까지만 줘요.`:'감정가와 최저입찰가를 기준으로 판단해 주세요.'}`);
-      if(noRk) miss.push('온비드 공고에 권리 관계 정보가 없어 <b>권리 위험</b>을 판단하지 못했어요. 입찰 전에 등기부등본과 공매재산명세서를 꼭 확인하세요.');
+      if(noRk) miss.push(it.src==='court'?'등급은 <b>가격·시세·유찰 기준</b>이에요. 매각물건명세서가 아직 공개 전이라(보통 매각기일 7일 전 공개) <b>권리 관계는 반영 전</b>이에요. 명세서가 나오면 자동으로 반영돼요.':'등급은 <b>가격·시세·유찰 기준</b>이에요. 온비드 공고에 권리 관계 정보가 없어 <b>권리 관계는 반영 전</b>이에요. 입찰 전에 등기부등본과 공매재산명세서를 꼭 확인하세요.');
       const rkc=String(it.id).startsWith('ana-')||it._rights&&!RCK.get(it.id)?null:(RCK.get(it.id)||{checked:false,rights:{}});
       const rckUI=rkc&&(noRk||rkc.checked)?`<details class="rck"${!rkc.checked||RCK_OPEN.has(String(it.id))?' open':''}><summary>${rkc.checked?`<b>내가 체크한 권리 결과를 등급에 반영했어요</b> · 고치기`:'<b>공매재산명세서를 보고 직접 체크하기</b> · 체크하면 권리 위험과 등급에 바로 반영돼요'}</summary>
         <p class="note">온비드 물건 상세의 <b>공매재산명세서·감정평가서</b>를 열어 해당하는 항목만 체크하세요. 체크 결과는 이 기기에만 저장돼요.</p>
@@ -328,7 +349,7 @@ function aucReportHtml0(it){
       return (tiles.length?`<div class="rpt-tiles${tiles.length<4?' few':''}">${tiles.join('')}</div>`:'')+(miss.length?`<div class="rpt-miss">${miss.map(m=>`<p>${m}</p>`).join('')}</div>`:'')+rckUI;
     })()}
     <div class="rpt-pc"><div class="pro"><h3>좋은 점</h3>${a.pros.length?`<ul>${a.pros.map(t=>`<li>${esc(t)}</li>`).join('')}</ul>`:'<p class="note">눈에 띄는 장점이 없어요</p>'}</div>
-      <div class="con"><h3>확인할 점</h3><ul>${[...a.cons,...a.rights.why.slice(a.rights.level==='low'?1:0)].filter((v,i,s)=>s.indexOf(v)===i).map(t=>`<li>${esc(t)}</li>`).join('')||'<li>특별히 걸리는 점이 없어요</li>'}</ul></div></div>
+      <div class="con"><h3>확인할 점</h3><ul>${[...a.cons,...a.rights.why.slice(a.rights.level==='low'?1:0),...(a.rights.level==='unknown'?[it.src==='court'?'권리 관계(임차인·인수할 권리)는 아직 확인 전이에요 — 매각물건명세서가 나오면 꼭 확인하세요':'권리 관계(임차인·인수할 권리)는 아직 확인 전이에요 — 등기부등본·공매재산명세서를 꼭 확인하세요']:[])].filter((v,i,s)=>s.indexOf(v)===i).map(t=>`<li>${esc(t)}</li>`).join('')||`<li>${a.rights.spec?'명세서 요약상 특별히 걸리는 점이 없어요 — 점유 상태는 현장에서 확인하세요':'특별히 걸리는 점이 없어요'}</li>`}</ul></div></div>
     ${it._noAI?'':`<div class="rpt-ai">${ai?.data?aiOpinionHtml(ai.data,it.id):ai?.live?aiOpinionHtml(ai.live,null,true):`<div class="rpt-ai-cta"><div><b>AI 의견 보기</b><span class="note">위 자료와 온비드 공고를 AI가 읽고 장단점과 입찰 전 확인할 것을 정리해요 (${CREDIT.cfg?.enforce?`회원 · ${(+CREDIT.cfg.ai_cost||0).toLocaleString()}크레딧, 같은 물건은 다시 볼 때 차감 없음`:'회원 · 하루 사용 횟수에서 1회 차감'})</span></div><button type="button" class="btn" data-aucai="${esc(it.id)}" ${ai?.loading?'disabled':''}>${ai?.loading?'분석 중…':CREDIT.cfg?.enforce?`AI 의견 받기 · ${(+CREDIT.cfg.ai_cost||0).toLocaleString()}크레딧`:'AI 의견 받기'}</button></div>${ai?.stale?`<p class="note" style="margin-top:8px">최저가가 바뀌어 이전 AI 의견은 숨겼어요. 새 가격으로 다시 받아 보세요.</p>`:''}${ai?.error?`<p class="note" style="color:var(--hot);margin-top:8px">${esc(ai.error)}${ai.credit?` <a href="#my" data-gocredit>크레딧 충전하기</a>`:''}</p>`:''}`}</div>`}
     <div class="rpt-foot"><a class="btn primary" href="#calc" data-calcfrom="${esc(it.id)}">수익률 직접 계산해 보기 →</a><span class="note">등급과 입찰가는 참고용 계산이에요. 투자 권유가 아니며, 입찰 전 공고문·감정평가서·현장을 꼭 확인하세요.</span></div>
   </div>`;
