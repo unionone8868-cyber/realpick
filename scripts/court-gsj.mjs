@@ -61,7 +61,7 @@ export async function courtLandPrices(kakaoKey, { readJson, writeJson, log = con
         if (!r.ok || j.error) { err = `${r.status} ${j.error || ""} ${j.detail || ""}`.trim(); Object.assign(prices, j.prices || {}); break; }
         Object.assign(prices, j.prices || {}); calls += j.calls || 0; fetched += j.fetched || 0; left = j.left || 0;
         if (j.firstErr) err = j.firstErr;
-        if (!j.left || !budget || !j.fetched || j.errors >= 5) break;
+        if (!j.left || !budget || !j.fetched || j.errors >= 15) break;
       }
       if (err && /nokey|auth|KEY|LIMIT/i.test(err) || calls >= VW_MAX) break;
     }
