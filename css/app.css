@@ -1337,3 +1337,23 @@ html.app-ui .plan-note{padding:0 20px}
 .rpt-tiles .hl.hl-warn>b{color:#d4541b}
 .rpt-tiles .hl.hl-warn em b{color:#2a3147;font-size:inherit;font-weight:700}
 .rpt-tiles .hl.hl-warn em{display:block;margin-top:3px}
+/* 고객센터 */
+.help .help-g{font-size:17px;font-weight:800;margin:22px 0 4px}
+.help-more{display:flex;gap:10px 14px;align-items:center;flex-wrap:wrap;margin-top:22px}
+.help-more .note{flex:1;min-width:220px}
+.help-list{list-style:none;margin:0;padding:0}
+.help-list li a{display:flex;gap:10px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);color:inherit;text-decoration:none}
+.help-list li:last-child a{border-bottom:0}
+.help-list b{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.help-co{margin-top:22px}
+.ticket{border-bottom:1px solid var(--line);padding:10px 2px}
+.ticket:last-child{border-bottom:0}
+.ticket summary{display:flex;gap:8px;align-items:center;flex-wrap:wrap;cursor:pointer;list-style:none}
+.ticket summary::-webkit-details-marker{display:none}
+.ticket summary b{flex:1;min-width:140px}
+.tq{white-space:pre-wrap;margin:10px 0;font-size:14px}
+.ta{background:var(--sunk);border-radius:10px;padding:10px 12px}
+.ta p{white-space:pre-wrap;margin:6px 0 0;font-size:14px}
+.ta .note{margin-left:8px}
+.ticket-adm{border-bottom:1px solid var(--line);padding:12px 0;display:grid;gap:8px}
+.ticket-adm textarea{width:100%;font:inherit;padding:8px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:inherit}

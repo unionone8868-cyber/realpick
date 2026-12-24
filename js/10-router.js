@@ -65,7 +65,7 @@ function appMenuHtml(){
     <button type="button" class="am-row" id="appTheme"><span>${svg(dark?'sun':'moon')}</span>${dark?'밝은 화면으로 보기':'어두운 화면으로 보기'}</button>
     <a class="am-row" href="#terms"><span>${svg('book')}</span>이용약관</a>
     <a class="am-row" href="#privacy"><span>${svg('book')}</span>개인정보처리방침</a>
-    <a class="am-row" href="mailto:${esc(COMPANY.email)}"><span>${svg('chat')}</span>문의하기 <small>${esc(COMPANY.email)}</small></a>
+    <a class="am-row" href="#help"><span>${svg('chat')}</span>고객센터 <small>공지 · 자주 묻는 질문 · 1:1 문의</small></a>
     <div class="am-co"><b>${esc(COMPANY.name)}</b> · 대표 ${esc(COMPANY.ceo)}<br>사업자등록번호 ${esc(COMPANY.bizNo)}<br>${esc(COMPANY.address)}<br><span>공매·실거래·공고 정보는 공공기관 공개 자료이고, 시세 추정과 AI 답변은 참고용입니다.</span></div>
     <p class="am-ver">리얼픽 앱 · 웹 버전 ${esc(LEGAL_DATE)}</p></section>`;
 }
@@ -108,6 +108,7 @@ function render(){
   else if(r==='market'){html=viewMarket();nav='auctions'}
   else if(r==='analyze'||r.startsWith('analyze?')){html=viewAnalyze();nav='auctions'}
   else if(r==='space'||r.startsWith('space?')){html=viewSpace();nav='space'}
+  else if(r==='help'||r.startsWith('help-')){html=viewHelp(r.slice(5));nav=''}
   else if(r==='support'){html=viewSupport();nav='insight'}
   else if(r.startsWith('notice-')){html=viewNotice(r.slice(7));nav='insight'}
   else {html=APP_UI?viewAppHome():viewHome();nav='home'}

@@ -556,13 +556,14 @@ function viewAdmin(){
   if(!isAdmin()) return '<div class="empty">관리자만 볼 수 있어요.</div>';
   AFTER.push(loadAdmin);
   return `<h1 style="font-size:26px;font-weight:800;margin-bottom:14px">관리자</h1>
-  <nav class="subnav">${[['agents','중개사 심사'],['members','회원'],['reports','허위매물 신고'],['hidden','비공개 매물'],['community','커뮤니티 신고']].map(([k,t])=>`<a href="#admin" data-atab="${k}" ${ADMIN_TAB===k?'aria-current="page"':''}>${t}</a>`).join('')}</nav>
+  <nav class="subnav">${[['agents','중개사 심사'],['members','회원'],['reports','허위매물 신고'],['hidden','비공개 매물'],['community','커뮤니티 신고'],['tickets','1:1 문의']].map(([k,t])=>`<a href="#admin" data-atab="${k}" ${ADMIN_TAB===k?'aria-current="page"':''}>${t}</a>`).join('')}</nav>
   <div class="panel" id="adminBox"><div class="note">불러오는 중입니다.</div></div>`;
 }
 async function loadAdmin(){
   const box=$('#adminBox'); if(!box) return;
   if(ADMIN_TAB==='members'){ await loadAdminMembers(box); return; }
   if(ADMIN_TAB==='community'){ await loadAdminCommunity(box); return; }
+  if(ADMIN_TAB==='tickets'){ await loadAdminTickets(box); return; }
   if(ADMIN_TAB==='agents'){
     const {data,error}=await sb.rpc('admin_agents'); if(error){box.innerHTML=esc(errMsg(error));return}
     const order={pending:0,rejected:1,approved:2,suspended:3};

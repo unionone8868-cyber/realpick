@@ -108,7 +108,7 @@ function viewPrivacy(){return legalPage('개인정보처리방침',`
   <h2>10. 방침 변경</h2><p>이 방침을 바꿀 때는 시행 7일 전부터 서비스 화면에 알립니다.</p>`)}
 function footerInfo(){
   const c=COMPANY, parts=[['상호',c.name],['대표',c.ceo],['사업자등록번호',c.bizNo],['통신판매업 신고',c.mailOrderNo],['주소',c.address],['이메일',c.email],['전화',c.phone]].filter(([,v])=>v);
-  return `<nav><a href="#space">스토어핏 (3D 배치)</a><a href="#analyze">경매 물건 분석기</a><a href="#market">경공매 시장 리포트</a><a href="#calc">수익률 계산기</a><a href="#terms">이용약관</a><a href="#privacy"><b>개인정보처리방침</b></a><a href="#insight">전문가 인사이트</a><a href="#support">정부지원금</a><a href="#auctions">경매·공매</a></nav>
+  return `<nav><a href="#space">스토어핏 (3D 배치)</a><a href="#analyze">경매 물건 분석기</a><a href="#market">경공매 시장 리포트</a><a href="#calc">수익률 계산기</a><a href="#help"><b>고객센터</b></a><a href="#terms">이용약관</a><a href="#privacy"><b>개인정보처리방침</b></a><a href="#insight">전문가 인사이트</a><a href="#support">정부지원금</a><a href="#auctions">경매·공매</a></nav>
     ${parts.length?`<div class="bizinfo">${parts.map(([k,v])=>`<span>${k} ${esc(v)}</span>`).join('')}</div>`:''}
     <div>리얼픽은 매물 검색, 경매·공매와 실거래가 비교, 지원사업 공고, 금리 정보를 한곳에서 제공합니다. 매물은 등록 심사를 거친 개업공인중개사가 올리며, 정책 해설은 정책브리핑(공공누리 제1유형) 자료를 AI가 요약한 참고용입니다. 공매·실거래·공고 정보는 공공기관 공개 자료이고, 시세 추정과 AI 답변은 참고용입니다.</div>`;
 }
@@ -165,3 +165,94 @@ document.addEventListener('submit',async e=>{
     return}
 },true);
 
+
+/* ===== 고객센터 (2026-12-24): 공지사항 · 자주 묻는 질문 · 1:1 문의 =====
+   공지는 커뮤니티의 '공지' 글을 그대로 보여 준다 (관리자가 커뮤니티에서 작성)
+   1:1 문의는 support_tickets 표 (회원은 자기 문의만 보고, 답변은 관리자 화면 '1:1 문의' 탭에서 admin_answer_ticket) */
+const HELP_CATS=['결제·크레딧','계정','물건 정보','스토어핏','오류 신고','제휴·광고','기타'];
+const HELP={notices:null,mine:null,err:null};
+const HELP_FAQ=[
+ ['서비스 이용',[
+  ['리얼픽은 무료인가요?','물건 검색, 지도, 예상 낙찰가, 참고 입찰가, 시장 리포트, 커뮤니티는 무료로 쓸 수 있어요. AI 분석과 스토어핏 AI 배치 같은 일부 기능은 유료(크레딧)로 바뀔 예정이며, 바뀌기 전에 공지사항으로 먼저 알려 드려요.'],
+  ['물건 정보는 어디서 가져오나요?','대법원 법원경매정보, 온비드 공매, 국토교통부 실거래가 등 공공기관이 공개한 자료를 매일 새벽에 모아 정리해요. 입찰 전에는 반드시 법원의 매각물건명세서와 공고문 원문을 확인해 주세요.'],
+  ['예상 낙찰가는 어떻게 계산하나요?','최근 법원경매에서 실제로 낙찰된 결과를 지역·물건 종류·유찰 횟수별로 모아, 최저가 대비 낙찰 비율로 계산해요. 아파트는 면적대도 함께 반영해요. 같은 조건의 과거 결과를 바탕으로 한 참고값이라 실제 낙찰가와 다를 수 있어요.'],
+  ['AI 분석 결과만 믿고 입찰해도 되나요?','AI 분석은 공개 자료를 정리한 참고 의견이며 법적 효력이 없어요. 권리관계, 점유자, 현장 상태는 서류와 현장 확인이 꼭 필요하고, 복잡한 물건은 전문가 상담을 함께 받아 주세요.'],
+  ['사진 일부가 가려져 있어요.','개인정보 보호를 위해 법원 사진 속 사람 얼굴, 차량 번호판, 문서 글씨 등을 자동으로 가려서 보여 드려요.']]],
+ ['크레딧·결제',[
+  ['크레딧은 무엇인가요?','AI 분석, 스토어핏 AI 배치에 쓰는 충전식 포인트예요. 리얼픽과 스토어핏에서 같은 크레딧을 써요. 금액과 충전 상품은 유료 서비스를 시작할 때 공지해 드려요.'],
+  ['AI가 답을 못 했는데 크레딧이 빠졌어요.','AI가 답을 끝까지 만들지 못하면 쓴 크레딧은 자동으로 돌려 드려요. 돌아오지 않았다면 1:1 문의로 알려 주세요.'],
+  ['환불은 어떻게 하나요?','유료 크레딧은 결제 후 7일 안에 쓰지 않았다면 전액 환불돼요. 7일이 지나면 남은 유료 크레딧에서 10%를 뺀 금액을 환불해 드리고, 이벤트로 받은 무료 크레딧은 환불되지 않아요. 자세한 기준은 이용약관을 따라요.']]],
+ ['스토어핏',[
+  ['스토어핏은 무엇인가요?','낙찰받거나 계약할 상가·집에 매장과 가구를 어떻게 놓을지 3D로 미리 그려 보는 도구예요. 리얼픽 계정 그대로 쓸 수 있어요.'],
+  ['도면이 없어도 쓸 수 있나요?','네. 방 크기를 직접 입력하거나, 도면·현장 사진을 올리면 AI가 치수와 방 구조를 읽어 배치 초안을 만들어 드려요. AI 결과는 초안이라 실제 치수와 꼭 맞춰 보세요.']]],
+ ['계정',[
+  ['비밀번호를 바꾸거나 탈퇴하려면?','마이페이지 > 계정 관리에서 비밀번호 변경과 회원 탈퇴를 할 수 있어요. 탈퇴하면 관심 목록과 내 정보가 바로 지워지고 되돌릴 수 없어요.'],
+  ['중개사 회원은 어떻게 가입하나요?','회원가입 후 마이페이지에서 중개사무소 정보를 등록하면, 등록증 확인을 거쳐 매물을 올릴 수 있어요.']]],
+];
+function viewHelp(tab){
+  tab=tab||'faq';
+  const tabs=[['faq','자주 묻는 질문'],['notice','공지사항'],['ask','1:1 문의']];
+  let body='';
+  if(tab==='faq') body=HELP_FAQ.map(([g,qs])=>`<h2 class="help-g">${esc(g)}</h2><div class="faq" style="margin-top:8px">${qs.map(([q,a])=>`<details><summary>${esc(q)}</summary><p>${esc(a)}</p></details>`).join('')}</div>`).join('')
+    +`<div class="panel help-more"><b>찾는 답이 없나요?</b><span class="note">1:1 문의를 남기면 영업일 기준 1~2일 안에 답변해 드려요.</span><a class="btn primary" href="#help-ask">1:1 문의하기</a></div>`;
+  if(tab==='notice'){AFTER.push(loadHelpNotices);body=`<div class="panel" id="helpNotices"><div class="note">불러오는 중입니다.</div></div>`}
+  if(tab==='ask'){
+    if(!sb) body=notConnected();
+    else if(!uid()) body=`<div class="panel help-more"><b>로그인이 필요해요</b><span class="note">문의 내용과 답변을 안전하게 주고받기 위해 회원만 1:1 문의를 쓸 수 있어요. 로그인 없이 문의하려면 <a href="mailto:${esc(COMPANY.email)}">${esc(COMPANY.email)}</a>로 메일을 보내 주세요.</span><a class="btn primary" href="#login">로그인</a></div>`;
+    else {AFTER.push(loadHelpMine);body=`<form id="helpForm" class="formcard wide fgrid" data-keep style="margin:0 0 16px">
+      <label class="fld"><span>문의 종류</span><select name="category" required>${HELP_CATS.map(c=>`<option>${esc(c)}</option>`).join('')}</select></label>
+      <label class="fld wide"><span>제목</span><input name="title" required minlength="2" maxlength="100" placeholder="예) 크레딧 충전 내역이 보이지 않아요"></label>
+      <label class="fld wide"><span>내용</span><textarea name="body" required minlength="5" maxlength="3000" rows="6" placeholder="문제가 생긴 화면, 물건 사건번호, 일시 등을 함께 적어 주시면 더 빨리 도와드릴 수 있어요. 주민등록번호·카드번호 같은 민감한 정보는 적지 마세요."></textarea></label>
+      <p class="formmsg wide" id="helpMsg" role="status"></p>
+      <div class="wide"><button class="btn primary" type="submit">문의 남기기</button></div></form>
+      <h2 class="help-g">내 문의</h2><div class="panel" id="helpMine"><div class="note">불러오는 중입니다.</div></div>`}
+  }
+  return `<section class="block help"><div class="sec-head"><div><div class="eyebrow">고객센터</div><h2>무엇을 도와드릴까요?</h2></div></div>
+    <nav class="subnav">${tabs.map(([k,t])=>`<a href="#help-${k}" ${tab===k?'aria-current="page"':''}>${t}</a>`).join('')}</nav>
+    ${body}
+    <p class="note help-co">${esc(COMPANY.name)} · 문의 메일 <a href="mailto:${esc(COMPANY.email)}">${esc(COMPANY.email)}</a>${COMPANY.phone?' · '+esc(COMPANY.phone):''} · 답변 시간 평일 10:00~18:00</p></section>`;
+}
+async function loadHelpNotices(){
+  const box=$('#helpNotices'); if(!box) return;
+  if(!sb){box.innerHTML=notConnected();return}
+  const {data,error}=await sb.from('posts').select('id,title,created_at').eq('status','active').eq('category','공지').order('created_at',{ascending:false}).limit(30);
+  if(!$('#helpNotices')) return;
+  if(error){box.innerHTML=`<div class="note">${esc(errMsg(error))}</div>`;return}
+  box.innerHTML=data.length?`<ul class="help-list">${data.map(p=>`<li><a href="#post-${p.id}"><span class="pinb">공지</span><b>${esc(p.title)}</b><span class="note">${kst(p.created_at).slice(0,10)}</span></a></li>`).join('')}</ul>`:'<div class="note">아직 공지사항이 없어요.</div>';
+}
+const TICKET_ST={open:['답변 대기','soon'],answered:['답변 완료','open'],closed:['종료','closed']};
+async function loadHelpMine(){
+  const box=$('#helpMine'); if(!box) return;
+  const {data,error}=await sb.from('support_tickets').select('id,category,title,body,status,answer,answered_at,created_at').order('created_at',{ascending:false}).limit(50);
+  if(!$('#helpMine')) return;
+  if(error){box.innerHTML=`<div class="note">${esc(errMsg(error))}</div>`;return}
+  box.innerHTML=data.length?data.map(t=>{const [lb,cl]=TICKET_ST[t.status]||TICKET_ST.open;return `<details class="ticket"><summary><span class="dday ${cl}">${lb}</span><b>${esc(t.title)}</b><span class="note">${esc(t.category)} · ${kst(t.created_at).slice(0,10)}</span></summary>
+    <p class="tq">${esc(t.body)}</p>${t.answer?`<div class="ta"><b>리얼픽 답변</b><span class="note">${t.answered_at?kst(t.answered_at):''}</span><p>${esc(t.answer)}</p></div>`:'<p class="note">답변을 준비하고 있어요.</p>'}</details>`}).join(''):'<div class="note">아직 남긴 문의가 없어요.</div>';
+}
+document.addEventListener('submit',async e=>{
+  if(e.target.id!=='helpForm') return; e.preventDefault();
+  const f=e.target, msg=$('#helpMsg'), btn=f.querySelector('[type=submit]');
+  const row={category:f.category.value,title:f.title.value.trim(),body:f.body.value.trim()};
+  if(row.title.length<2||row.body.length<5){msg.textContent='제목과 내용을 조금 더 적어 주세요.';return}
+  btn.disabled=true; msg.textContent='보내는 중…';
+  const {error}=await sb.from('support_tickets').insert(row);
+  btn.disabled=false;
+  if(error){msg.textContent=/하루 10건/.test(error.message||'')?'문의는 하루 10건까지 남길 수 있어요.':errMsg(error);return}
+  f.reset(); msg.textContent='문의를 남겼어요. 답변이 달리면 이 화면에서 확인할 수 있어요.'; toast('문의를 남겼어요'); loadHelpMine();
+});
+/* 관리자: 1:1 문의 답변 */
+async function loadAdminTickets(box){
+  const {data,error}=await sb.rpc('admin_tickets'); if(error){box.innerHTML=esc(errMsg(error));return}
+  box.innerHTML=data.length?data.map(t=>{const [lb,cl]=TICKET_ST[t.status]||TICKET_ST.open;return `<div class="ticket-adm">
+    <div><span class="dday ${cl}">${lb}</span> <b>${esc(t.title)}</b> <span class="note">${esc(t.category)} · ${kst(t.created_at)} · ${esc(t.nickname||'')} ${esc(t.email||'')}</span></div>
+    <p class="tq">${esc(t.body)}</p>
+    <textarea id="ans-${t.id}" rows="3" maxlength="5000" placeholder="답변 (회원에게 보여요)">${esc(t.answer||'')}</textarea>
+    <div class="acts"><button class="btn sm primary" type="button" data-tans="${t.id}" data-tst="answered">답변 저장</button><button class="btn sm" type="button" data-tans="${t.id}" data-tst="closed">종료</button></div></div>`}).join(''):'<div class="note">문의가 없어요.</div>';
+}
+document.addEventListener('click',async e=>{
+  const b=e.target.closest('[data-tans]'); if(!b) return;
+  const id=b.dataset.tans, ans=$('#ans-'+id)?.value||'';
+  if(b.dataset.tst==='answered'&&!ans.trim()){toast('답변을 적어 주세요');return}
+  b.disabled=true; const {error}=await sb.rpc('admin_answer_ticket',{p_id:id,p_answer:ans,p_status:b.dataset.tst}); b.disabled=false;
+  if(error){toast(errMsg(error));return} toast('저장했어요'); const box=$('#adminBox'); if(box) loadAdminTickets(box);
+});
