@@ -87,6 +87,7 @@ for (const cort of CORTS) {
     const d = r.j?.data; if (d && d.ipcheck === false || /차단/.test(r.j?.message || '')) { blocked = true; console.log('차단 신호 → 멈춤'); break }
     if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); break }
     total = num(d.dma_pageInfo?.totalCnt); const rows = d.dlt_srchResult || [];
+    if (DIAG && pg === 1 && !DG.keysShown) { DG.keysShown = 1; const r0 = rows[0] || {}; console.log('[점검] 칸 이름·값', JSON.stringify(Object.fromEntries(Object.entries(r0).filter(([k, v]) => /cd|lotno|bun|ji|dong|rd|addr|pnu|sigu|sido/i.test(k)).map(([k, v]) => [k, String(v).slice(0, 40)])))) }
     for (const row of rows) { const m = map(row); if (DIAG) { rawN.n++; DG.raw++; const pd = seen.get(m.id);
         if (pd != null) { if (pd === m.saleDate) DG.sameDate++; else DG.diffDate++;
           const d = rawN.n - firstPos.get(m.id); DG.dist[d === 1 ? 'adj' : d < SIZE ? 'page' : 'far']++;
