@@ -1374,3 +1374,6 @@ html.app-ui .plan-note{padding:0 20px}
 .ana-sug-pick:hover b{color:var(--accent)}
 .ana-sug-pick small{flex-basis:100%}
 .ana-sug-note{margin:4px 0 12px}
+.co-why{margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--ink)}
+.co-why li{margin:2px 0}
+.co-cmp .co-best{font-size:10.5px;padding:0 5px;border-radius:5px;background:#e9f8ef;color:#0b7a3b;font-weight:700;margin-left:2px}

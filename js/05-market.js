@@ -98,53 +98,73 @@ function viewCalc(){
       <label class="cf"><span>종류</span><div class="cin"><select name="type">${[['house','아파트·주택'],['biz','오피스텔·상가·업무'],['land','토지']].map(([v,t])=>`<option value="${v}" ${c.type===v?'selected':''}>${t}</option>`).join('')}</select></div></label>
       ${cin('area','전용면적','㎡')}${cin('appr','감정가')}${cin('minp','최저가')}
     </fieldset>
-    <fieldset><legend>2. 입찰과 대출</legend>
+    <fieldset><legend>2. 명의와 보유 현황 <span class="note" style="font-weight:500">세금이 크게 달라져요</span></legend>
+      <div class="seg3" style="grid-column:1/-1">${Object.entries(OWNER_TXT).map(([k,t])=>`<button type="button" data-calcowner="${k}" aria-pressed="${(c.owner||'person')===k}">${t}</button>`).join('')}</div>
+      ${c.type==='house'?`<label class="cf"><span>${c.owner==='corp'?'법인이 가진 주택 수':'세대가 가진 주택 수'} <small class="note">(이 물건 포함)</small></span><div class="cin"><select name="houses">${[1,2,3,4].map(v=>`<option value="${v}" ${+c.houses===v?'selected':''}>${v===4?'4채 이상':v+'채'}</option>`).join('')}</select></div></label>`:''}
+      ${cin('gongsi',c.type==='land'?'공시지가 합계 (선택)':'공시가격 (선택)')}
+      ${c.type==='house'&&+c.houses>=2?cin('otherG','다른 주택 공시가격 합계'):''}
+      <label class="mini" style="grid-column:1/-1"><input type="checkbox" name="adj" ${c.adj?'checked':''}> 조정대상지역 (서울 전역·경기 과천·광명·의왕·하남·성남 분당·수정·중원·수원 장안·팔달·영통·용인 수지·안양 동안)</label>
+      ${c.type==='land'?`<label class="mini" style="grid-column:1/-1"><input type="checkbox" name="nonbiz" ${c.nonbiz?'checked':''}> 비사업용 토지 (나대지, 직접 농사짓지 않는 농지 등)</label>`:''}
+      ${c.owner==='corp'?`<label class="mini" style="grid-column:1/-1"><input type="checkbox" name="corpSmall" ${c.corpSmall?'checked':''}> 부동산 임대업 위주 소규모 법인 (성실신고 대상: 과세표준 2억 이하도 20%)</label>`:''}
+    </fieldset>
+    <fieldset><legend>3. 입찰과 대출</legend>
       ${cin('bid','입찰가 (낙찰 예상가)')}${cin('ltv','대출 비율','%')}${cin('rate','대출 금리 (연)','%')}${cin('months','보유 기간','개월')}
     </fieldset>
-    <fieldset><legend>3. 낙찰 후 비용</legend>
+    <fieldset><legend>4. 낙찰 후 비용</legend>
       <label class="cf"><span>취득세 <label class="mini"><input type="checkbox" name="acqAuto" ${c.acqAuto?'checked':''}> 자동 계산</label></span><div class="cin"><input name="acq" value="${esc(String(c.acq))}" inputmode="decimal" ${c.acqAuto?'disabled':''}><i>만원</i></div><small data-h="acq"></small></label>
       ${cin('legal','법무사·등기 비용')}${cin('evict','명도비 (이사비 등)')}${cin('fix','수리·인테리어')}${cin('assume','인수하는 보증금')}${cin('mgmt','밀린 관리비')}
     </fieldset>
-    <fieldset><legend>4. 낙찰 후 계획</legend>
+    <fieldset><legend>5. 낙찰 후 계획</legend>
       <div class="seg3">${[['sell','팔기'],['jeonse','전세 놓기'],['monthly','월세 놓기']].map(([k,t])=>`<button type="button" data-calcexit="${k}" aria-pressed="${c.exit===k}">${t}</button>`).join('')}</div>
-      ${c.exit==='sell'?`${cin('sell','매도 예상가')}<label class="mini" style="grid-column:1/-1"><input type="checkbox" name="exempt" ${c.exempt?'checked':''}> 1세대 1주택 비과세 대상 (2년 이상 보유 등 요건 충족 시)</label>`
+      ${c.exit==='sell'?`${cin('sell','매도 예상가')}${(c.owner||'person')==='person'&&c.type==='house'&&+c.houses===1?`<label class="mini" style="grid-column:1/-1"><input type="checkbox" name="exempt" ${c.exempt?'checked':''}> 1세대 1주택 비과세 대상 (2년 이상 보유, 조정대상지역에서 산 집은 2년 거주 등 요건 충족 시 · 12억 초과분은 과세)</label>`:''}`
         :c.exit==='jeonse'?cin('jdep','전세 보증금'):`${cin('mdep','월세 보증금')}${cin('rent','월세','만원/월')}`}
     </fieldset>
   </form>
   <div class="calc-out" id="calcOut">${calcOutHtml()}</div></div>
-  <p class="note" style="margin-top:14px">세금은 2026년 일반 기준으로 대략 계산했어요. 취득세는 1주택 기준이며 다주택 중과, 장기보유특별공제, 감면, 부가세, 보유 중 재산세는 반영하지 않았어요. 정확한 세금은 홈택스·위택스 모의계산이나 세무사에게 확인하세요.</p>
+  <p class="note" style="margin-top:14px">세금은 2026년 12월 기준 법령과 2026년 12월 국회를 통과한 개정(2027·2028년 시행분)으로 계산했어요. 명의별 취득세 중과, 보유 중 재산세·종부세, 다주택·비사업용 토지 중과, 장기보유특별공제, 법인 추가 과세를 반영했어요.
+  <br>반영하지 않은 것: 각종 감면·특례, 세부담 상한, 1주택 종부세 세액공제, 부가세(상가·사업자·법인의 건물분), 다른 소득·손익과의 합산(사업자·법인은 이 거래만 있다고 가정), 건강보험료. 공시가격을 비워 두면 시세로 추정해요(주택 69%, 토지 65%, 건물 60%).
+  <br>정확한 세금은 홈택스·위택스 모의계산이나 세무사에게 꼭 확인하세요.</p>
   </section>`;
 }
 function calcOutHtml(){
   const c=CALC, r=calcRun(c);
   if(!r.bid) return `<div class="co-empty"><b>입찰가를 넣으면 결과가 바로 나와요</b><span class="note">공매 물건 상세 화면의 '수익률 직접 계산해 보기'를 누르면 물건 정보가 자동으로 채워져요.</span></div>`;
-  const bars=[['취득세',r.acq],['법무사·등기',r.legal],['명도비',r.evict],['수리·인테리어',r.fix],['인수 보증금',r.assume],['밀린 관리비',r.mgmt],['대출 이자',r.interest],...(c.exit==='sell'?[['양도세',r.cgt],['중개수수료',r.fee]]:[])].filter(([,v])=>v>0);
+  const bars=[['취득세',r.acq],['법무사·등기',r.legal],['명도비',r.evict],['수리·인테리어',r.fix],['인수 보증금',r.assume],['밀린 관리비',r.mgmt],['대출 이자',r.interest],['보유세 (재산세·종부세)',r.holdTax],...(c.exit==='sell'?[[r.taxName||'양도세',r.cgt],['중개수수료',r.fee]]:[])].filter(([,v])=>v>0);
   const mx=Math.max(1,...bars.map(([,v])=>v));
   const warn=[];
   if(c.exit==='sell'&&r.sell&&r.bid>=r.sell) warn.push('입찰가가 매도 예상가보다 높거나 같아요.');
-  if(c.exit==='sell'&&r.type!=='land'&&r.months<24&&!c.exempt&&r.cgt>0) warn.push(`2년 안에 팔면 양도세율이 ${r.type==='house'?'60~70%':'40~50%'}로 높아요. 보유 기간을 늘려 비교해 보세요.`);
+  if(c.exit==='sell'&&r.owner==='person'&&r.months<24&&!c.exempt&&r.cgt>0) warn.push(`개인이 2년 안에 팔면 양도세율이 ${r.type==='house'?'60~70%':'40~50%'}로 높아요. 보유 기간을 늘리거나 아래 명의별 비교를 보세요.`);
+  if(r.owner==='corp'&&r.type==='house') warn.push('법인이 주택을 사면 취득세 12%, 종부세 공제 없음(2.7~5%), 팔 때 추가 과세 20%가 붙어요.');
+  if(r.type==='house'&&r.n>=2&&!(+String(c.otherG||'').replace(/,/g,''))) warn.push('다른 주택 공시가격 합계를 넣지 않으면 종부세가 실제보다 적게 나올 수 있어요.');
+  if(r.gEst&&r.holdTax>0) warn.push(`공시가격을 몰라서 ${M(r.g)}로 추정해 보유세를 계산했어요. 실제 공시가격을 넣으면 더 정확해요.`);
   if(r.assume>0) warn.push('인수 보증금은 낙찰가와 별도로 임차인에게 돌려줘야 하는 돈이에요.');
   if(c.exit==='jeonse'&&r.dep>r.bid) warn.push('전세 보증금이 낙찰가보다 커요. 역전세 위험을 확인하세요.');
   let hero='';
   if(c.exit==='sell') hero=`<div class="co-hero ${r.profit<0?'neg':''}"><span>예상 순수익</span><b class="num">${M(r.profit)}</b><div class="co-sub"><span>내 돈 대비 <b>${pctTxt(r.roi)}</b></span><span>연 환산 <b>${pctTxt(r.annual)}</b></span></div></div>`;
   else if(c.exit==='jeonse') hero=`<div class="co-hero"><span>전세 놓은 뒤 묶이는 내 돈</span><b class="num">${M(Math.max(0,r.gap))}</b><div class="co-sub"><span>전세가율 <b>${Math.round(r.jr)}%</b></span><span>${r.gap<0?'보증금이 더 많아 <b>'+M(-r.gap)+'</b> 남아요':'대출은 전세금으로 갚는다고 가정'}</span></div></div>`;
-  else hero=`<div class="co-hero ${r.yearNet<0?'neg':''}"><span>연 순수익 (월세 − 대출 이자)</span><b class="num">${M(r.yearNet)}</b><div class="co-sub"><span>실투자금 대비 <b>${pctTxt(r.yield)}</b></span><span>실투자금 <b>${M(r.inv)}</b></span></div></div>`;
-  const cmp=c.exit==='sell'?[6,12,24,36].map(m=>{const x=calcRun(c,{months:m});return `<tr${m===r.months?' class="on"':''}><td>${m}개월</td><td class="num">${M(x.cgt)}</td><td class="num">${M(x.interest)}</td><td class="num"><b>${M(x.profit)}</b></td></tr>`}).join(''):'';
+  else hero=`<div class="co-hero ${r.yearNet<0?'neg':''}"><span>연 순수익 (월세 − 대출 이자 − 보유세)</span><b class="num">${M(r.yearNet)}</b><div class="co-sub"><span>실투자금 대비 <b>${pctTxt(r.yield)}</b></span><span>실투자금 <b>${M(r.inv)}</b></span></div></div>`;
+  const cmp=c.exit==='sell'?[6,12,24,36].map(m=>{const x=calcRun(c,{months:m});return `<tr${m===r.months?' class="on"':''}><td>${m}개월</td><td class="num">${M(x.cgt)}</td><td class="num">${M(x.interest+x.holdTax)}</td><td class="num"><b>${M(x.profit)}</b></td></tr>`}).join(''):'';
+  const own=c.exit==='sell'?Object.keys(OWNER_TXT).map(o=>{const x=calcRun(c,{owner:o,exempt:o==='person'&&c.exempt});return [o,x]}):[];
+  const best=own.length?own.reduce((a,b)=>b[1].profit>a[1].profit?b:a)[0]:'';
+  const ownBox=own.length?`<div class="co-box"><h3>명의별 비교 <span class="note" style="font-weight:500">같은 조건으로 계산</span></h3><table class="co-cmp"><thead><tr><th>명의</th><th>취득세</th><th>보유세</th><th>팔 때 세금</th><th>순수익</th></tr></thead><tbody>${own.map(([o,x])=>`<tr${o===(c.owner||'person')?' class="on"':''}><td>${OWNER_TXT[o]}${o===best?' <span class="co-best">유리</span>':''}</td><td class="num">${M(x.acq)}</td><td class="num">${M(x.holdTax)}</td><td class="num">${M(x.cgt)}</td><td class="num"><b>${M(x.profit)}</b></td></tr>`).join('')}</tbody></table><p class="note" style="margin-top:6px">매매사업자·법인은 이 거래만 있다고 가정했어요. 사업자 등록·기장·법인 운영 비용과 부가세는 빠져 있어요.</p></div>`:'';
+  const taxBox=c.exit==='sell'&&(r.why?.length||r.hold.length)?`<div class="co-box"><h3>세금 계산 근거</h3><ul class="co-why">${[`취득세 ${r.acqRate}% (${OWNER_TXT[r.owner]}${r.type==='house'?` · ${r.n}주택${r.adj?' · 조정대상지역':''}`:''})`,...r.hold.map(h=>`${h.y}년 6월 1일 보유: 재산세 ${M(h.prop)}${h.cpt?` + 종부세 ${M(h.cpt)}`:''}`),...(r.hold.length?[]:['보유 기간에 6월 1일이 없어 재산세·종부세가 없어요']),`${r.taxName}: ${(r.why||[]).join(' · ')} → ${M(r.cgt)} (지방소득세 포함)`].map(t=>`<li>${esc(t)}</li>`).join('')}</ul></div>`:'';
   return `${hero}
   <div class="co-tiles"><div><span>내 돈 (초기 투자)</span><b class="num">${M(r.upfront)}</b></div><div><span>대출금</span><b class="num">${M(r.loan)}</b></div>
     <div><span>총 투자금</span><b class="num">${M(r.total)}</b></div><div><span>${c.exit==='sell'?'총 비용':'연 대출 이자'}</span><b class="num">${M(c.exit==='sell'?r.costs:Math.round(r.loan*r.rate/100))}</b></div></div>
   <div class="co-box"><h3>돈이 나가는 순서</h3><ol class="co-steps"><li><span>입찰하는 날</span><b class="num">${r.deposit?M(r.deposit):'최저가의 10%'}</b><em>입찰보증금</em></li><li><span>잔금 내는 날</span><b class="num">${M(r.bid-r.loan-r.deposit)}</b><em>입찰가 − 대출 − 보증금</em></li><li><span>낙찰 후</span><b class="num">${M(r.acq+r.legal+r.evict+r.fix+r.assume+r.mgmt)}</b><em>세금·명도·수리 등</em></li></ol></div>
   ${bars.length?`<div class="co-box"><h3>비용 구성</h3>${bars.map(([k,v])=>`<div class="co-bar"><span>${k}</span><i><s style="width:${Math.max(2,v/mx*100)}%"></s></i><b class="num">${M(v)}</b></div>`).join('')}${c.acqAuto?`<p class="note" style="margin-top:6px">취득세 ${r.acqRate}% 자동 적용 (지방교육세·농특세 포함)</p>`:''}</div>`:''}
-  ${cmp?`<div class="co-box"><h3>언제 팔면 좋을까</h3><table class="co-cmp"><thead><tr><th>보유</th><th>양도세</th><th>이자</th><th>순수익</th></tr></thead><tbody>${cmp}</tbody></table></div>`:''}
+  ${taxBox}${ownBox}
+  ${cmp?`<div class="co-box"><h3>언제 팔면 좋을까</h3><table class="co-cmp"><thead><tr><th>보유</th><th>${esc(r.taxName||'양도세')}</th><th>이자·보유세</th><th>순수익</th></tr></thead><tbody>${cmp}</tbody></table></div>`:''}
   ${warn.length?`<div class="co-warn">${warn.map(w=>`<p>${esc(w)}</p>`).join('')}</div>`:''}`;
 }
 function calcHints(){document.querySelectorAll('#calcForm [data-h]').forEach(el=>{const k=el.dataset.h;let v=+String(CALC[k]).replace(/,/g,'');if(k==='acq'&&CALC.acqAuto){const r=calcRun(CALC);v=Math.round(r.acq/1e4)}el.textContent=v?'= '+M(v*1e4):''})}
 document.addEventListener('input',e=>{const f=e.target.closest('#calcForm');if(!f)return;const t=e.target;
   if(t.type==='checkbox'){CALC[t.name]=t.checked;if(t.name==='acqAuto'){f.acq.disabled=t.checked}}else CALC[t.name]=t.value;
   const o=$('#calcOut');if(o)o.innerHTML=calcOutHtml();calcHints();});
-document.addEventListener('change',e=>{if(e.target.closest('#calcForm')&&e.target.tagName==='SELECT'){CALC[e.target.name]=e.target.value;const o=$('#calcOut');if(o)o.innerHTML=calcOutHtml();calcHints()}});
+document.addEventListener('change',e=>{if(e.target.closest('#calcForm')&&e.target.tagName==='SELECT'){CALC[e.target.name]=e.target.value;if(['houses','type'].includes(e.target.name)){const y=scrollY;render();scrollTo(0,y);return}const o=$('#calcOut');if(o)o.innerHTML=calcOutHtml();calcHints()}});
 document.addEventListener('click',e=>{
   const x=e.target.closest('[data-calcexit]');if(x){CALC.exit=x.dataset.calcexit;render();return}
+  const ow=e.target.closest('[data-calcowner]');if(ow){CALC.owner=ow.dataset.calcowner;const y=scrollY;render();scrollTo(0,y);return}
   const f=e.target.closest('[data-calcfrom]');if(f){const it=AUC.items.find(i=>i.id===f.dataset.calcfrom)||(ANA.item?.id===f.dataset.calcfrom?ANA.item:null);if(it){CALC={...CALC_DEF(),...calcPrefill(it)}}return}
   const ai=e.target.closest('[data-aucai]');if(ai){loadAucAI(ai.dataset.aucai,true);return}
   const fb=e.target.closest('[data-aifb]');if(fb){aiFbSave(fb.dataset.aifb,+fb.dataset.v,fb);return}
