@@ -132,7 +132,7 @@ function viewAnalyze(){
   const isLand=f.cat==='land', named=['apt','offi','rh'].includes(f.cat);
   const it=ANA.item;
   return `<section class="block ana">${secHead('법원경매 물건 · 실거래로 바로 분석','경매 물건 분석기')}
-  <nav class="subnav" aria-label="경매 분석 메뉴"><a href="#analyze" aria-current="page">🔎 경매 물건 분석기</a><a href="#calc">🧮 수익률 계산기</a><a href="#market">📊 경공매 시장 리포트</a></nav>
+  <nav class="subnav" aria-label="경매 분석 메뉴"><a href="#analyze" aria-current="page">🔎 경매 물건 분석기</a><a href="#rank">🏆 등급 순위</a><a href="#calc">🧮 수익률 계산기</a><a href="#market">📊 경공매 시장 리포트</a></nav>
   <div class="ana-how"><b>이렇게 써요</b><ol><li><a href="https://www.courtauction.go.kr" target="_blank" rel="noopener">대법원 법원경매정보</a>에서 물건 상세 화면을 열어요</li><li>화면을 <b>전체 선택(Ctrl+A) → 복사(Ctrl+C)</b> 해요. 휴대폰은 길게 눌러 전체 선택 → 복사</li><li>아래 칸에 <b>붙여 넣으면(Ctrl+V)</b> 사건번호·주소·면적·감정가·최저가가 채워지고 바로 분석해요</li></ol><p class="note">리얼픽은 법원 사이트에 접속하거나 그 정보를 저장하지 않아요. 입력하신 값과 국토부 실거래가 공개 자료로만 계산해요.</p></div>
   ${ANA.embed&&it?'<div id="anaOut">'+anaOutHtml(it)+'</div>':''}
   ${ANA.embed?`<details class="ana-fold" ${it?'':'open'}><summary>${it?'입력값 고치기 · 권리 체크':'입력값 확인'}</summary>`:''}

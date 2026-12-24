@@ -6,7 +6,7 @@
 /* ---------- 라우터 ---------- */
 /* ================= 앱 전용 화면 (홈 화면에 설치해서 열었을 때) ================= */
 const APP_UI=document.documentElement.classList.contains('app-ui');
-const APP_TITLES=[['auctions','경공매'],['listings','지도'],['market','시장 리포트'],['calc','수익률 계산기'],['analyze','경매 분석기'],['space','스토어핏'],['community','커뮤니티'],['insight','인사이트'],['support','정부지원금'],['rates','금리'],['my','마이'],['login','로그인'],['signup','회원가입'],['join','가입 마무리'],['terms','이용약관'],['privacy','개인정보처리방침'],['agent','중개사 센터'],['admin','관리자'],['listing-new','매물 등록'],['write','글쓰기'],['auc-','공매 상세'],['l-','매물 상세'],['h-','분양·임대'],['post-','게시글'],['ins-','인사이트'],['notice-','지원사업 공고'],['edit-','매물 수정']];
+const APP_TITLES=[['auctions','경공매'],['rank','등급 순위'],['listings','지도'],['market','시장 리포트'],['calc','수익률 계산기'],['analyze','경매 분석기'],['space','스토어핏'],['community','커뮤니티'],['insight','인사이트'],['support','정부지원금'],['rates','금리'],['my','마이'],['login','로그인'],['signup','회원가입'],['join','가입 마무리'],['terms','이용약관'],['privacy','개인정보처리방침'],['agent','중개사 센터'],['admin','관리자'],['listing-new','매물 등록'],['write','글쓰기'],['auc-','공매 상세'],['l-','매물 상세'],['h-','분양·임대'],['post-','게시글'],['ins-','인사이트'],['notice-','지원사업 공고'],['edit-','매물 수정']];
 function appTitle(r){const t=APP_TITLES.find(([k])=>k.endsWith('-')?r.startsWith(k):r===k||r.startsWith(k+'?'));return t?t[1]:''}
 function paintAppTop(r){
   const el=document.getElementById('apptop');if(!el)return;
@@ -18,7 +18,7 @@ function paintAppTop(r){
     :`<button type="button" class="at-ic at-back" id="appBack" aria-label="뒤로">${svg('back')}</button><b class="at-title">${esc(appTitle(r))}</b><span class="at-sp"></span>
       <a class="at-ic" href="#home" aria-label="홈">${svg('home')}</a>`;
   document.getElementById('appBack')?.addEventListener('click',()=>{history.length>1?history.back():(location.hash='#home')});
-  document.querySelectorAll('.apptab [data-tab]').forEach(a=>{const t=a.dataset.tab;const on=t==='home'?home:t==='auctions'?/^(auctions|auc-|market|calc|analyze)/.test(r):t==='listings'?/^(listings|l-|h-)/.test(r):t==='my'?/^(my|login|signup|join|agent|admin)/.test(r):false;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
+  document.querySelectorAll('.apptab [data-tab]').forEach(a=>{const t=a.dataset.tab;const on=t==='home'?home:t==='auctions'?/^(auctions|auc-|market|calc|analyze|rank)/.test(r):t==='listings'?/^(listings|l-|h-)/.test(r):t==='my'?/^(my|login|signup|join|agent|admin)/.test(r):false;on?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current')});
 }
 /* 불러오는 중 표시 규칙(실장님 기준): 0.15초 안에 오면 아무것도 안 띄움 → 넘으면 스켈레톤, 한 번 띄우면 최소 0.3초 유지 → 5초 넘게 안 오면 '다시 시도' */
 const LDS={};
@@ -107,6 +107,7 @@ function render(){
   else if(r==='admin'){html=viewAdmin();nav=''}
   else if(r==='grade-check'){html=viewGradeCheck();nav=''}
   else if(r==='auctions') html=viewAuctions();
+  else if(r==='rank'){html=viewRank();nav='auctions'}
   else if(r==='my'){html=viewMy()+(APP_UI?appMenuHtml():'');nav=''}
   else if(r==='terms'){html=viewTerms();nav=''}
   else if(r==='privacy'){html=viewPrivacy();nav=''}

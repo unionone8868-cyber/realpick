@@ -1377,3 +1377,22 @@ html.app-ui .plan-note{padding:0 20px}
 .co-why{margin:0;padding-left:18px;font-size:13px;line-height:1.6;color:var(--ink)}
 .co-why li{margin:2px 0}
 .co-cmp .co-best{font-size:10.5px;padding:0 5px;border-radius:5px;background:#e9f8ef;color:#0b7a3b;font-weight:700;margin-left:2px}
+
+/* 썸네일 등급·특수물건 뱃지 */
+.athumb .agrade{position:absolute;right:8px;bottom:8px;z-index:2;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:14px;color:#fff;background:#64748b;box-shadow:0 1px 4px rgb(0 0 0/.2)}
+.athumb .agrade.g-A{background:#12a150}.athumb .agrade.g-B{background:#2f6bff}.athumb .agrade.g-C{background:#8a94a6}.athumb .agrade.g-D{background:#e5a000}.athumb .agrade.g-E{background:#d93025}
+.athumb .aspec,.athumb .aclean{position:absolute;left:10px;top:40px;z-index:2;font-size:11px;font-weight:700;padding:2px 8px;border-radius:99px;box-shadow:0 1px 4px rgb(0 0 0/.15);max-width:calc(100% - 20px);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.athumb .aspec{background:#fff1ec;color:#b3361b;border:1px solid #f5b8a6}
+.athumb .aclean{background:#e9f8ef;color:#0b7a3b;border:1px solid #a9dfbe}
+.arow .athumb{position:relative}
+.arow .athumb .agrade{width:22px;height:22px;font-size:12px;right:4px;bottom:4px;border-radius:6px}
+.arow .athumb .aspec,.arow .athumb .aclean{left:4px;top:4px;font-size:10px;padding:1px 5px}
+.rank-link{display:flex;gap:8px;align-items:baseline;flex-wrap:wrap;margin:0 0 12px;padding:10px 14px;border:1px solid var(--line);border-radius:12px;font-weight:700;background:var(--sunk)}
+.rank-cats{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.rank-it{position:relative}
+.rank-no{position:absolute;left:-6px;top:-8px;z-index:3;min-width:26px;height:26px;padding:0 6px;border-radius:99px;background:#1f2a44;color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center}
+.rank-rail .rank-it>.acard{height:100%}
+html.app-ui .rail.rank-rail{display:block;background:var(--surface);margin-left:-14px;margin-right:-14px}
+html.app-ui .rank-it .rank-no{left:2px;top:8px;min-width:22px;height:22px;font-size:11px}
+html.app-ui .rank-it .rank-no{left:6px;top:6px}
+.rank-it>.arow{grid-template-columns:88px minmax(0,1fr)}

@@ -200,6 +200,31 @@ function specRights(it){
   if(level==='low') why.unshift('매각물건명세서상 인수되는 권리·특이사항이 없어요');
   return {level,why,spec:true,specDay:when};
 }
+/* 썸네일·목록용 등급 기억 (같은 물건·같은 가격·같은 명세서면 다시 계산하지 않음) */
+const GRC=new Map();
+function aucGrade(it){
+  const k=it.id+'|'+it.minp+'|'+(it.rt?it.rt[3]+it.rt[0]:'')+'|'+(typeof MKT!=='undefined'&&MKT.loaded?1:0);
+  let g=GRC.get(k);
+  if(!g){try{const a=aucAnalyze(it);g={grade:a.grade,score:a.score,level:a.rights.level}}catch(e){g={grade:'-',score:0,level:'unknown'}}GRC.set(k,g);if(GRC.size>5000)GRC.clear()}
+  return g;
+}
+/* 특수물건 꼬리표: 명세서 요약 기호(d.rt) + 제목의 '지분' · 제외하지 않고 표시만 한다 */
+const SPEC_TAG={lien:'유치권',sup:'법정지상권',supx:'법정지상권',nolandright:'대지권',share:'지분',keep:'인수권리',takeamt:'인수보증금',viol:'위반건축',noroad:'맹지',grave:'분묘',farm:'농취증',resale:'재매각',special:'특별조건',sepreg:'별도등기'};
+function specialTags(it){
+  const f=String(it.rt?.[0]||'').split(' ').filter(Boolean),out=[];
+  if(it.rt?.[1]&&!f.includes('takeamt'))f.push('takeamt');
+  if(/지분/.test(it.title||'')||it.share)f.push('share');
+  f.forEach(k=>{const t=SPEC_TAG[k];if(t&&!out.includes(t))out.push(t)});
+  return out;
+}
+/* 썸네일 뱃지: 등급(A~E) + 특수물건(빨강) 또는 권리 깨끗(초록, 명세서상 문제없음일 때만) */
+function thumbBadges(it){
+  if(it.src!=='court')return '';
+  const g=aucGrade(it), tags=specialTags(it);
+  const gb=g.grade&&g.grade!=='-'?`<span class="agrade g-${g.grade}" title="리얼픽 등급 ${g.grade}${g.level==='unknown'?' · 권리 확인 전':''}">${g.grade}</span>`:'';
+  const sb=tags.length?`<span class="aspec" title="특수물건: ${esc(tags.join(', '))}">특수 · ${esc(tags.slice(0,2).join('·'))}${tags.length>2?' 외':''}</span>`:(g.level==='low'||g.level==='none')?'<span class="aclean" title="매각물건명세서상 인수 권리·특이사항 없음">권리 깨끗</span>':'';
+  return gb+sb;
+}
 const RCK={get(id){try{return (JSON.parse(localStorage.getItem('rp_rck')||'{}'))[id]||null}catch(e){return null}},
   set(id,v){try{const m=JSON.parse(localStorage.getItem('rp_rck')||'{}');if(v)m[id]={...v,t:Date.now()};else delete m[id];const ks=Object.keys(m);if(ks.length>300)ks.sort((a,b)=>m[a].t-m[b].t).slice(0,ks.length-300).forEach(k=>delete m[k]);localStorage.setItem('rp_rck',JSON.stringify(m))}catch(e){}}};
 document.addEventListener('change',e=>{const t=e.target.closest('[data-rck]');if(!t)return;const id=t.dataset.rck,k=t.dataset.k;const cur=RCK.get(id)||{checked:false,rights:{}};
