@@ -45,14 +45,16 @@ function map(r) {
 const browser = await chromium.launch();
 const page = await (await browser.newContext({ locale: 'ko-KR' })).newPage();
 let tmpl = null;
+// 법원 사이트가 계속 통신을 열어 두는 때가 있어 networkidle을 못 기다리면 화면이 뜬 것만 보고 넘어간다
+async function openPage(u) { try { await page.goto(u, { waitUntil: 'networkidle', timeout: 60000 }) } catch { await page.goto(u, { waitUntil: 'domcontentloaded', timeout: 90000 }); await sleep(5000) } }
 page.on('request', q => { if (q.url().includes('searchControllerMain') && !tmpl && (!PLAN || (q.postData() || '').includes('PGJ157'))) tmpl = JSON.parse(q.postData()) });
 if (PLAN) {
   // 메뉴 '매각예정물건'을 눌러 화면을 연 뒤 검색 → 사이트가 보내는 요청 형식(기간 포함)을 그대로 쓴다
-  await page.goto(B + '/pgj/index.on', { waitUntil: 'networkidle', timeout: 90000 }); await sleep(3000);
+  await openPage(B + '/pgj/index.on'); await sleep(3000);
   await page.evaluate(() => document.querySelector('#mf_wfm_header_anc_dspslSchdGdsSrch')?.click()); await sleep(8000);
   if (!tmpl) { try { await page.locator('input[type=button][value="검색"]').first().click(); await sleep(6000) } catch {} }
 } else {
-  await page.goto(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00', { waitUntil: 'networkidle', timeout: 90000 });
+  await openPage(B + '/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ151F00.xml&pgjId=151F00'); await page.waitForSelector('#mf_wfm_mainFrame_sbx_rletCortOfc', { timeout: 60000 });
   await sleep(2500);
   await page.selectOption('#mf_wfm_mainFrame_sbx_rletCortOfc', { index: 1 }); await sleep(2000);
   await page.click('input[type=button][value="검색"]'); await sleep(6000);
