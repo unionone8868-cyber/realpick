@@ -237,7 +237,7 @@ async function loadCourtPhotos(it){const id=it.id;if(AUCX[id]?.photos?.length||A
   if(route()!=='auc-'+id)return;
   const el=$('#aucPhotos');if(el)el.innerHTML=ph.length?aucPhotosHtml(id):courtPendingHtml(id);
   const ci=$('#courtInfo');if(ci)ci.innerHTML=courtInfoHtml(id);
-  const rp=$('#aucReport');if(rp&&info)rp.innerHTML=aucReportHtml(it)}
+  const rp=$('#aucReport');if(rp&&info)rp.innerHTML=aucReportHtml(it);const sl=$('#aucSale');if(sl&&info)sl.innerHTML=aucSaleHtml(it)}
 /* 매각물건명세서 요약·감정평가 요점으로 권리 위험을 정한다: 높음(인수 권리·임차권등기 등) / 주의(위반건축물·미납관리비 등) / 특이사항 없음 */
 const cEmpty=t=>!t||/^[\s\-–—.·]*(해당\s*사항\s*없음|해당\s*없음|없\s*음|무|-)?[\s\-–—.·]*$/.test(t);
 function courtRights(it,info){const sp=info.spec||{};for(const k of ['keepRights','superficies','remark'])if(cEmpty(sp[k]))sp[k]=null;
@@ -266,7 +266,7 @@ function courtInfoHtml(id){
   const spec=`<div class="dsec"><h2>매각물건명세서 요약</h2>
     <dl class="facts" style="background:transparent;padding:0;gap:8px 16px">
       ${row('사건 종류',cs.name)}${cs.claim?`<dt>청구금액</dt><dd class="num">${M(cs.claim)}</dd>`:''}${row('경매 개시',cs.started&&D(cs.started))}${row('배당요구 종기',sp.demandEnd&&D(sp.demandEnd))}
-      ${row('최선순위 설정',sp.baseRight)}
+      ${row('최선순위 설정 <small class="note">(말소기준등기)</small>',sp.baseRight)}
       <dt>인수되는 권리</dt><dd${sp.keepRights?' style="color:var(--hot,#d93025);font-weight:700"':''}>${sp.keepRights?esc(sp.keepRights):'명세서에 표시 없음'}</dd>
       <dt>법정지상권</dt><dd${sp.superficies?' style="color:var(--hot,#d93025);font-weight:700"':''}>${sp.superficies?esc(sp.superficies):'명세서에 표시 없음'}</dd>
       ${row('비고',sp.remark)}${sp.depositRate?`<dt>입찰보증금</dt><dd>최저매각가격의 ${sp.depositRate}%</dd>`:''}${row('매각결정기일',sp.decision&&D(sp.decision))}
@@ -304,6 +304,7 @@ function viewCourtAuction(it){
     <div id="aucPhotos">${AUCX[it.id]?.photos?.length?aucPhotosHtml(it.id):AUCX[it.id]?.none?courtPendingHtml(it.id):'<div class="aphotos loading"><div class="aph-main skel"></div></div><p class="note" style="margin:6px 0 0">법원경매정보에서 사진을 불러오는 중…</p>'}</div>
     <div class="dsec" id="rvSec" hidden style="padding:0;overflow:hidden"><div id="rvBox" style="height:300px;background:#eef1f5"></div><p class="note" style="margin:0;padding:8px 14px">카카오 로드뷰 · 물건에서 가장 가까운 촬영 지점이에요. 촬영 시기가 지금과 다를 수 있어요.</p></div>
     <div class="ticket"><div><div class="k">최저매각가격</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가</div><div class="v num">${it.apsl?wonKRW(it.apsl):'-'}</div></div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio?it.ratio+'%':'-'}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails||0}회</div></div></div>
+    <div id="aucSale">${aucSaleHtml(it)}</div>
     <div id="aucReport">${aucReportHtml(it)}</div>
     <div class="dsec aisum"><h2>주변 실거래 비교</h2>
       ${!c?'<p class="note" style="font-size:14px">이 종류의 물건은 실거래가 비교 대상이 아니에요.</p>':c.skip?`<p class="note" style="font-size:14px">${esc(c.skip)}</p>`:`${compareBadge(c,true)}
@@ -312,8 +313,6 @@ function viewCourtAuction(it){
       <p class="note" style="margin-top:10px">같은 동네·같은 종류 거래의 ㎡당 중앙값으로 계산한 참고치예요. 호실 위치·건물 상태·권리관계는 반영하지 못합니다.</p>`}</div>
     <div id="courtInfo">${courtInfoHtml(it.id)}</div>
     <div id="bldHist">${bldHistHtml(it)}</div>
-    <div class="dsec"><h2>매각 정보</h2><dl class="facts" style="background:transparent;padding:0;gap:8px 16px"><dt>사건번호</dt><dd class="num">${esc(it.caseNo||'-')}${it.itemNo>1?` · 물건번호 ${it.itemNo}`:''}</dd><dt>소재지</dt><dd>${esc(it.title)}</dd>${it.struct?`<dt>구조·면적</dt><dd>${esc(it.struct)}</dd>`:''}${it.area?`<dt>면적</dt><dd class="num">${(+it.area).toLocaleString()}㎡ (${pyeong(it.area)}평)</dd>`:''}<dt>매각기일</dt><dd class="num">${esc(it.bidEnd||'-')}</dd><dt>매각장소</dt><dd>${esc(it.place||'-')}</dd><dt>담당</dt><dd>${esc(it.org||'-')}${it.tel?` · <span class="num">${esc(it.tel)}</span>`:''}</dd></dl>
-      <p class="note" style="margin-top:10px">권리관계(선순위 임차인·유치권 등)는 목록에 없어요. 입찰 전에 법원경매정보에서 <b>매각물건명세서·현황조사서·감정평가서</b>를 꼭 확인하세요.</p></div>
   </div>
   <aside class="side"><div class="panel"><div style="font-weight:800;margin-bottom:8px;display:flex;justify-content:space-between;align-items:center">입찰은 법원에서 ${heartBtn('auction',it.id,it.title)}</div><p class="note" style="font-size:13px;margin:0 0 12px">법원경매정보 <b>경매사건검색</b>에서 법원을 <b>${esc(it.court||'')}</b>으로 고르고 사건번호를 넣으면 명세서를 볼 수 있어요.</p>
     <button type="button" class="btn" style="width:100%;justify-content:center;margin-bottom:8px" data-copy="${esc(it.caseNo||'')}">사건번호 복사 (${esc(it.caseNo||'')})</button>
@@ -321,6 +320,7 @@ function viewCourtAuction(it){
     ${storefitBox(it)}
     <div class="panel note" style="font-size:13px">자료: 대법원 법원경매정보, 국토교통부 실거래가${COURT.updatedAt&&fmtTime(COURT.updatedAt)?'<br>'+fmtTime(COURT.updatedAt)+' 갱신':''}</div></aside></div>`;
 }
+function aucSaleHtml(it){return `<div class="dsec dsale"><h2>매각 정보</h2><dl class="facts" style="background:transparent;padding:0;gap:8px 16px"><dt>매각기일</dt><dd class="num"><b>${esc(it.bidEnd||'-')}</b>${(()=>{const [dl]=aucDday(it);return dl?` <span class="note">(${esc(dl)})</span>`:''})()}</dd><dt>매각장소</dt><dd>${esc(it.place||'-')}</dd><dt>법원·담당</dt><dd>${esc(it.org||it.court||'-')}${it.tel?` · <span class="num">${esc(it.tel)}</span>`:''}</dd><dt>사건번호</dt><dd class="num">${esc(it.caseNo||'-')}${it.itemNo>1?` · 물건번호 ${it.itemNo}`:''}</dd>${it.minp?`<dt>입찰보증금</dt><dd class="num">${(()=>{const r=+(AUCX[it.id]?.cinfo?.spec?.depositRate)||10;return `약 ${wonKRW(Math.round(it.minp*r/100))} <span class="note">(최저가의 ${r}%${r>10?' · 특별매각조건':''})</span>`})()}</dd>`:''}<dt>소재지</dt><dd>${esc(it.title)}</dd>${it.struct?`<dt>구조·면적</dt><dd>${esc(it.struct)}</dd>`:''}${it.area?`<dt>면적</dt><dd class="num">${(+it.area).toLocaleString()}㎡ (${pyeong(it.area)}평)</dd>`:''}</dl></div>`}
 function aucReportHtml(it){const h=aucReportHtml0(it);return it.src==='court'?h.replace(/공매재산명세서/g,'매각물건명세서').replace(/온비드 물건 상세의/g,'법원경매정보 사건 상세의').replace(/온비드 공고에/g,'법원경매 목록에').replace(/온비드 원문/g,'법원경매정보').replace(/위 자료와 온비드 공고를 AI가 읽고 장단점과/g,'매각물건명세서 요약·법원경매 낙찰 통계와 위 자료를 AI가 읽고 장단점·입찰가 범위와'):h}
 function aucReportHtml0(it){
   const a=aucAnalyze(it);

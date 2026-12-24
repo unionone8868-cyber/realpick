@@ -147,7 +147,7 @@ function viewAnalyze(){
       <label class="cf"><span>시·군·구</span><div class="cin"><select name="sgg"><option value="">선택해 주세요</option>${Object.entries(grp).map(([s,a])=>`<optgroup label="${esc(s)}">${a.map(k=>`<option value="${esc(k)}" ${k===f.sgg?'selected':''}>${esc(k)}</option>`).join('')}</optgroup>`).join('')}</select></div></label>
       ${inp('emd','읍·면·동','예: 범어동')}
     </div>
-    <label class="cf ana-addr"><span>주소 붙여넣기 (선택)</span><div class="cin"><input id="anaAddr" placeholder="법원 사이트의 소재지를 붙여 넣으면 시·군·구와 동을 자동으로 골라요"></div></label>
+    <label class="cf ana-addr"><span>주소 붙여넣기 (선택)</span><div class="cin"><input id="anaAddr" value="${esc(f.addr||'')}" placeholder="법원 사이트의 소재지를 붙여 넣으면 시·군·구와 동을 자동으로 골라요"></div></label>
     <div class="ana-g3">
       ${named?inp('name','단지·건물 이름','예: 범어자이'):isLand?`<label class="cf"><span>지목</span><div class="cin"><select name="jimok">${ANA_JIMOK.map(j=>`<option value="${j}" ${j===f.jimok?'selected':''}>${j||'모름'}</option>`).join('')}</select></div></label>`:inp('name','건물 이름 (선택)','')}
       ${inp('area',isLand?'토지 면적':['apt','offi','rh'].includes(f.cat)?'전용 면적':'건물 면적','예: 84.9','㎡','inputmode="decimal"')}
@@ -194,11 +194,15 @@ function anaLookup(kind,v){
     let items=[];
     try{if(typeof srvOnAny==='function'&&srvOnAny()){const j=await srvRpc('court_search',{p:kind==='caseNo'?{no,sort:'end',group:false,limit:8}:{words:v.split(/\s+/).filter(Boolean),sort:'end',group:false,limit:8}});items=(j?.items||[]).map(g=>courtX({...g.d,_d:false}))}
       else{const q=kind==='caseNo'?no:v;items=AUC.items.filter(i=>i.src==='court'&&(kind==='caseNo'?String(i.caseNo||'').replace(/\s+/g,'').includes(q):String(i.title||'').includes(q))).slice(0,8)}}catch(e){}
-    if(seq!==ANAS.seq)return;ANAS.loading=false;ANAS.items=items;anaSugSet()},450);
+    if(seq!==ANAS.seq)return;ANAS.loading=false;ANAS.items=items;
+    // 사건번호를 끝까지 정확히 넣었고 그 사건 물건이 하나뿐이면 고르지 않아도 바로 채운다 (물건번호가 여럿이면 목록에서 고르게)
+    const exact=kind==='caseNo'?items.filter(i=>String(i.caseNo||'').replace(/\s+/g,'')===no):[];
+    if(exact.length===1&&items.length===1){anaFill(exact[0]);return}
+    anaSugSet()},450);
 }
 function anaFill(it){
   const f={...ANA_DEF()},sggs=ANA.sggs||[];
-  f.caseNo=it.caseNo||'';f.court=it.court||'';f.bidDay=(it.saleDate||it.bidEnd||'').slice(0,10);
+  f.caseNo=it.caseNo||'';f.court=it.court||'';f.addr=it.title||'';f.bidDay=(it.saleDate||it.bidEnd||'').slice(0,10);
   f.cat=ANA_CATS.some(c=>c[0]===it.cat)?it.cat:it.cat==='com'?'nrg':'apt';
   const sg=[`${it.sido} ${it.sgg}`,`${it.sido} ${String(it.sgg||'').split(' ')[0]}`].find(k=>sggs.includes(k));if(sg)f.sgg=sg;
   f.emd=it.emd||'';f.area=it.area?String(Math.round(it.area*100)/100):'';f.fails=String(Math.min(+it.fails||0,8));
