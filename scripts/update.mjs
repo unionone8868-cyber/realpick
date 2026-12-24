@@ -63,6 +63,26 @@ export function detectRegion(title, hashtags, insttText) {
   return "전국";
 }
 
+// 시·군·구: 제목·해시태그·소관/수행기관에서 그 시도의 시군구 이름을 찾는다. 요약문은 "OO군 내/관내/소재"처럼 대상 지역을 말할 때만 본다
+import { readFileSync } from "node:fs";
+const SGG_BY_SIDO = (() => { const m = {}; try { for (const k of Object.keys(JSON.parse(readFileSync(new URL("./sgg-codes.json", import.meta.url), "utf8")))) { const [sd, g] = k.split(" "); if (g) (m[sd] ||= new Set()).add(g); } } catch {} return m; })();
+const hasName = (text, g) => new RegExp(`(^|[^가-힣])${g}(?=$|[^가-힣]|청|내|관내|소재|민|지역|형|에|의|은|는|이|가|와|과|및)`).test(text);
+export function detectArea(n) {
+  const names = [...(SGG_BY_SIDO[n.region] || [])];
+  if (!names.length) return undefined;
+  // 1) 제목에 시군구가 있으면 그 지역 사업 2) 소관기관이 시군구(예: OO군)면 그 지역 3) 요약문이 "OO군 내/관내/소재"로 대상을 말하면 그 지역
+  // (수행기관·해시태그는 사업을 맡은 기관의 소재지일 때가 많아 쓰지 않는다)
+  const title = n.pblancNm.replace(/^\s*\[[^\]]*\]/, " ");
+  let found = names.filter(g => hasName(title, g));
+  if (!found.length) found = names.filter(g => hasName(n.jrsdInsttNm || "", g));
+  if (!found.length) {   // "김해시ㆍ사천시 소재", "용산구, 은평구, 마포구 소재" 처럼 목록 전체를 잡는다
+    const sm = `${n.bsnsSumryCn || ""} ${n.trgetNm || ""}`, alt = names.slice().sort((a, b) => b.length - a.length).join("|");
+    const m = sm.match(new RegExp(`(?:^|[^가-힣])((?:${alt})(?:\\s*[,ㆍ·및]\\s*(?:${alt}))*)\\s*(?:내|관내|소재|에 (?:주|본)?사업장|에 사업장)`));
+    if (m) found = names.filter(g => hasName(m[1], g));
+  }
+  return found.length ? (found.length <= 4 ? found.join("·") : found.slice(0, 3).join("·") + ` 외 ${found.length - 3}곳`) : undefined;
+}
+
 export function extractItems(body) {
   const ja = body?.jsonArray ?? body;
   if (Array.isArray(ja)) return ja;
@@ -133,6 +153,7 @@ async function updateNotices(key) {
   for (const n of fresh) byId.set(n.pblancId, { ...byId.get(n.pblancId), ...n });
   const cutoff = new Date(Date.parse(todayKST()) - 60 * 864e5).toISOString().slice(0, 10);
   const items = [...byId.values()]
+    .map(n => ({ ...n, area: detectArea(n) }))
     .filter(n => n.budgetBased || n.reqstEnd >= cutoff)
     .sort((a, b) => b.creatPnttm.localeCompare(a.creatPnttm))
     .slice(0, 1500);

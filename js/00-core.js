@@ -77,6 +77,10 @@ async function loadNoticeFiles(){
   let ch=false; for(const n of FEED.items){if(!n.files&&m.has(n.pblancId)){n.files=m.get(n.pblancId);ch=true}}
   if(ch&&route().startsWith('notice-')) render();
 }
+/* 지원 지역: 시도 + 시군구(공고가 특정 시군구만 대상일 때) */
+function regLabel(n,short){if(!n.area)return n.region;const a=short&&n.area.includes('·')?n.area.split('·')[0]+' 등':n.area;return n.region+' '+a}
+/* 신청 기간: 예산 소진형인데 시작일=마감일=공고일이면 날짜 대신 문구로 */
+function perLabel(n,short){const f=d=>short?d.slice(5):d;if(n.budgetBased&&n.reqstBegin===n.reqstEnd)return f(n.reqstBegin)+' ~ 예산 소진 시';return f(n.reqstBegin)+' ~ '+f(n.reqstEnd)}
 async function loadFeed(){
   // 모든 자료를 동시에 받고, 작은 파일이 오면 먼저 그린 뒤 큰 공고 파일(notices)이 오면 다시 그린다
   const get=f=>fetch(f,{cache:'no-cache'}).then(r=>r.ok?r.json():null).catch(()=>null);
@@ -130,7 +134,7 @@ function listingCard(l){
     </div></article>`;
 }
 function postItem(p){return `<a class="post" href="#community"><span class="cat">${esc(p.cat)}</span><span class="t">${esc(p.t)}</span><span class="ex">${esc(p.ex)}</span><span class="meta"><span>조회 <span class="num">${p.v.toLocaleString()}</span></span><span>댓글 <span class="num">${p.c}</span></span><span>추천 <span class="num">${p.l}</span></span></span></a>`}
-function noticeMini(n){const st=statusOf(n);return `<a class="nmini" href="#notice-${nid(n)}"><span class="dday ${st}">${ddayLabel(n)}</span><span><span class="t">${esc(n.pblancNm)}</span><br><span class="s">${esc(n.region)} · ${esc(n.realm)} · ${esc(n.excInsttNm)}</span></span></a>`}
+function noticeMini(n){const st=statusOf(n);return `<a class="nmini" href="#notice-${nid(n)}"><span class="dday ${st}">${ddayLabel(n)}</span><span><span class="t">${esc(n.pblancNm)}</span><br><span class="s">${esc(regLabel(n,true))} · ${esc(n.realm)} · ${esc(n.excInsttNm)}</span></span></a>`}
 function rateCard(r){
   const pts6=r.points.slice(-6), v=pts6.map(p=>p.v), last=v[v.length-1], diff=+(last-v[v.length-2]).toFixed(2);
   const lo=Math.min(...v)-.1, hi=Math.max(...v)+.1, W=200,H=56,p=4;
@@ -386,11 +390,11 @@ function fmtTime(iso){/* UTC(Z·+00:00)로 온 시각은 한국 시각으로 바
 function noticeCard(n){
   const st=statusOf(n), id=nid(n), fav=isFav('notice',n.pblancId);
   return `<article class="ncard">
-    <div class="row1"><span class="dday ${st}">${ddayLabel(n)}</span><span class="reg">${esc(n.region)}</span><span class="realm">${esc(n.realm)}</span>
+    <div class="row1"><span class="dday ${st}">${ddayLabel(n)}</span><span class="reg">${esc(regLabel(n,true))}</span><span class="realm">${esc(n.realm)}</span>
       <span class="icons"><button class="icon" type="button" data-fav="${n.pblancId}" aria-pressed="${fav}" aria-label="관심 공고">${svg('heart')}</button><button class="icon" type="button" data-share="${id}" aria-label="공유">${svg('share')}</button></span></div>
     <a class="t" href="#notice-${id}">${esc(n.pblancNm)}</a>
-    ${n.bsnsSumryCn?`<div class="sum"><b>AI 한줄 요약</b>${esc(n.bsnsSumryCn)}</div>`:''}
-    <dl class="facts"><dt>신청 기간</dt><dd class="num">${n.reqstBegin} ~ ${n.reqstEnd}</dd><dt>지원 대상</dt><dd>${esc(n.trgetNm)}</dd><dt>수행 기관</dt><dd>${esc(n.excInsttNm)}</dd></dl>
+    ${n.bsnsSumryCn?`<div class="sum"><b>사업 요약</b>${esc(n.bsnsSumryCn)}</div>`:''}
+    <dl class="facts"><dt>신청 기간</dt><dd class="num">${perLabel(n)}</dd><dt>지원 대상</dt><dd>${esc(n.trgetNm)}</dd><dt>수행 기관</dt><dd>${esc(n.excInsttNm)}</dd></dl>
     <div class="meta"><span>공고일 <span class="num">${n.creatPnttm}</span></span><span>조회 <span class="num">${n.inqireCo.toLocaleString()}</span></span></div>
   </article>`;
 }
@@ -435,12 +439,12 @@ function viewNotice(id){
   const related=FEED.items.filter(x=>x!==n&&statusOf(x)!=='closed'&&(x.realm===n.realm||x.region===n.region)).slice(0,4);
   return `<a class="back" href="#support">← 정부지원금 목록</a>
   <div class="dgrid"><div style="min-width:0">
-    <div class="dhead"><div class="row1" style="display:flex;gap:8px;align-items:center"><span class="dday ${st}">${ddayLabel(n)}</span><span class="reg" style="font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px">${esc(n.region)}</span><span style="font-size:12px;font-weight:700;color:var(--accent)">${esc(n.realm)}</span>
+    <div class="dhead"><div class="row1" style="display:flex;gap:8px;align-items:center"><span class="dday ${st}">${ddayLabel(n)}</span><span class="reg" style="font-size:12px;font-weight:700;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2px 7px">${esc(regLabel(n,true))}</span><span style="font-size:12px;font-weight:700;color:var(--accent)">${esc(n.realm)}</span>
       <span style="margin-left:auto;display:flex"><button class="icon" type="button" data-fav="${n.pblancId}" aria-pressed="${fav}" aria-label="관심 공고">${svg('heart')}</button><button class="icon" type="button" data-share="${id}" aria-label="공유">${svg('share')}</button><a class="icon" href="${url}" target="_blank" rel="noopener" aria-label="원문 보기">${svg('link')}</a></span></div>
       <h1>${esc(n.pblancNm)}</h1></div>
-    <div class="ticket"><div><div class="k">접수 상태</div><div class="v">${ST_NAME[st==='soon'?'soon':st]}</div></div><div><div class="k">공고일</div><div class="v num">${n.creatPnttm}</div></div><div><div class="k">신청 기간</div><div class="v num" style="font-size:13px">${n.reqstBegin.slice(5)} ~ ${n.reqstEnd.slice(5)}</div></div><div><div class="k">소관 기관</div><div class="v">${esc(n.jrsdInsttNm)}</div></div></div>
-    ${n.bsnsSumryCn?`<div class="dsec aisum"><h2>AI 한줄 요약</h2><p>${esc(n.bsnsSumryCn)}</p></div>`:`<div class="dsec aisum"><h2>AI 한줄 요약</h2><p class="note" style="font-size:14px">이 공고는 아직 요약이 생성되지 않았어요. 원문과 첨부 공고문에서 지원 내용을 확인해 주세요.</p></div>`}
-    <div class="dsec"><h2>지원 대상</h2><p>${esc(n.trgetNm)} · 지원 가능 지역 ${esc(n.region)}</p></div>
+    <div class="ticket"><div><div class="k">접수 상태</div><div class="v">${ST_NAME[st==='soon'?'soon':st]}</div></div><div><div class="k">공고일</div><div class="v num">${n.creatPnttm}</div></div><div><div class="k">신청 기간</div><div class="v num" style="font-size:13px">${perLabel(n,true)}</div></div><div><div class="k">소관 기관</div><div class="v">${esc(n.jrsdInsttNm)}</div></div></div>
+    ${n.bsnsSumryCn?`<div class="dsec aisum"><h2>사업 요약</h2><p>${esc(n.bsnsSumryCn)}</p></div>`:`<div class="dsec aisum"><h2>사업 요약</h2><p class="note" style="font-size:14px">이 공고는 사업 요약이 없어요. 원문과 첨부 공고문에서 지원 내용을 확인해 주세요.</p></div>`}
+    <div class="dsec"><h2>지원 대상</h2><p>${esc(n.trgetNm)} · 지원 가능 지역 ${esc(regLabel(n))}</p>${n.area?`<p class="note" style="margin-top:6px">※ ${esc(n.area)} 사업장(주소)만 신청할 수 있는 사업으로 보여요. 정확한 조건은 공고문을 확인해 주세요.</p>`:''}</div>
     <div class="dsec"><h2>신청 방법</h2><p>${esc(n.reqstMthPapersCn||'공고 원문의 신청 방법을 확인하세요.')}</p>${n.applyUrl?`<p style="margin-top:10px"><a class="btn primary" href="${esc(n.applyUrl)}" target="_blank" rel="noopener">온라인 신청 페이지</a></p>`:''}</div>
     ${n.refrncNm?`<div class="dsec"><h2>문의처</h2><p>${esc(n.refrncNm)}</p></div>`:''}
     <div class="dsec"><h2>공고문 · 첨부 파일</h2>${(!n.files&&n.nf>0&&(AFTER.push(loadNoticeFiles),1))?'<p class="note">첨부 파일 목록을 불러오는 중…</p>':(n.files&&n.files.length)?n.files.map(f=>{const nm=typeof f==='string'?f:f.name, u=typeof f==='string'?null:f.url;return `<div class="file"><span class="ext">${esc(nm.split('.').pop().toUpperCase())}</span><span>${esc(nm)}</span>${u?`<a class="btn" style="margin-left:auto;padding:5px 10px" href="${esc(u)}" target="_blank" rel="noopener">내려받기</a>`:''}</div>`}).join(''):'<p class="note" style="font-size:14px">첨부 파일은 기업마당 원문에서 내려받을 수 있습니다.</p>'}
