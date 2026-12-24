@@ -254,9 +254,9 @@ function viewHome(){
     // 같은 건물 호실이 여러 장 나오지 않게 건물당 1개만
     const pick=(list,n=4)=>{const seen=new Set();return [...list.filter(hasPh),...list.filter(i=>!hasPh(i))].filter(i=>{const b=aucBldg(i.title);if(seen.has(b))return false;seen.add(b);return true}).slice(0,n)};
     // 기준을 먼저 통과한 물건(시세보다 30% 이상 싸게 시작)만 후보로 두고, 그 안에서 사진 있는 것을 먼저 보여준다
-    const cheapF=i=>cheapOK(i)&&i.compare.count>=5&&i.compare.minVsEst<=-30&&i.compare.minVsEst>-60;
+    const cheapF=i=>cheapOK(i)&&i.compare.count>=5&&i.compare.minVsEst<=-30&&i.compare.minVsEst>-60&&apslSane(i);
     // 법원경매 추천: 시세보다 30% 이상 싸고, 사진은 카드가 보일 때 법원경매정보에서 1장만 받아온다
-    const courtL=open.filter(i=>i.src==='court'&&cheapF(i)).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst);
+    const courtL=open.filter(i=>i.src==='court'&&cheapF(i)).sort(cheapRank);
     const court=pick(courtL), card=i=>aucCard(i,{thumb:1});
     return (court.length?`<section class="block">${secHead('법원경매 · 실거래 비교','주변 시세보다 30% 이상 싸게 나온 경매','#auctions','전체 보기').replace('class="more"','class="more" data-gomode="court"')}<div class="rail">${court.map(card).join('')}</div></section>`:'')
       +homeHousing()

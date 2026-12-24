@@ -48,7 +48,7 @@ function viewMarket(){
     ? sidos.map(([k])=>({k,link:true,s:mkStat(rows.filter(i=>i.sido===k))})).filter(g=>g.s.n).slice(0,17)
     : Object.entries(rows.reduce((m,i)=>{const k=i.sgg||'기타';(m[k]=m[k]||[]).push(i);return m},{})).map(([k,a])=>({k,s:mkStat(a)})).sort((a,b)=>b.s.n-a.s.n).slice(0,15);
   const catG=AUC_CATS.slice(1).map(([k,c])=>({k,s:mkStat(rows.filter(i=>c.includes(i.cat)))})).filter(g=>g.s.n);
-  const picks=rows.filter(i=>cheapOK(i)&&i.compare.minVsEst!=null&&i.compare.count>=5&&i.compare.minVsEst<-10&&i.compare.minVsEst>-60&&!/지분/.test(i.title+(i.usage||''))).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst).slice(0,6);
+  const picks=rows.filter(i=>cheapOK(i)&&i.compare.minVsEst!=null&&i.compare.count>=5&&i.compare.minVsEst<-10&&i.compare.minVsEst>-60&&!/지분/.test(i.title+(i.usage||''))).sort(cheapRank).slice(0,6);
   const place=MK.sido==='전체'?'전국':MK.sido, kind=MK.cat==='전체'?(mkC()?'경매 물건':'공매 물건'):MK.cat;
   const lines=[];
   if(deepS.n&&freshS.ratio!=null&&deepS.ratio!=null) lines.push(`${place} ${kind} 중 <b>3회 이상 유찰</b>된 물건은 ${deepS.n.toLocaleString()}건으로, 최저가가 감정가의 평균 <b>${Math.round(deepS.ratio)}%</b>까지 내려와 있어요. 유찰 없는 물건은 ${Math.round(freshS.ratio)}%예요.`);

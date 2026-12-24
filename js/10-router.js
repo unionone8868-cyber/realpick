@@ -26,7 +26,7 @@ function viewAppHome(){
   const uniq=(arr,n)=>{const seen=new Set(),out=[];for(const i of arr){const k=bkey(i);if(seen.has(k))continue;seen.add(k);out.push(i);if(out.length>=n)break}return out};
   // 진행 중 건수: 법원경매 전체 목록을 아직 안 받았으면 홈 후보 파일의 집계를 쓴다
   const liveN=COURT.loaded?live.length:live.filter(i=>i.src!=='court').length+(COURTHM.open||0);
-  const cheapAll=live.filter(i=>cheapOK(i)&&i.compare.count>=5&&i.compare.minVsEst<=-30&&i.compare.minVsEst>-60).sort((a,b)=>a.compare.minVsEst-b.compare.minVsEst);
+  const cheapAll=live.filter(i=>cheapOK(i)&&i.compare.count>=5&&i.compare.minVsEst<=-30&&i.compare.minVsEst>-60&&apslSane(i)).sort(cheapRank);
   const cheapC=cheapAll.filter(i=>i.src==='court');
   const cheap=uniq(cheapC.length?cheapC:cheapAll,10);
   const now=Date.now();

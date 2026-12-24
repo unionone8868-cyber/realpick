@@ -69,6 +69,11 @@ const pctTxt=v=>(v>=0?'+':'')+(Math.round(v*10)/10).toLocaleString()+'%';
 const cmpOdd=i=>!!(i&&i.compare&&!i.compare.skip&&i.compare.apslVsEst!=null&&i.compare.apslVsEst<=-40);
 const overApsl=i=>!!(i&&+i.apsl&&+i.minp>+i.apsl*1.05);
 const cheapOK=i=>!!(i&&i.compare&&!i.compare.skip&&!i.compare.bundle&&!cmpOdd(i)&&!overApsl(i));
+/* '시세보다 싸게 나온 물건' 순서: 할인율 큰 순으로만 줄 세우면 상한(60%) 바로 아래 물건만 모여 전부 "60% 낮아요"로 보인다.
+   비교 거래가 많아 추정이 믿을 만한 물건(아파트·오피스텔 우선)을 앞에 두고, 같은 수준이면 매각기일 가까운 순 */
+const cheapRel=i=>{const c=i.compare||{};return Math.min(c.count||0,60)-(c.mix?20:0)-(c.low?20:0)+(/^(apt|offi)$/.test(i.cat||'')?15:0)};
+const cheapRank=(a,b)=>cheapRel(b)-cheapRel(a)||String(a.bidEnd||'').localeCompare(String(b.bidEnd||''));   // 같은 수준이면 매각기일 가까운 순
+const apslSane=i=>i.compare.apslVsEst==null||i.compare.apslVsEst>-25;   // 감정가가 추정 시세보다 25% 넘게 낮으면 추정이 빗나간 경우가 많다
 /* 공매 상세에서 이용자가 명세서를 보고 직접 체크한 권리 항목 (이 기기에만 저장) */
 const RCK_OPEN=new Set();
 const RCK={get(id){try{return (JSON.parse(localStorage.getItem('rp_rck')||'{}'))[id]||null}catch(e){return null}},
