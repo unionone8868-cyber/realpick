@@ -8565,6 +8565,20 @@ html.app-ui .plan-note {
 .athumb .agrade.g-E {
   background: #d93025;
 }
+/* 권리 확인 전(명세서 미반영): 흰 바탕·점선 테두리로 약하게 + 작은 ? */
+.athumb .agrade.unk {
+  background: rgb(255 255 255/0.92);
+  color: #475569;
+  border: 1.5px dashed #94a3b8;
+  box-shadow: none;
+}
+.athumb .agrade.unk em {
+  font-style: normal;
+  font-size: 10px;
+  font-weight: 700;
+  margin-left: 1px;
+  color: #94a3b8;
+}
 .athumb .aspec,
 .athumb .aclean {
   position: absolute;
@@ -8669,4 +8683,8 @@ html.app-ui .rank-it .rank-no {
 }
 .rank-it > .arow {
   grid-template-columns: 88px minmax(0, 1fr);
+}
+.arow .athumb .agrade.unk em {
+  font-size: 8px;
+  margin-left: 0;
 }

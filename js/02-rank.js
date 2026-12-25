@@ -9,9 +9,11 @@ const RANK_TABS = [
   ...(S_GRADE_ON ? [["S", "S등급"]] : []),
   ["A", "A등급"],
   ["B", "B등급"],
+  ["known", "권리 확인됨"],
   ["clean", "권리 깨끗"],
   ["special", "특수물건"],
 ];
+const GORD = (g) => "SABCDE".indexOf(g) + 1 || 9;
 async function rankLoad() {
   const key = RANK.cat;
   if ((RANK.loading && RANK.key === key) || (RANK.key === key && RANK.rows)) return;
@@ -58,13 +60,17 @@ async function rankLoad() {
     }
   } catch (e) {}
   if (RANK.key !== key) return;
-  // 감정가의 10% 밑으로 떨어진 극단 물건·시세 차이가 너무 큰(-85% 밑) 물건은 추정이 불안해 순위에서 뺀다. 같은 점수면 비교 거래가 많은(믿을 만한) 물건 먼저
+  // 감정가의 10% 밑으로 떨어진 극단 물건·시세 차이가 너무 큰(-85% 밑) 물건은 추정이 불안해 순위에서 뺀다. 같은 등급이면 권리 확인된 물건 → 점수 → 비교 거래가 많은(믿을 만한) 물건 순
   RANK.rows = all
     .filter((it) => it.compare && it.compare.minVsEst > -85 && !(+it.ratio && +it.ratio < 10))
     .slice(0, 600)
     .map((it) => ({ it, ...aucGrade(it), tags: specialTags(it) }))
     .filter((r) => r.grade !== "-")
-    .sort((a, b) => b.score - a.score || cheapRank(a.it, b.it));
+    // 같은 등급 안에서는 명세서로 권리를 확인한 물건을 먼저 (확인 전 물건은 등급이 바뀔 수 있어서)
+    .sort(
+      (a, b) =>
+        GORD(a.grade) - GORD(b.grade) || (a.level === "unknown") - (b.level === "unknown") || b.score - a.score || cheapRank(a.it, b.it),
+    );
   RANK.loading = false;
   softRender();
 }
@@ -76,6 +82,7 @@ function viewRank() {
       (RANK.tab === "S" && r.grade === "S") ||
       (RANK.tab === "A" && r.grade === "A") ||
       (RANK.tab === "B" && r.grade === "B") ||
+      (RANK.tab === "known" && r.level !== "unknown") ||
       (RANK.tab === "clean" && (r.level === "low" || r.level === "none") && !r.tags.length) ||
       (RANK.tab === "special" && r.tags.length),
   );
@@ -86,6 +93,7 @@ function viewRank() {
         (k === "S" && r.grade === "S") ||
         (k === "A" && r.grade === "A") ||
         (k === "B" && r.grade === "B") ||
+        (k === "known" && r.level !== "unknown") ||
         (k === "clean" && (r.level === "low" || r.level === "none") && !r.tags.length) ||
         (k === "special" && r.tags.length),
     ).length;
@@ -97,7 +105,7 @@ function viewRank() {
     )
       .map(([k]) => `<button type="button" class="tchip" aria-pressed="${RANK.cat === k}" data-rankcat="${esc(k)}">${esc(k)}</button>`)
       .join("")}</div>
-    <p class="note" style="margin:8px 0 14px">시세보다 싸게 시작하는 진행 중 법원경매 물건 중 할인율이 큰 600건을 리얼픽 등급 점수로 다시 줄 세웠어요 (감정가의 10% 밑이거나 시세보다 85% 넘게 싼 극단 물건은 추정이 불안해 뺐어요). <b>특수물건</b>(지분·유치권·법정지상권 등)은 빼지 않고 꼬리표로 표시해요. 권리는 매각물건명세서가 나온 물건만 반영돼요. 참고용 계산이에요.</p>
+    <p class="note" style="margin:8px 0 14px">시세보다 싸게 시작하는 진행 중 법원경매 물건 중 할인율이 큰 600건을 리얼픽 등급 점수로 다시 줄 세웠어요 (감정가의 10% 밑이거나 시세보다 85% 넘게 싼 극단 물건은 추정이 불안해 뺐어요). <b>특수물건</b>(지분·유치권·법정지상권 등)은 빼지 않고 꼬리표로 표시해요. 권리는 매각물건명세서가 나온 물건만 반영돼요. 참고용 계산이에요. 점선 테두리에 <b>?</b>가 붙은 등급은 매각물건명세서를 아직 반영하지 않아 바뀔 수 있어요.</p>
     ${
       RANK.loading || !RANK.rows
         ? '<div class="empty">물건을 불러와 등급을 매기는 중이에요…</div>'

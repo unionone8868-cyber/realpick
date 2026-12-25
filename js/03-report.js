@@ -140,7 +140,9 @@ function thumbBadges(it) {
     tags = specialTags(it);
   const gb =
     g.grade && g.grade !== "-"
-      ? `<span class="agrade g-${g.grade}" title="리얼픽 등급 ${g.grade}${g.level === "unknown" ? " · 권리 확인 전" : ""}">${g.grade}</span>`
+      ? g.level === "unknown"
+        ? `<span class="agrade g-${g.grade} unk" title="리얼픽 등급 ${g.grade} · 권리 확인 전 (명세서를 읽으면 바뀔 수 있어요)">${g.grade}<em>?</em></span>`
+        : `<span class="agrade g-${g.grade}" title="리얼픽 등급 ${g.grade} · 명세서 권리 반영">${g.grade}</span>`
       : "";
   const sb = tags.length
     ? `<span class="aspec" title="특수물건: ${esc(tags.join(", "))}">특수 · ${esc(tags.slice(0, 2).join("·"))}${tags.length > 2 ? " 외" : ""}</span>`

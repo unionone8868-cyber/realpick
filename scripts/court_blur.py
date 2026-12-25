@@ -243,11 +243,15 @@ def main():
     #   (명세서 작성일이 기록되면 다시 읽지 않음 · 2026-12-24부터 모든 용도 · 사진 밀린 물건이 1,500건 넘으면 한 번에 300건, 아니면 500건, 최대 40분 · 사진 처리와 같은 간격으로)
     #   사진 처리 시간(105분)은 권리 읽기가 끝난 뒤부터 센다 → 사진 붙는 속도는 그대로
     soon = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600 + 8 * 86400))
-    rtodo = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if (i.get("bidEnd") or "") <= soon and k in done and not (len(rts.get(k) or []) >= 5 and rts[k][4])][:(10 if DRY else int(os.environ.get("RIGHTS_LIMIT") or (300 if len([k for k in live if k not in done]) > 1500 else 500)))]
-    print("권리 다시 읽기", len(rtodo), "건")
+    #   2026-12-26: 매각 8일 안쪽인데 명세서를 아직 못 읽은 물건이 많으면(300건 넘음) 권리 읽기에 최대 75분·700건까지 쓴다 (요청 간격은 그대로)
+    #   → 이용자가 곧 입찰할 물건의 '권리 확인 전'을 먼저 줄인다. 대신 사진 처리 시간을 그만큼 줄여 작업 전체 시간(165분 한도)은 넘지 않게
+    rall = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if (i.get("bidEnd") or "") <= soon and k in done and not (len(rts.get(k) or []) >= 5 and rts[k][4])]
+    rmin = 75 if len(rall) > 300 else 40
+    rtodo = rall[:(10 if DRY else int(os.environ.get("RIGHTS_LIMIT") or (700 if rmin == 75 else 300 if len([k for k in live if k not in done]) > 1500 else 500)))]
+    print("권리 다시 읽기", len(rtodo), "건 (8일 안쪽 못 읽은 물건", len(rall), "건 · 최대", rmin, "분)")
     nr = 0
     for cid in rtodo:
-        if time.time() - t_start > 40 * 60: break
+        if time.time() - t_start > rmin * 60: break
         time.sleep(GAP + random.random() * 2)
         try: _, rflag = pictures(cid)
         except Blocked: print("차단 신호 → 권리 다시 읽기 멈춤"); break
@@ -256,9 +260,10 @@ def main():
         if DRY and nr <= 3: print("권리 예시", rflag[0], "보증금", rflag[1], "기준일 있음" if rflag[2] else "-", "명세서", "있음" if rflag[3] else "-")
     if nr: save_index(); print("권리 다시 읽음", nr, "건 · 보증금 금액 있음", sum(1 for k in rtodo if len(rts.get(k) or []) > 2 and rts[k][2]))   # 예전 기록은 칸이 짧을 수 있음 (12-24 실패 원인)
     if DRY: print("시험 실행: 사진 처리는 건너뜀"); return
+    MAXMIN = min(MAXMIN, max(30, 150 - (time.time() - t_start) / 60))   # 권리 읽기에 쓴 만큼 사진 시간을 줄임 (작업 한도 165분, 준비 시간 여유 15분)
     t_start = time.time()
     for cid in todo:
-        if time.time() - t_start > MAXMIN * 60: print("시간 한도", MAXMIN, "분 → 저장하고 멈춤"); break
+        if time.time() - t_start > MAXMIN * 60: print("시간 한도", round(MAXMIN), "분 → 저장하고 멈춤"); break
         wait = GAP + random.random() * 2 - (time.time() - t_last)   # 사진 처리에 걸린 시간만큼 덜 쉰다
         if wait > 0: time.sleep(wait)
         t_last = time.time()
