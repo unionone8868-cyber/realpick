@@ -208,6 +208,9 @@ test("주소 → 동·층·호, 주택 공시가격 열쇠", () => {
   });
   assert.deepEqual(unitOf("서울 마포구 망원동 10 지하1층 101호"), { dong: "", floor: "-1", ho: "101" });
   assert.equal(unitOf("경상북도 포항시 남구 효자동 533-33"), null);
+  assert.deepEqual(unitOf("경기도 수원시 팔달구 우만동 484 201 다세대주택"), { dong: "", floor: "", ho: "201" }, "공매 주소 모양");
+  assert.deepEqual(unitOf("광주광역시 북구 용봉동 1492 105동 301호 아파트"), { dong: "105", floor: "", ho: "301" });
+  assert.equal(unitOf("경기도 수원시 팔달구 우만동 484 B101 다세대주택"), null, "지하(B)는 아직 안 함");
   const P = "4711325046117610000";
   assert.equal(houseKey({ cat: "apt", title: "포항시 초곡리 1761 106동 26층2603호", area: 84.98 }, P), `A|${P}|106|2603|84.98|26`);
   assert.equal(houseKey({ cat: "sh", title: "포항시 해도동 10-8" }, P), `H|${P}`);
@@ -240,6 +243,9 @@ test("공시지가 기반 토지 시세 추정", () => {
   assert.equal(a.minVsEst, -30);
   assert.ok(!items.find((i) => i.id === "xb").compare && !items.find((i) => i.id === "xc").compare);
   assert.equal(gsjCompare(items).n, 1, "다시 돌려도 같은 결과");
+  const onbid = [mk("o", { area: undefined, landArea: 100 })]; // 공매는 landArea
+  assert.equal(gsjCompare(onbid, items).n, 1, "공매 토지도 진행 물건 배율로 추정");
+  assert.equal(onbid[0].compare.est, 2e6);
   assert.ok(!g("cheapOK")({ ...items.find((i) => i.id === "xa"), apsl: 2e6 }), "공시지가 추정은 '싼 물건' 목록에서 제외");
 });
 

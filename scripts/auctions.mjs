@@ -9,7 +9,6 @@
 //      아파트는 같은 단지·비슷한 면적 거래를 먼저 찾습니다.
 //   실거래 공개 자료는 지번 일부가 가려져 있어 "이 물건의 직전 거래가"는 알 수 없습니다.
 import { readFile } from "node:fs/promises";
-import { addLandPrices } from "./landprice.mjs";
 import { addBuildingInfo } from "./building.mjs";
 import { addOnbidDetails } from "./onbiddetail.mjs";
 import { loadPriceIndex, applyPriceIndex } from "./priceindex.mjs";
@@ -552,7 +551,7 @@ export async function buildAuctions(key, { readJson, writeJson, nowKST, log = co
     it.compare = compareItem(it, keys.flatMap(k => cache.entries[k].rows));
     if (it.compare && !it.compare.skip) compared++;
   }
-  try { const lp = await addLandPrices(items, cache, { log }); compared += lp.added; } catch (e) { log("  공시지가 추정 실패: " + e.message); }
+  // 토지 공시지가 기반 시세 추정·주택 공시가격은 뒤 단계(scripts/court-gsj.mjs, 서울 서버 경유)에서 법원경매와 함께 붙인다
   items.sort((a, b) => (a.bidEnd || "9").localeCompare(b.bidEnd || "9"));
   // 정확도 점검: 실거래로만 낸 추정(감정가 섞기 전)이 감정가와 30% 안에 드는 비율 (종류별)
   const acc = {};

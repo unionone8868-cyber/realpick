@@ -226,13 +226,24 @@ if (import.meta.url === `file://${process.argv[1]}`) {
     ["DATA_GO_KR_KEY", "공매 대표 사진", key => buildPhotos(key, { readJson, writeJson })],
     ["DATA_GO_KR_KEY", "이번 주 실거래", () => buildDeals({ readJson, writeJson, nowKST })],
     ["KAKAO_REST_KEY", "지도 좌표", key => geocodeAll(key, { readJson, writeJson })],
-    ["KAKAO_REST_KEY", "법원경매 공시지가", key => courtLandPrices(key, { readJson, writeJson })]
+    ["KAKAO_REST_KEY", "공시지가·공시가격(법원경매·공매)", key => courtLandPrices(key, { readJson, writeJson })]
   ];
+  // 공공데이터포털 등이 잠깐 접속이 안 되는 일이 잦다 → 접속 문제(일시 장애)는 2회 연속(하루 1번 실행 → 이틀 연속)일 때만 '실패'로 알림
+  // 코드 오류·키 문제처럼 일시 장애가 아닌 실패는 바로 알림. 기록: update-health.json (작업별 연속 실패 횟수)
+  const TRANSIENT = /fetch failed|timed? ?out|ETIMEDOUT|ECONNRESET|ECONNREFUSED|EAI_AGAIN|socket|other side closed|응답이 비었|HTTP 5\d\d|\b50[234]\b/i;
+  const health = await readJson("update-health.json", {});
   for (const [env, name, fn] of tasks) {
     const key = process.env[env];
     if (!key) { console.log(`${name}: ${env}가 없어 건너뜁니다`); continue; }
-    try { await fn(key); } catch (e) { failed = true; console.error(`${name} 실패: ${e.message}`); }
+    try { await fn(key); delete health[name]; }
+    catch (e) {
+      const h = (health[name] = { n: (health[name]?.n || 0) + 1, at: nowKST(), err: String(e.message).slice(0, 200) });
+      const temp = TRANSIENT.test(e.message);
+      if (!temp || h.n >= 2) failed = true;
+      console.error(`${name} 실패${temp ? ` (접속 문제 ${h.n}회 연속${h.n >= 2 ? " → 알림" : " · 2회 연속이면 알림"})` : ""}: ${e.message}`);
+    }
   }
+  await writeJson("update-health.json", health);
   try { await packAuctions(); } catch (e) { console.error(`목록 파일 정리 실패: ${e.message}`); }
   try { const { buildLite } = await import("./lite.mjs"); await buildLite(); } catch (e) { console.error(`화면용 목록 만들기 실패: ${e.message}`); }
   if (failed) process.exitCode = 1;

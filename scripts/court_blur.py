@@ -95,6 +95,10 @@ def warm():
         except requests.exceptions.RequestException as e:
             if k == 4: raise
             print("법원 사이트 연결 안 됨, 다시 시도", k + 1, str(e)[:60]); time.sleep(120 * (k + 1))
+def warm_ok():
+    # 다섯 번 다 안 되면 False → 지금까지 한 것을 저장하고 조용히 멈춘다 (법원 사이트가 오래 안 되면 상태 점검(health)이 12시간 기준으로 알림)
+    try: warm(); return True
+    except requests.exceptions.RequestException as e: print("법원 사이트가 계속 연결되지 않음 → 저장하고 멈춤:", str(e)[:80]); return False
 def pictures(cid):
     m = re.match(r"^C(B\d{6})-(\d{8,16})-(\d{1,3})$", cid)
     r = S.post(B + "/pgj/pgj15B/selectAuctnCsSrchRslt.on", timeout=40, json={"dma_srchGdsDtlSrch": {"csNo": m[2], "cortOfcCd": m[1], "dspslGdsSeq": m[3], "pgmId": "PGJ151F01", "srchInfo": {}}},
@@ -221,7 +225,8 @@ def main():
         if k not in picked and k not in done: picked.add(k); todo.append(k)
     todo = todo[:LIMIT]
     print("이번에 처리", len(todo), "/ 남은 물건", len([k for k in live if k not in done]))
-    warm(); n = nb = nfail = 0; t_last = 0
+    n = nb = nfail = 0; t_last = 0
+    if not warm_ok(): return
     def save_index():
         cur = [k for k, v in done.items() if k in live and v == 1]   # 화면은 사진 있는 물건만 본다
         # 512KB 제한 때문에 묶어서 적는다: g[법원][사건번호 앞 8자리] = "뒷자리-물건번호,..." (예: CB000510-20240130007251-1 → g.B000510["20240130"]에 "007251-1")
@@ -260,13 +265,16 @@ def main():
         try:
             try: pics, rflag = pictures(cid)
             except requests.exceptions.ConnectionError:   # 법원 서버가 쉬는 연결을 끊은 경우: 새 연결로 한 번 더
-                time.sleep(2); S.close(); warm(); pics, rflag = pictures(cid)
+                time.sleep(2); S.close()
+                if not warm_ok(): break
+                pics, rflag = pictures(cid)
         except Blocked:
             print("차단 신호 → 지금까지", n, "건 저장하고 멈춤"); break
         except Exception as e:
             nfail += 1; print("실패", cid, str(e)[:80])
             if nfail >= 8: print("실패가 많아 멈춤"); break
-            warm(); continue
+            if not warm_ok(): break
+            continue
         P = []; thumb = None
         for i, (s, code) in enumerate(pics):
             try:

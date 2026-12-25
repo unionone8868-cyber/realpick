@@ -24,6 +24,11 @@ export function unitOf(text) {
   const fh = [...s.matchAll(/(?:제\s*)?(지하\s*)?(\d{1,3})\s*층\s*(?:제\s*)?(\d{1,5})\s*호/g)].pop();
   if (fh) { floor = (fh[1] ? "-" : "") + fh[2]; ho = fh[3]; }
   else { const h = [...s.matchAll(/(?:^|\s)(?:제\s*)?(\d{1,5})\s*호(?=\s|$|,)/g)].pop(); if (h) ho = h[1]; }
+  if (!ho) {
+    // 공매 주소 모양: "… 우만동 484 201 다세대주택" (번지 뒤 숫자만, '호' 없음)
+    const m = s.match(/\d+(?:-\d+)?\s+(?:([0-9A-Za-z가-힣]{1,6})동\s+)?(\d{3,5})\s+(?:아파트|다세대주택|연립주택|오피스텔|주상복합|도시형생활주택|공동주택|빌라)\s*$/);
+    if (m) return { dong: m[1] || "", floor: "", ho: m[2] };
+  }
   if (!ho) return null;
   const d = s.match(/(?:^|\s)(?:제\s*)?([0-9A-Za-z가-힣]{1,6}?)동\s+(?=(?:제\s*)?(?:지하\s*)?\d{1,3}\s*층|(?:제\s*)?\d{1,5}\s*호)/);
   return { dong: d ? d[1] : "", floor, ho };
@@ -38,13 +43,14 @@ export function houseKey(it, pnu) {
   return ["A", pnu, u.dong, u.ho, a, u.floor].join("|");
 }
 const median = (a) => { a = a.filter((x) => isFinite(x)).sort((x, y) => x - y); return a.length ? a[Math.floor(a.length / 2)] : null; };
-// 실거래 비교를 못 한 토지에 공시지가 기반 시세 추정 (공매 scripts/landprice.mjs 와 같은 방식)
+// 실거래 비교를 못 한 토지에 공시지가 기반 시세 추정 (법원경매·공매 공통)
 //  배율 = 같은 시·도에서 실거래 비교가 된 토지들의 '실거래 ㎡당 ÷ 공시지가' 가운데 값 (10건 미만이면 전국 값)
 //  감정가와 2배 넘게 차이 나면 면적·필지가 안 맞는 경우가 많아 쓰지 않는다 · 지분·여러 필지 묶음 제외
 export function gsjCompare(items, ref = items) {
   // ref: 배율을 구할 물건들 (예정물건 목록은 시세 비교가 없어 진행 물건 목록의 배율을 함께 쓴다)
-  const land = items.filter((it) => it.cat === "land" && it.gsj?.[1] > 0 && +it.area > 0);
-  const pool = ref.filter((it) => it.cat === "land" && it.gsj?.[1] > 0 && +it.area > 0);
+  const areaOf = (it) => +(it.landArea || it.area) || 0;   // 공매는 landArea, 법원경매는 area
+  const land = items.filter((it) => it.cat === "land" && it.gsj?.[1] > 0 && areaOf(it) > 0);
+  const pool = ref.filter((it) => it.cat === "land" && it.gsj?.[1] > 0 && areaOf(it) > 0);
   const real = (it) => it.compare && !it.compare.skip && !it.compare.src && it.compare.perM2 > 0;
   const r = (it) => it.compare.perM2 / it.gsj[1];
   const all = pool.filter(real).map(r).filter((x) => x > 0.3 && x < 10), nat = median(all) || 1.5, by = {};
@@ -52,13 +58,13 @@ export function gsjCompare(items, ref = items) {
   let n = 0;
   for (const it of land) {
     if (it.compare?.src === "gsj") delete it.compare;          // 다시 계산
-    if (real(it) || it.compare?.bundle || it.share || /지분/.test(it.title || "") || /외\s*\d*\s*필지|\d+\s*필지|일괄/.test(it.title || "")) continue;
+    if (real(it) || it.compare?.bundle || it.bundle || it.share || /지분/.test(it.title || "") || /외\s*\d*\s*필지|\d+\s*필지|일괄/.test(it.title || "")) continue;
     if (!it.minp || !it.apsl) continue;
-    const k = by[it.sido]?.length >= 10 ? median(by[it.sido]) : nat, perM2 = Math.round(it.gsj[1] * k), est = Math.round(perM2 * +it.area);
+    const k = by[it.sido]?.length >= 10 ? median(by[it.sido]) : nat, perM2 = Math.round(it.gsj[1] * k), est = Math.round(perM2 * areaOf(it));
     if (est > it.apsl * 2 || est < it.apsl / 2) continue;
     it.compare = {
       src: "gsj", basis: `공시지가(${it.gsj[0]}년 ㎡당 ${it.gsj[1].toLocaleString()}원) × ${by[it.sido]?.length >= 10 ? it.sido : "전국"} 토지 시세 배율 ${k.toFixed(2)}`,
-      count: 0, perM2, est, area: +it.area,
+      count: 0, perM2, est, area: areaOf(it), samples: [],
       minVsEst: Math.round((it.minp / est - 1) * 1000) / 10, apslVsEst: Math.round((it.apsl / est - 1) * 1000) / 10,
     };
     n++;
@@ -71,8 +77,9 @@ async function oidc() {
   return (await (await fetch(u + "&audience=realpick-land-price", { headers: { Authorization: "Bearer " + t } })).json()).value;
 }
 
+// 법원경매(진행·예정)와 온비드 공매 목록 모두 (2026-12-26: 공매도 추가 — 예전 scripts/landprice.mjs는 해외 접속 차단으로 작동하지 않았음)
 export async function courtLandPrices(kakaoKey, { readJson, writeJson, log = console.log }) {
-  const files = ["court-list.json", "court-plan-list.json"];
+  const files = ["court-list.json", "court-plan-list.json", "auctions.json"];
   const docs = []; for (const f of files) { const d = await readJson(f, null); if (d?.items?.length) docs.push([f, d]); }
   if (!docs.length) { log("공시지가: 법원경매 목록 없음"); return; }
   const items = docs.flatMap(([, d]) => d.items).sort((a, b) => String(a.bidEnd || "9").localeCompare(String(b.bidEnd || "9")));
