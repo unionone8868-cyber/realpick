@@ -1,0 +1,7 @@
+node_modules
+*.json
+space/
+court-detail/
+court-hist/
+pred-ledger/
+tex/
