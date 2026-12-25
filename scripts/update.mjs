@@ -241,7 +241,7 @@ if (import.meta.url === `file://${process.argv[1]}`) {
 // 목록 파일 가볍게: 상세 화면에서만 쓰는 '최근 거래 사례'는 auction-samples.json으로 빼고, 사진 주소의 공통 앞부분을 줄인다
 // 홈 화면용 법원경매 후보: 아직 매각 전이고 주변 시세보다 30~60% 싸게 시작하는 물건 (전체 목록은 커서 홈에서 받지 않는다)
 // 할인율 큰 순으로만 고르면 60% 상한 바로 아래 물건만 모인다 → 비교 거래가 많은(추정이 믿을 만한) 물건을 먼저, 아파트·오피스텔 우선
-const rel = (i) => { const c = i.compare || {}; return Math.min(c.count || 0, 60) - (c.mix ? 20 : 0) - (c.low ? 20 : 0) + (/^(apt|offi)$/.test(i.cat || "") ? 15 : 0); };
+function rel(i) { const c = i.compare || {}; return Math.min(c.count || 0, 60) - (c.mix ? 20 : 0) - (c.low ? 20 : 0) + (/^(apt|offi)$/.test(i.cat || "") ? 15 : 0); }   // function: 위쪽 main()이 먼저 실행되므로 const면 초기화 전 오류 (12-25 수정)
 async function writeCourtHome(items) {
   const now = Date.now(), open = (i) => i.bidEnd && Date.parse(i.bidEnd.replace(" ", "T") + ":00+09:00") > now;
   const cheap = items.filter((i) => open(i) && i.compare && !i.compare.skip && !i.compare.bundle && i.compare.count >= 5 && i.compare.minVsEst <= -30 && i.compare.minVsEst > -60 && (i.compare.apslVsEst == null || i.compare.apslVsEst > -25))
