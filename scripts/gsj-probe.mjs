@@ -1,23 +1,23 @@
-// 시험용(수동): 법원경매 물건 주소 → 카카오로 필지번호(PNU) 만들기 → 공시지가 조회가 되는 곳 확인 (키·응답 원문은 출력하지 않음)
+// 시험용(수동): 공동주택가격·개별주택가격 응답 모양 확인 → vworld-probe 서버 함수(서울 리전, GitHub 서명 토큰으로만 호출)
 import { readFile } from "node:fs/promises";
+import { lotAddress } from "./court-gsj.mjs";
 const c = JSON.parse(await readFile(new URL("../court-list.json", import.meta.url), "utf8"));
-const lot = (t) => { const s = String(t || "").replace(/\(.*?\)|\[.*?\]/g, " ").replace(/\s+/g, " ").trim(); const m = s.match(/^(.+?(?:동|리|가|읍|면)\d*\s+(?:산\s*)?\d+(?:-\d+)?)(?=\s|,|외|번지|$)/); return m ? m[1] : null; };
-const pick = [...c.items.filter((i) => i.cat === "land").slice(0, 3), ...c.items.filter((i) => i.cat === "apt").slice(0, 3)];
-const K = (process.env.KAKAO_REST_KEY || "").trim(), D = (process.env.DATA_GO_KR_KEY || "").trim(), V = (process.env.VWORLD_KEY || "").trim();
-const y = new Date().getFullYear();
-for (const it of pick) {
-  const q = lot(it.title); let pnu = null, note = "";
-  try {
-    const r = await fetch(`https://dapi.kakao.com/v2/local/search/address.json?size=1&query=${encodeURIComponent(q)}`, { headers: { Authorization: `KakaoAK ${K}` } });
-    const d = (await r.json()).documents?.[0]?.address; note = `kakao ${r.status}`;
-    if (d?.b_code) pnu = d.b_code + (d.mountain_yn === "Y" ? "2" : "1") + String(d.main_address_no || 0).padStart(4, "0") + String(d.sub_address_no || 0).padStart(4, "0");
-  } catch (e) { note = "kakao 실패 " + e.message; }
-  let a = "", b = "";
-  if (pnu) {
-    for (const yy of [y, y - 1]) {
-      try { const r = await fetch(`https://apis.data.go.kr/1611000/nsdi/IndvdLandPriceService/attr/getIndvdLandPriceAttr?serviceKey=${encodeURIComponent(D)}&pnu=${pnu}&stdrYear=${yy}&format=json&numOfRows=5&pageNo=1`); const t = await r.text(); let p = null; try { const j = JSON.parse(t); p = j?.indvdLandPrices?.field?.[0]?.pblntfPclnd || null } catch {} a += ` ${yy}:${r.status}${p ? " ㎡당" + p : " " + t.replace(/\s+/g, " ").slice(0, 80)}`; } catch (e) { a += ` ${yy}:실패 ${e.message}`; }
-    }
-    try { const r = await fetch(`https://api.vworld.kr/ned/data/getIndvdLandPriceAttr?key=${encodeURIComponent(V)}&domain=unionone8868-cyber.github.io&pnu=${pnu}&stdrYear=${y - 1}&format=json&numOfRows=5&pageNo=1`); b = `${r.status}`; } catch (e) { b = "실패 " + (e.cause?.code || e.message); }
-  }
-  console.log(`[${it.cat}] ${q} → PNU ${pnu || "-"} (${note}) | 공공데이터포털:${a || " -"} | 브이월드: ${b || "-"}`);
+const K = (process.env.KAKAO_REST_KEY || "").trim(), y = new Date().getFullYear();
+async function pnu(q) {
+  const r = await fetch(`https://dapi.kakao.com/v2/local/search/address.json?size=1&query=${encodeURIComponent(q)}`, { headers: { Authorization: `KakaoAK ${K}` } });
+  const d = (await r.json()).documents?.[0]?.address;
+  return d?.b_code ? d.b_code + (d.mountain_yn === "Y" ? "2" : "1") + String(d.main_address_no || 0).padStart(4, "0") + String(d.sub_address_no || 0).padStart(4, "0") : null;
 }
+const apt = [], house = [];
+for (const it of [...c.items.filter((i) => i.cat === "apt").slice(0, 2), ...c.items.filter((i) => i.cat === "rh").slice(0, 2)]) {
+  const p = await pnu(lotAddress(it.title)); if (!p) continue;
+  const dong = (it.title.match(/(\S+)동\s+(?:\d+층|제?\d+층)/) || [])[1] || "", ho = (it.title.match(/(\d+)호/) || [])[1] || "";
+  console.log(it.cat, it.title, "→", p, "동", dong, "호", ho);
+  apt.push({ qs: [`pnu=${p}&stdrYear=${y}`, `pnu=${p}&stdrYear=${y}&dongNm=${encodeURIComponent(dong)}&hoNm=${encodeURIComponent(ho)}`, `pnu=${p}&stdrYear=${y - 1}&hoNm=${encodeURIComponent(ho)}`] });
+}
+for (const it of c.items.filter((i) => i.cat === "sh").slice(0, 3)) { const p = await pnu(lotAddress(it.title)); if (p) { console.log("sh", it.title, "→", p); house.push(`pnu=${p}&stdrYear=${y}`, `pnu=${p}&stdrYear=${y - 1}`); } }
+const u = process.env.ACTIONS_ID_TOKEN_REQUEST_URL, t = process.env.ACTIONS_ID_TOKEN_REQUEST_TOKEN;
+const tok = (await (await fetch(u + "&audience=realpick-land-price", { headers: { Authorization: "Bearer " + t } })).json()).value;
+const r = await fetch("https://yyfpkwxqgmwqslsdbilf.supabase.co/functions/v1/vworld-probe", { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, "x-region": "ap-northeast-2" }, body: JSON.stringify({ apt, house }) });
+console.log("HTTP", r.status);
+for (const x of await r.json()) console.log(JSON.stringify(x));

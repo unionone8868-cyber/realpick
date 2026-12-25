@@ -1,6 +1,6 @@
-name: 공시지가 조회 시험 (수동)
+name: 공시가격 조회 시험 (수동)
 on: workflow_dispatch
-permissions: { contents: read }
+permissions: { contents: read, id-token: write }
 jobs:
   probe:
     runs-on: ubuntu-latest
@@ -12,5 +12,3 @@ jobs:
       - run: node scripts/gsj-probe.mjs
         env:
           KAKAO_REST_KEY: ${{ secrets.KAKAO_REST_KEY }}
-          DATA_GO_KR_KEY: ${{ secrets.DATA_GO_KR_KEY }}
-          VWORLD_KEY: ${{ secrets.VWORLD_KEY }}
