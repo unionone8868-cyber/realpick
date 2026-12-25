@@ -20,7 +20,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm i --no-save playwright@1.49 proj4@2 && npx playwright install --with-deps chromium
+      - run: npm i --no-save --omit=dev playwright@1.49 proj4@2 && npx playwright install --with-deps chromium
       - run: node scripts/courtauction.mjs
         if: inputs.only_plan != 'y'
         env: { COURT_DRY: '${{ inputs.dry }}', COURT_DIAG: '${{ inputs.diag }}', COURT_ONLY: '${{ inputs.only }}' }

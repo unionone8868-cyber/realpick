@@ -17,7 +17,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with: { node-version: 22 }
-      - run: npm i --no-save playwright@1.49 && npx playwright install --with-deps chromium
+      - run: npm i --no-save --omit=dev playwright@1.49 && npx playwright install --with-deps chromium
       - run: node scripts/court-results.mjs
         env: { COURT_DRY: '${{ inputs.dry }}' }
       - run: node scripts/ai-score.mjs || true
