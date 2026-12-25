@@ -257,3 +257,16 @@ test("매각 정보: 주택 공시가격 표시, 계산기에 공시가격 채�
   assert.match(g("hpcRow")({ cat: "sh", hpc: [2026, 96300000] }), /개별주택가격/);
   assert.equal(g("hpcRow")({ cat: "apt" }), "");
 });
+
+test("S등급 조건 (아직 꺼 둠)", () => {
+  const sq = g("sQualifies");
+  const base = { grade: "A", score: 94, basis: "mkt", rights: { level: "low" }, tags: [], c: { count: 25 }, sim: { roi: 28 } };
+  assert.equal(g("S_GRADE_ON"), false, "대표님 확인 전에는 꺼 둠");
+  assert.ok(sq(base));
+  assert.ok(!sq({ ...base, rights: { level: "unknown" } }), "명세서 안 읽은 물건 제외");
+  assert.ok(!sq({ ...base, tags: ["지분"] }), "특수물건 제외");
+  assert.ok(!sq({ ...base, basis: "gsj" }), "공시지가 추정 제외");
+  assert.ok(!sq({ ...base, c: { count: 6 } }), "거래 사례 부족 제외");
+  assert.ok(!sq({ ...base, score: 90 }));
+  assert.ok(!sq({ ...base, sim: { roi: 12 } }));
+});

@@ -6,6 +6,7 @@
 const RANK = { tab: "all", cat: "전체", rows: null, loading: false, key: "", shown: 30 };
 const RANK_TABS = [
   ["all", "전체 순위"],
+  ...(S_GRADE_ON ? [["S", "S등급"]] : []),
   ["A", "A등급"],
   ["B", "B등급"],
   ["clean", "권리 깨끗"],
@@ -72,6 +73,7 @@ function viewRank() {
   const rows = (RANK.rows || []).filter(
     (r) =>
       RANK.tab === "all" ||
+      (RANK.tab === "S" && r.grade === "S") ||
       (RANK.tab === "A" && r.grade === "A") ||
       (RANK.tab === "B" && r.grade === "B") ||
       (RANK.tab === "clean" && (r.level === "low" || r.level === "none") && !r.tags.length) ||
@@ -81,6 +83,7 @@ function viewRank() {
     (RANK.rows || []).filter(
       (r) =>
         k === "all" ||
+        (k === "S" && r.grade === "S") ||
         (k === "A" && r.grade === "A") ||
         (k === "B" && r.grade === "B") ||
         (k === "clean" && (r.level === "low" || r.level === "none") && !r.tags.length) ||

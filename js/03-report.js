@@ -67,6 +67,26 @@ function specRights(it) {
   return { level, why, spec: true, specDay: when };
 }
 /* 썸네일·목록용 등급 기억 (같은 물건·같은 가격·같은 명세서면 다시 계산하지 않음) */
+/* S등급 (준비됨 · 아직 꺼 둠): 매각물건명세서 읽기가 충분히 쌓이면 후보 수를 보고 켠다 (대표님 지시 2026-12-24)
+ * 조건: A등급이면서 ① 점수 92 이상 ② 명세서를 읽었고 인수 권리 없음 ③ 특수물건 꼬리표 없음
+ *       ④ 실거래 비교(공시지가·감정가 추정 아님)이고 거래 사례 10건 이상, 감정가 섞음·표본 부족 표시 없음 ⑤ 참고 입찰가에 낙찰받아 팔면 내 돈 대비 20% 이상 */
+// 켜고 끄는 값 S_GRADE_ON은 js/00-core.js에 있음 (등급 순위 화면이 먼저 읽기 때문)
+function sQualifies(a) {
+  const c = a.c || {};
+  return !!(
+    a.grade === "A" &&
+    a.score >= 92 &&
+    a.rights?.level === "low" &&
+    !(a.tags || []).length &&
+    a.basis === "mkt" &&
+    !c.src &&
+    (c.count || 0) >= 10 &&
+    !c.mix &&
+    !c.low &&
+    a.sim &&
+    a.sim.roi >= 20
+  );
+}
 const GRC = new Map();
 function aucGrade(it) {
   const k = it.id + "|" + it.minp + "|" + (it.rt ? it.rt[3] + it.rt[0] : "") + "|" + (typeof MKT !== "undefined" && MKT.loaded ? 1 : 0);
@@ -74,7 +94,7 @@ function aucGrade(it) {
   if (!g) {
     try {
       const a = aucAnalyze(it);
-      g = { grade: a.grade, score: a.score, level: a.rights.level };
+      g = { grade: a.grade, score: a.score, level: a.rights.level, sOk: a.sOk };
     } catch (e) {
       g = { grade: "-", score: 0, level: "unknown" };
     }
@@ -371,10 +391,12 @@ function aucAnalyze(it) {
   score = Math.max(0, Math.min(100, score));
   const basis = disc != null ? (c?.src === "gsj" ? "gsj" : "mkt") : apsl && minp ? "apsl" : null;
   if (basis === "apsl" || basis === "gsj" || c?.bundle) score = Math.min(score, 80);
-  const grade = !basis ? "-" : score >= 85 ? "A" : score >= 72 ? "B" : score >= 58 ? "C" : score >= 45 ? "D" : "E";
-  return { est, disc, fair, rights, score, grade, basis, pros, cons, c, x, sim, expBid };
+  let grade = !basis ? "-" : score >= 85 ? "A" : score >= 72 ? "B" : score >= 58 ? "C" : score >= 45 ? "D" : "E";
+  const sOk = sQualifies({ grade, score, basis, rights, c, sim, tags: it.src === "court" ? specialTags(it) : [] });
+  if (S_GRADE_ON && sOk) grade = "S";
+  return { est, disc, fair, rights, score, grade, sOk, basis, pros, cons, c, x, sim, expBid };
 }
-const GRADE_TXT = { A: "좋은 조건", B: "괜찮은 편", C: "보통", D: "주의", E: "위험", "-": "판단 보류" };
+const GRADE_TXT = { S: "매우 좋은 조건", A: "좋은 조건", B: "괜찮은 편", C: "보통", D: "주의", E: "위험", "-": "판단 보류" };
 const RISK_TXT = {
   low: ["낮음", "ok"],
   none: ["특이사항 없음", "none"],

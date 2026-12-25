@@ -6350,6 +6350,10 @@ html.embed .ana-out {
   font-size: 13px;
   font-weight: 700;
 }
+.g-S i {
+  background: linear-gradient(135deg, #f5b301, #e07b00);
+  color: #fff;
+}
 .g-A i {
   background: #12a26a;
   color: #fff;
@@ -8542,6 +8546,9 @@ html.app-ui .plan-note {
   color: #fff;
   background: #64748b;
   box-shadow: 0 1px 4px rgb(0 0 0/0.2);
+}
+.athumb .agrade.g-S {
+  background: linear-gradient(135deg, #f5b301, #e07b00);
 }
 .athumb .agrade.g-A {
   background: #12a150;
