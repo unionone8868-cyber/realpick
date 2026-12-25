@@ -5,3 +5,5 @@ court-detail/
 court-hist/
 pred-ledger/
 tex/
+js/app.min.js
+js/app.min.js.map

@@ -7,7 +7,7 @@ import * as espree from "espree";
 import { readdirSync, readFileSync } from "node:fs";
 
 const shared = {};
-for (const f of readdirSync("js").filter((f) => f.endsWith(".js"))) {
+for (const f of readdirSync("js").filter((f) => /^\d\d-.*\.js$/.test(f))) {
   const ast = espree.parse(readFileSync(`js/${f}`, "utf8"), { ecmaVersion: "latest", sourceType: "script" });
   const add = (p) => {
     if (!p) return;
@@ -33,7 +33,7 @@ const outside = {
 };
 
 export default [
-  { ignores: ["node_modules/**", "space/**", "sw.js", "config.js", "tests/**"] },
+  { ignores: ["node_modules/**", "space/**", "sw.js", "config.js", "js/app.min.js"] },
   js.configs.recommended,
   {
     files: ["js/**/*.js"],
