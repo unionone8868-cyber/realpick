@@ -41,12 +41,14 @@ const median = (a) => { a = a.filter((x) => isFinite(x)).sort((x, y) => x - y); 
 // 실거래 비교를 못 한 토지에 공시지가 기반 시세 추정 (공매 scripts/landprice.mjs 와 같은 방식)
 //  배율 = 같은 시·도에서 실거래 비교가 된 토지들의 '실거래 ㎡당 ÷ 공시지가' 가운데 값 (10건 미만이면 전국 값)
 //  감정가와 2배 넘게 차이 나면 면적·필지가 안 맞는 경우가 많아 쓰지 않는다 · 지분·여러 필지 묶음 제외
-export function gsjCompare(items) {
+export function gsjCompare(items, ref = items) {
+  // ref: 배율을 구할 물건들 (예정물건 목록은 시세 비교가 없어 진행 물건 목록의 배율을 함께 쓴다)
   const land = items.filter((it) => it.cat === "land" && it.gsj?.[1] > 0 && +it.area > 0);
+  const pool = ref.filter((it) => it.cat === "land" && it.gsj?.[1] > 0 && +it.area > 0);
   const real = (it) => it.compare && !it.compare.skip && !it.compare.src && it.compare.perM2 > 0;
   const r = (it) => it.compare.perM2 / it.gsj[1];
-  const all = land.filter(real).map(r).filter((x) => x > 0.3 && x < 10), nat = median(all) || 1.5, by = {};
-  for (const it of land.filter(real)) { const x = r(it); if (x > 0.3 && x < 10) (by[it.sido] ||= []).push(x); }
+  const all = pool.filter(real).map(r).filter((x) => x > 0.3 && x < 10), nat = median(all) || 1.5, by = {};
+  for (const it of pool.filter(real)) { const x = r(it); if (x > 0.3 && x < 10) (by[it.sido] ||= []).push(x); }
   let n = 0;
   for (const it of land) {
     if (it.compare?.src === "gsj") delete it.compare;          // 다시 계산
@@ -127,7 +129,7 @@ export async function courtLandPrices(kakaoKey, { readJson, writeJson, log = con
       const g = p && prices[p]; if (g) { it.gsj = g; n++; } else delete it.gsj;
       const h = p && prices[houseKey(it, p)]; if (h) { it.hpc = h; nh++; } else delete it.hpc;
     }
-    const r = gsjCompare(d.items); ge = ge ? { ...r, n: ge.n + r.n } : r;
+    const r = gsjCompare(d.items, docs.flatMap(([, x]) => x.items)); ge = ge ? { ...r, n: ge.n + r.n } : r;
     await writeJson(f, d, true);
   }
   log(`공시지가: 필지번호 새로 찾기 ${asked}건(찾음 ${found}) · 브이월드 호출 ${calls}회(새로 받음 ${fetched}) · 공시지가 붙은 물건 ${n}/${items.length} · 주택 공시가격 ${nh}건 · 공시지가로 시세 추정한 토지 ${ge?.n || 0}건(전국 배율 ${(ge?.nat || 0).toFixed(2)})${left ? ` · 남은 조회 ${left}` : ""}${authErr ? " · " + authErr : ""}${err ? " · 오류: " + err : ""}`);
