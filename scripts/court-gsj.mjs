@@ -104,9 +104,14 @@ export async function courtLandPrices(kakaoKey, { readJson, writeJson, log = con
       for (let round = 0; round < 12; round++) {
         if (Date.now() - tokAt > 240e3) { tok = await oidc(); tokAt = Date.now(); }
         const budget = Math.max(0, Math.min(400, Math.floor((VW_MAX - calls) / 2)));
-        const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, "x-region": "ap-northeast-2" }, body: JSON.stringify({ pnus: chunk, max: budget }) });
+        const r = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, "x-region": "ap-northeast-2" }, body: JSON.stringify({ pnus: chunk, max: budget || -1 }) });
         const j = await r.json().catch(() => ({}));
-        if (!r.ok || j.error) { err = `${r.status} ${j.error || ""} ${j.detail || ""}`.trim(); Object.assign(prices, j.prices || {}); break; }
+        if (!r.ok || j.error) {
+          err = `${r.status} ${j.error || ""} ${String(j.detail || "").slice(0, 120)}`.trim(); Object.assign(prices, j.prices || {});
+          // 서버가 잠깐 실패하면 새로 조회 없이(max -1 → 서버에서 0건) 저장된 값만 한 번 더 받아 둔다 → 이미 있던 공시지가가 화면에서 빠지지 않게
+          if (!/nokey|auth/i.test(err)) { try { const r2 = await fetch(FN, { method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer " + tok, "x-region": "ap-northeast-2" }, body: JSON.stringify({ pnus: chunk, max: -1 }) }); const j2 = await r2.json().catch(() => ({})); Object.assign(prices, j2.prices || {}); } catch {} }
+          break;
+        }
         Object.assign(prices, j.prices || {}); calls += j.calls || 0; fetched += j.fetched || 0; left = j.left || 0;
         if (j.firstErr) err = j.firstErr;
         if (!j.left || !budget || !j.fetched || j.errors >= 15) break;
