@@ -1,0 +1,190 @@
+// 핵심 계산 시험: node --test tests/   (npm test)
+// 틀리면 이용자 신뢰가 바로 깨지는 계산(세금·예상 낙찰가·명세서 권리·지원사업 지역·주소)을 고정된 값으로 확인한다.
+// 세율 근거: js/03-report.js 세금 계산 머리말 (2026.12.24 기준 법령, 출처 2곳 이상 + 독립 검수)
+import { test, before, after } from "node:test";
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import { loadApp } from "./env.mjs";
+import { detectArea } from "../scripts/update.mjs";
+import { lotAddress } from "../scripts/court-gsj.mjs";
+
+let g, TAX, win;
+const near = (got, exp, tol = 2, msg) => assert.ok(Math.abs(got - exp) <= tol, `${msg || ""} 결과 ${got} / 기대 ${exp}`);
+before(async () => {
+  const market = JSON.parse(await readFile("tests/fixtures/market.json", "utf8"));
+  const app = await loadApp({ market });
+  assert.deepEqual(app.errors, [], "화면 코드 읽기 오류");
+  g = app.g;
+  TAX = g("TAX");
+  win = app.w;
+});
+after(() => win?.close()); // 화면 코드의 타이머가 남아 시험이 끝나지 않는 것을 막음
+
+test("양도·종합소득 기본세율, 법인세", () => {
+  near(TAX.basic(1e8), 1956e4);
+  near(TAX.basic(14e6), 84e4);
+  near(TAX.basic(5e8), 5e8 * 0.4 - 2594e4);
+  near(TAX.corp(1e8), 1e7);
+  near(TAX.corp(3e8), 4e7);
+  near(TAX.corp(1e8, true), 2e7, 2, "성실신고 소규모 법인");
+  near(TAX.corp(3e10, true), 3e10 * 0.22 - 4e8, 2, "소규모 법인 200억 초과");
+});
+
+test("취득세 (명의·주택 수·조정대상지역)", () => {
+  const a = (o, p = 5e8, area = 84, type = "house") => TAX.acqRate(p, type, area, o);
+  assert.equal(a({ houses: 1 }), 1.1);
+  assert.equal(a({ houses: 1 }, 7.5e8), 2.2);
+  assert.equal(a({ houses: 1 }, 10e8, 100), 3.5);
+  assert.equal(a({ houses: 2, adj: true }), 8.4);
+  assert.equal(a({ houses: 2 }), 1.1);
+  assert.equal(a({ houses: 3 }), 8.4);
+  assert.equal(a({ houses: 3, adj: true }, 5e8, 100), 13.4);
+  assert.equal(a({ houses: 4 }), 12.4);
+  assert.equal(a({ owner: "corp" }), 12.4);
+  assert.equal(a({ owner: "corp", gongsi: 9e7 }, 1.2e8, 59), 1.1, "공시 1억 이하 중과 제외");
+  assert.equal(a({ owner: "corp" }, 5e8, 84, "biz"), 4.6);
+});
+
+test("재산세·종부세 (2026·2027·2028)", () => {
+  near(TAX.prop("house", 3e8, true, 2026), 299400);
+  near(TAX.prop("house", 3e8, true, 2027), (1.8e8 * 0.0025 - 18e4) * 1.2 + 1.8e8 * 0.0014, 2, "2027년 1주택은 60%·표준세율");
+  near(TAX.prop("house", 3e8, false, 2027), (1.8e8 * 0.0025 - 18e4) * 1.2 + 1.8e8 * 0.0014);
+  near(TAX.cptHouse(15e8, 2, 2026, { res: 7e8 }), 1872e3);
+  {
+    const b = (15e8 - (4e8 + (5e8 * 7) / 15)) * 0.7,
+      t = 3e8 * 0.005 + 3e8 * 0.007 + (b - 6e8) * 0.013,
+      c = b * 0.6 * 0.004 - 63e4;
+    near(TAX.cptHouse(15e8, 2, 2027, { res: 7e8 }), (t - c) * 1.2, 2, "2027 다주택 공제 4억+5억×거주비중");
+  }
+  assert.equal(TAX.cptHouse(10e8, 1, 2026, {}), 0, "1주택 12억 공제");
+  assert.equal(TAX.cptHouse(13e8, 1, 2027, { res: 13e8 }), 0, "2027 실거주 1주택 14억 공제");
+  assert.ok(TAX.cptHouse(13e8, 1, 2027, { res: 0 }) > 0, "2027 비거주 1주택 12억 공제");
+  near(TAX.cptHouse(5e8, 1, 2026, { owner: "corp" }), (3e8 * 0.027 - (3e8 * 0.6 * 0.0025 - 18e4)) * 1.2, 2, "법인 2.7% 공제 없음");
+  assert.ok(TAX.cptHouse(20e8, 3, 2028, { adj: true }) > TAX.cptHouse(20e8, 3, 2027, { adj: true }), "2028 비율 80%");
+  assert.ok(TAX.cptLand(60e8, 2028) > TAX.cptLand(60e8, 2027), "2028 토지 45억 초과 4%");
+});
+
+test("개인 양도세 (단기·중과·장특공·비과세)", () => {
+  const c = (o) =>
+    TAX.cgtPerson({ gain: 1e8, months: 24, type: "house", n: 1, adj: false, nonbiz: false, exempt: false, sell: 5e8, saleY: 2028, ...o })
+      .tax;
+  near(c({}), 20553500);
+  near(c({ months: 18 }), 64350000, 2, "2년 미만 60%");
+  near(c({ months: 10 }), 9750e4 * 0.7 * 1.1, 2, "1년 미만 70%");
+  near(c({ months: 30, adj: true, n: 2, saleY: 2027 }), (1868.5e4 + 9750e4 * 0.05) * 1.1, 2, "2027 조정 2주택 +5%p");
+  near(c({ months: 18, adj: true, n: 2, saleY: 2027 }), 64350000, 2, "2년 미만은 완화 없이 단기 60%가 더 큼");
+  near(c({ months: 30, adj: true, n: 3, saleY: 2026 }), (1868.5e4 + 9750e4 * 0.3) * 1.1, 2, "2026 조정 3주택 +30%p");
+  near(c({ months: 30, adj: true, n: 3, saleY: 2028 }), (1868.5e4 + 9750e4 * 0.15) * 1.1, 2, "2028 조정 3주택 +15%p");
+  near(
+    TAX.cgtPerson({ gain: 1e8, months: 60, type: "biz", n: 0, saleY: 2031 }).tax,
+    TAX.basic(1e8 * 0.9 - 250e4) * 1.1,
+    2,
+    "상가 5년 장특 10%",
+  );
+  {
+    const b = 1e8 * 0.92 - 250e4;
+    near(
+      TAX.cgtPerson({ gain: 1e8, months: 48, type: "land", nonbiz: true, n: 0, saleY: 2027 }).tax,
+      (TAX.basic(b) + b * 0.1) * 1.1,
+      2,
+      "비사업용 토지 +10%p",
+    );
+  }
+  near(
+    TAX.cgtPerson({ gain: 1e8, months: 48, type: "land", nonbiz: true, n: 0, saleY: 2030 }).tax,
+    (TAX.basic(9750e4) + 9750e4 * 0.2) * 1.1,
+    2,
+    "2028년~ +20%p·장특 배제",
+  );
+  assert.equal(c({ exempt: true, sell: 10e8 }), 0, "1주택 비과세");
+  near(c({ exempt: true, sell: 10e8, months: 18 }), 64350000, 2, "2년 미만은 비과세 아님");
+  near(
+    TAX.cgtPerson({ gain: 1e8, months: 30, type: "house", n: 2, adj: true, saleY: 2026, noDed: true }).tax,
+    (TAX.basic(1e8) + 1e8 * 0.2) * 1.1,
+    2,
+    "매매사업자 비교과세 기본공제 없음",
+  );
+});
+
+test("조정대상지역 판정", () => {
+  assert.ok(TAX.isAdj("서울", "강남구"));
+  assert.ok(TAX.isAdj("경기", "성남시 분당구") && TAX.isAdj("경기", "과천시") && TAX.isAdj("경기", "수원시 영통구"));
+  assert.ok(!TAX.isAdj("경기", "용인시 기흥구") && !TAX.isAdj("대구", "수성구") && !TAX.isAdj("경기", "성남시"));
+});
+
+test("수익률 계산기: 명의별 결과가 숫자로 나오고 법인 주택은 불리", () => {
+  const calcRun = g("calcRun"),
+    D = g("CALC_DEF")();
+  const base = { ...D, bid: 30000, appr: 40000, sell: 40000, area: 84, months: 24, ltv: 60 };
+  const r = Object.fromEntries(["person", "biz", "corp"].map((o) => [o, calcRun(base, { owner: o })]));
+  for (const [o, x] of Object.entries(r))
+    for (const k of ["acq", "holdTax", "cgt", "profit", "roi"]) assert.ok(Number.isFinite(x[k]), `${o}.${k}`);
+  assert.equal(r.corp.acqRate, 12.4);
+  assert.ok(r.corp.profit < r.person.profit, "법인 주택은 개인보다 순수익이 적어야 함");
+  for (const exit of ["jeonse", "monthly"])
+    assert.ok(Number.isFinite(calcRun({ ...base, exit, jdep: 15000, mdep: 2000, rent: 90 }).yearHold));
+});
+
+test("매각물건명세서 요약 → 권리 위험", () => {
+  const sr = g("specRights");
+  assert.equal(sr({}).level, "unknown", "명세서 없음");
+  assert.equal(sr({ rt: ["", null, "20240101", "20261210"] }).level, "low");
+  assert.equal(sr({ rt: ["keep", null, "20240101", "20261210"] }).level, "high");
+  assert.equal(sr({ rt: ["", 3000, "20240101", "20261210"] }).level, "high", "인수 보증금");
+  assert.equal(sr({ rt: ["share", null, "20240101", "20261210"] }).level, "mid");
+  assert.equal(sr({ rt: ["extra", null, "20240101", "20261210"] }).level, "caution");
+  assert.deepEqual(Array.from(g("specialTags")({ rt: ["share lien", null, "x", "y"], title: "" })).sort(), ["유치권", "지분"].sort());
+});
+
+test("지원사업 지역 표시·신청 기간 문구", () => {
+  const rl = g("regLabel"),
+    pl = g("perLabel");
+  assert.equal(rl({ region: "대구", area: "달성군" }), "대구 달성군");
+  assert.equal(rl({ region: "서울", area: "용산구·마포구" }, true), "서울 용산구 등");
+  assert.equal(rl({ region: "전국" }), "전국");
+  assert.equal(pl({ reqstBegin: "2026-12-23", reqstEnd: "2026-12-23", budgetBased: true }), "2026-12-23 ~ 예산 소진 시");
+  assert.equal(pl({ reqstBegin: "2026-12-01", reqstEnd: "2026-12-31" }, true), "12-01 ~ 12-31");
+  assert.equal(detectArea({ region: "대구", pblancNm: "[대구] 달성군 2027년 중소기업 경영안정자금(이차보전) 지원계획 공고" }), "달성군");
+  assert.equal(
+    detectArea({ region: "대구", pblancNm: "[대구] 2027년 중소기업 육성자금 공고", bsnsSumryCn: "대구 소재 중소기업" }),
+    undefined,
+  );
+  assert.equal(
+    detectArea({ region: "서울", pblancNm: "[서울] 청년일자리 지원", bsnsSumryCn: "용산구, 은평구, 서대문구, 마포구 소재 기업" }),
+    "용산구·은평구·서대문구·마포구",
+  );
+});
+
+test("법원경매 주소 → 지번 (공시지가 조회용)", () => {
+  assert.equal(lotAddress("전라남도 화순군 화순읍 이십곡리 373"), "전라남도 화순군 화순읍 이십곡리 373");
+  assert.equal(lotAddress("경기도 용인시 수지구 신봉동 642-8 광교산 포레스타 101동 2층201호"), "경기도 용인시 수지구 신봉동 642-8");
+  assert.equal(
+    lotAddress("광주광역시 광산구 첨단중앙로152번길 17-12 제3층 제312호 (쌍암동,첨단에이엠씨티3차)"),
+    "광주광역시 광산구 첨단중앙로152번길 17-12",
+  );
+});
+
+test("예상 낙찰가 정확도 (고정 표본 3,000건, 회귀 방지)", async () => {
+  // 2026-12-25 기준 측정: 전체 ±10% 61.5%, 아파트 65.7% → 1%p 넘게 떨어지면 실패
+  const rows = JSON.parse(await readFile("tests/fixtures/sold.json", "utf8")).rows,
+    wr = g("winRatio");
+  let n = 0,
+    hit = 0,
+    an = 0,
+    ah = 0;
+  for (const r of rows) {
+    const p = (r.minp * wr(r.sido, r.cat, true, r.fails, r.sgg, r.area).r) / 100,
+      ok = Math.abs(p - r.amt) / r.amt <= 0.1;
+    n++;
+    if (ok) hit++;
+    if (r.cat === "apt") {
+      an++;
+      if (ok) ah++;
+    }
+  }
+  const all = (hit / n) * 100,
+    apt = (ah / an) * 100;
+  console.log(`  예상가 ±10% 적중: 전체 ${all.toFixed(1)}% · 아파트 ${apt.toFixed(1)}%`);
+  assert.ok(all >= 60.5, `전체 ${all.toFixed(1)}% < 60.5%`);
+  assert.ok(apt >= 64.7, `아파트 ${apt.toFixed(1)}% < 64.7%`);
+});

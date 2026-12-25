@@ -2,7 +2,8 @@ name: 자동 점검
 on:
   push:
     branches: [main]
-    paths: ["index.html", "js/**", "css/**", "sw.js", "space/**", "config.js", "scripts/smoke.mjs", ".github/workflows/smoke.yml"]
+    paths: ["index.html", "js/**", "css/**", "sw.js", "space/**", "config.js", "scripts/smoke.mjs", "scripts/build.mjs", "scripts/stamp.mjs", "tests/**", "package.json", "package-lock.json", "eslint.config.mjs", ".github/workflows/smoke.yml"]
+  pull_request: {}
   workflow_dispatch: {}
   # 데이터 자동 갱신이 끝난 뒤에도 점검 (공매 건수가 갑자기 줄어드는 등 데이터 문제를 잡기 위해)
   workflow_run:
@@ -18,17 +19,27 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
-        with: { node-version: 20 }
-      - run: npm install --no-save --no-package-lock playwright@1.49.1 && npx playwright install --with-deps chromium
-      - run: node scripts/stamp.mjs --check 2>&1 | tee smoke.log; exit ${PIPESTATUS[0]}
+        with: { node-version: 22 }
+      - run: npm ci && npx playwright install --with-deps chromium
+      # 하나가 실패해도 나머지 점검은 계속 돌리고, 마지막에 한꺼번에 실패 처리 (어디가 문제인지 한 번에 보이도록)
+      - name: 점검 (묶음 최신 여부 · 코드 검사 · 모양 · 계산 시험 · 화면 흐름 시험 · 주요 화면)
         shell: bash
-      - run: node scripts/smoke.mjs 2>&1 | tee -a smoke.log; exit ${PIPESTATUS[0]}
-        shell: bash
+        run: |
+          rc=0
+          step() { local n="$1"; shift; if "$@" >> smoke.log 2>&1; then echo "✓ $n"; else echo "✗ $n"; echo "✗ 문제: $n" >> smoke.log; rc=1; fi; }
+          step "화면 코드 묶음(app.min.js)이 최신" node scripts/stamp.mjs --check
+          step "코드 검사(ESLint)" npx eslint .
+          step "코드 모양(Prettier)" npx prettier --check "js/[0-9]*.js" css tests eslint.config.mjs
+          step "핵심 계산 시험(세금·예상가·권리·지역)" node --test tests/unit.test.mjs
+          step "화면 흐름 시험(목록·상세·분석기·계산기·등급·앱)" node --test tests/e2e/flows.test.mjs
+          step "주요 화면·스토어핏 점검" node scripts/smoke.mjs
+          cat smoke.log
+          exit $rc
       - name: 실패 알림 (GitHub 이슈 → 메일)
-        if: failure()
+        if: failure() && github.event_name != 'pull_request'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: grep -E "✗|문제" smoke.log > smoke-fail.txt || true; bash scripts/alert.sh fail "리얼픽 자동 점검 실패" smoke-fail.txt
       - name: 다시 정상이면 알림 닫기
-        if: success()
+        if: success() && github.event_name != 'pull_request'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: bash scripts/alert.sh ok "리얼픽 자동 점검 실패"

@@ -50,8 +50,8 @@ export default [
     },
   },
   {
-    // 데이터 수집·갱신 스크립트 (GitHub Actions에서 node로 실행)
-    files: ["scripts/**/*.mjs", "*.mjs"],
+    // 데이터 수집·갱신 스크립트와 시험 코드 (node로 실행)
+    files: ["scripts/**/*.mjs", "tests/**/*.mjs", "*.mjs"],
     languageOptions: { ecmaVersion: "latest", sourceType: "module", globals: { ...globals.node, ...globals.browser } }, // page.evaluate 안은 브라우저에서 실행
     rules: {
       "no-unused-vars": "off",

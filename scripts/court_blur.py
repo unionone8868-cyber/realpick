@@ -249,7 +249,7 @@ def main():
         except Exception as e: print("권리 읽기 실패", cid, str(e)[:60]); continue
         rts[cid] = [now[:10]] + rflag; nr += 1
         if DRY and nr <= 3: print("권리 예시", rflag[0], "보증금", rflag[1], "기준일 있음" if rflag[2] else "-", "명세서", "있음" if rflag[3] else "-")
-    if nr: save_index(); print("권리 다시 읽음", nr, "건 · 보증금 금액 있음", sum(1 for k in rtodo if (rts.get(k) or [None, None, None])[2]))
+    if nr: save_index(); print("권리 다시 읽음", nr, "건 · 보증금 금액 있음", sum(1 for k in rtodo if len(rts.get(k) or []) > 2 and rts[k][2]))   # 예전 기록은 칸이 짧을 수 있음 (12-24 실패 원인)
     if DRY: print("시험 실행: 사진 처리는 건너뜀"); return
     t_start = time.time()
     for cid in todo:
