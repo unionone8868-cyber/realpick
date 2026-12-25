@@ -1,12 +1,12 @@
 // 핵심 계산 시험: node --test tests/   (npm test)
 // 틀리면 이용자 신뢰가 바로 깨지는 계산(세금·예상 낙찰가·명세서 권리·지원사업 지역·주소)을 고정된 값으로 확인한다.
-// 세율 근거: js/03-report.js 세금 계산 머리말 (2026.12.24 기준 법령, 출처 2곳 이상 + 독립 검수)
+// 세율 근거: js/03-tax.js 세금 계산 머리말 (2026.12.24 기준 법령, 출처 2곳 이상 + 독립 검수)
 import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { loadApp } from "./env.mjs";
 import { detectArea } from "../scripts/update.mjs";
-import { lotAddress } from "../scripts/court-gsj.mjs";
+import { lotAddress, unitOf, houseKey, gsjCompare } from "../scripts/court-gsj.mjs";
 
 let g, TAX, win;
 const near = (got, exp, tol = 2, msg) => assert.ok(Math.abs(got - exp) <= tol, `${msg || ""} 결과 ${got} / 기대 ${exp}`);
@@ -187,4 +187,67 @@ test("예상 낙찰가 정확도 (고정 표본 3,000건, 회귀 방지)", async
   console.log(`  예상가 ±10% 적중: 전체 ${all.toFixed(1)}% · 아파트 ${apt.toFixed(1)}%`);
   assert.ok(all >= 60.5, `전체 ${all.toFixed(1)}% < 60.5%`);
   assert.ok(apt >= 64.7, `아파트 ${apt.toFixed(1)}% < 64.7%`);
+});
+
+test("주소 → 동·층·호, 주택 공시가격 열쇠", () => {
+  assert.deepEqual(unitOf("경상북도 포항시 북구 흥해읍 초곡리 1761 초곡삼구트리니엔시티 106동 26층2603호"), {
+    dong: "106",
+    floor: "26",
+    ho: "2603",
+  });
+  assert.deepEqual(
+    unitOf("경상북도 포항시 남구 해도동 33-184 5층605호"),
+    { dong: "", floor: "5", ho: "605" },
+    "법정동(해도동)을 아파트 동으로 읽지 않음",
+  );
+  assert.deepEqual(unitOf("경상북도 포항시 북구 죽도동 209-13 뉴대원 나동 1층 109호"), { dong: "나", floor: "1", ho: "109" });
+  assert.deepEqual(unitOf("경상북도 포항시 북구 장성동 1455-1 장성동롯데아파트 102동 19층 1901호"), {
+    dong: "102",
+    floor: "19",
+    ho: "1901",
+  });
+  assert.deepEqual(unitOf("서울 마포구 망원동 10 지하1층 101호"), { dong: "", floor: "-1", ho: "101" });
+  assert.equal(unitOf("경상북도 포항시 남구 효자동 533-33"), null);
+  const P = "4711325046117610000";
+  assert.equal(houseKey({ cat: "apt", title: "포항시 초곡리 1761 106동 26층2603호", area: 84.98 }, P), `A|${P}|106|2603|84.98|26`);
+  assert.equal(houseKey({ cat: "sh", title: "포항시 해도동 10-8" }, P), `H|${P}`);
+  assert.equal(houseKey({ cat: "land", title: "포항시 효자동 533-33" }, P), null);
+  assert.equal(houseKey({ cat: "apt", title: "포항시 106동 26층2603호" }, null), null);
+});
+
+test("공시지가 기반 토지 시세 추정", () => {
+  const mk = (i, o) => ({
+    id: "x" + i,
+    cat: "land",
+    sido: "경북",
+    title: "포항시 땅 " + i,
+    area: 100,
+    gsj: [2026, 10000],
+    apsl: 2e6,
+    minp: 1.4e6,
+    ...o,
+  });
+  // 실거래 비교된 토지 10건: ㎡당 20,000원 = 공시지가의 2배
+  const items = Array.from({ length: 10 }, (_, i) => mk(i, { compare: { perM2: 20000, est: 2e6, count: 30 } }));
+  items.push(mk("a", { compare: { skip: "비교할 만한 최근 실거래가 부족해요" } })); // → 추정됨 (100㎡ × 10,000 × 2 = 200만)
+  items.push(mk("b", { apsl: 9e6 })); // 감정가와 2배 넘게 차이 → 안 함
+  items.push(mk("c", { title: "포항시 땅 지분" })); // 지분 → 안 함
+  const r = gsjCompare(items);
+  assert.equal(r.n, 1);
+  const a = items.find((i) => i.id === "xa").compare;
+  assert.equal(a.src, "gsj");
+  assert.equal(a.est, 2e6);
+  assert.equal(a.minVsEst, -30);
+  assert.ok(!items.find((i) => i.id === "xb").compare && !items.find((i) => i.id === "xc").compare);
+  assert.equal(gsjCompare(items).n, 1, "다시 돌려도 같은 결과");
+  assert.ok(!g("cheapOK")({ ...items.find((i) => i.id === "xa"), apsl: 2e6 }), "공시지가 추정은 '싼 물건' 목록에서 제외");
+});
+
+test("매각 정보: 주택 공시가격 표시, 계산기에 공시가격 채움", () => {
+  const html = g("hpcRow")({ cat: "apt", hpc: [2026, 145000000], apsl: 290000000 });
+  assert.match(html, /공동주택가격/);
+  assert.match(html, /2026년 공시/);
+  assert.match(html, /2\.0배/);
+  assert.match(g("hpcRow")({ cat: "sh", hpc: [2026, 96300000] }), /개별주택가격/);
+  assert.equal(g("hpcRow")({ cat: "apt" }), "");
 });

@@ -1,4 +1,4 @@
-// 화면 코드 묶기: js/00-core.js … js/11-pwa.js (전역 스크립트 12개)를 순서대로 각각 압축해 js/app.min.js 하나로 묶는다.
+// 화면 코드 묶기: js/00-core.js … js/11-pwa.js (전역 스크립트, 아래 FILES 순서)를 순서대로 각각 압축해 js/app.min.js 하나로 묶는다.
 // - 파일끼리 함수·변수를 그대로 나눠 쓰는 구조라 모듈로 바꾸지 않고, 맨 바깥 이름은 그대로 둔 채 압축한다 (esbuild transform, 스크립트 모드)
 // - js/app.min.js.map: 파일별 구간(index map)으로 원래 파일·줄을 찾을 수 있다 (오류 감시·개발자 도구용)
 // 사용: node scripts/build.mjs          (묶어서 저장)
@@ -7,7 +7,7 @@
 import { transform } from "esbuild";
 import { readFile, writeFile } from "node:fs/promises";
 
-export const FILES = ["00-core", "01-listings", "02-auctions", "03-report", "04-analyzer", "05-market", "06-member", "07-admin", "08-community", "09-map", "10-router", "11-pwa"];
+export const FILES = ["00-core", "01-listings", "02-auctions", "02-detail", "02-rank", "03-tax", "03-report", "03-court", "04-analyzer", "05-market", "06-member", "07-admin", "08-community", "09-map", "10-router", "10-chat", "10-start", "11-pwa"];
 export const OUT = "js/app.min.js";
 
 export async function build() {

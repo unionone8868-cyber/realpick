@@ -20,7 +20,7 @@ export function aucGKey(it) {
 }
 const cmpOdd = (i) => !!(i.compare && !i.compare.skip && i.compare.apslVsEst != null && i.compare.apslVsEst <= -40);
 const overApsl = (i) => !!(+i.apsl && +i.minp > +i.apsl * 1.05);
-const cheapOK = (i) => !!(i.compare && !i.compare.skip && !i.compare.bundle && !cmpOdd(i) && !overApsl(i));
+const cheapOK = (i) => !!(i.compare && !i.compare.skip && !i.compare.bundle && !i.compare.src && !cmpOdd(i) && !overApsl(i));
 
 // 매각물건명세서 요약(court_blur가 읽어 둔 권리 표시: 기호·인수 가능 보증금·최선순위 설정일·명세서 작성일, 이름·원문 없음)
 //   명세서가 나온(작성일 있는) 물건만 d.rt = [기호들, 보증금(만 원), 최선순위 설정일, 명세서 작성일] 로 붙인다

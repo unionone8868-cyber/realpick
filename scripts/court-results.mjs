@@ -7,7 +7,7 @@
 import { chromium } from 'playwright';
 import fs from 'node:fs';
 import { courtCat } from './auctions.mjs';
-// 같은 건물·단지를 알아보는 열쇠: '시군구|동(리) 본번' (예: '강서구|화곡동 869') — 화면(js/03-report.js)의 bldKey와 같은 규칙
+// 같은 건물·단지를 알아보는 열쇠: '시군구|동(리) 본번' (예: '강서구|화곡동 869') — 화면(js/03-court.js)의 bldKey와 같은 규칙
 const bldKey = (sgg, t) => { const m = String(t || '').replace(/\s+/g, ' ').match(/(\S+?(?:동|리|가)\d*)\s+(?:산\s*)?(\d+)(?:-\d+)?/); return m ? `${sgg || ''}|${m[1]} ${m[2]}` : null; };
 const B = 'https://www.courtauction.go.kr';
 const DRY = !!process.env.COURT_DRY, KEEP_DAYS = 60, SIZE = 50, MAXP = 200;
