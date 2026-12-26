@@ -1,7 +1,7 @@
 name: 법원경매 응답 모양 확인 (수동·시험)
 on: workflow_dispatch
 permissions: { contents: read }
-concurrency: { group: court-blur, cancel-in-progress: false }   # 사진 작업과 동시에 법원에 요청하지 않게 같은 줄에 선다
+concurrency: { group: court-shape, cancel-in-progress: false }   # 화면 파일만 몇 개 받는 시험이라 사진 작업과 따로 (상세 조회 없음)
 jobs:
   shape:
     runs-on: ubuntu-latest
