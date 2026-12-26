@@ -8781,3 +8781,147 @@ html.app-ui .rank-it .rank-no {
   font-size: 13px;
   line-height: 1.5;
 }
+/* 정밀 리포트 (2026-12-27) */
+.rpt-pro {
+  margin-top: 16px;
+  border: 1px solid var(--line, #e5e7eb);
+  border-radius: 14px;
+  padding: 14px 16px;
+  background: var(--card, #fff);
+}
+.rpt-pro-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 10px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--line, #e5e7eb);
+  margin-bottom: 6px;
+}
+.rpt-pro-head b {
+  display: block;
+  font-size: 16px;
+}
+.rpt-sec {
+  padding: 12px 0;
+  border-bottom: 1px dashed var(--line, #e5e7eb);
+}
+.rpt-sec:last-child {
+  border-bottom: 0;
+}
+.rpt-sec > h3 {
+  font-size: 15px;
+  margin: 0 0 8px;
+}
+.rpt-sec ul {
+  margin: 4px 0;
+  padding-left: 18px;
+  line-height: 1.65;
+}
+.rpt-rk {
+  margin: 0 0 4px;
+}
+.rpt-ten {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: #f8fafc;
+}
+.rpt-ten h4,
+.aiop-fit h4,
+.rpt-aiop .chkl h4 {
+  margin: 0 0 6px;
+  font-size: 14px;
+}
+.rpt-ten-g {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(110px, 1fr));
+  gap: 6px 12px;
+  margin-bottom: 6px;
+}
+.rpt-ten-g span {
+  display: block;
+  font-size: 12px;
+  color: #64748b;
+}
+.rpt-ten p {
+  margin: 4px 0 0;
+  font-size: 14px;
+}
+.rpt-ailine {
+  margin-top: 8px;
+  padding: 8px 10px;
+  border-left: 3px solid #6366f1;
+  background: #f5f7ff;
+  border-radius: 0 8px 8px 0;
+}
+.aibadge {
+  display: inline-block;
+  font-size: 11px;
+  font-weight: 700;
+  color: #4f46e5;
+  background: #eef2ff;
+  border-radius: 6px;
+  padding: 1px 6px;
+  vertical-align: 2px;
+}
+.aiop-fit {
+  margin: 8px 0;
+}
+.rpt-lock {
+  position: relative;
+}
+.rpt-lock-blur {
+  filter: blur(5px);
+  pointer-events: none;
+  user-select: none;
+  max-height: 360px;
+  overflow: hidden;
+}
+.rpt-lock-cta {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+}
+html.dark .rpt-ten,
+html.dark .rpt-ailine {
+  background: rgb(255 255 255/0.05);
+}
+#printArea {
+  display: none;
+}
+@media print {
+  body.print-rpt > *:not(#printArea) {
+    display: none !important;
+  }
+  body.print-rpt #printArea {
+    display: block;
+    color: #111;
+    font-size: 12px;
+  }
+  #printArea h1 {
+    font-size: 18px;
+    margin: 6px 0;
+  }
+  #printArea .pr-head {
+    display: flex;
+    justify-content: space-between;
+    border-bottom: 2px solid #1f3864;
+    padding-bottom: 4px;
+    font-size: 11px;
+  }
+  #printArea .rpt-sec,
+  #printArea .rpt-tiles > div,
+  #printArea .rpt-ten {
+    break-inside: avoid;
+  }
+  #printArea .pr-foot {
+    margin-top: 12px;
+    font-size: 10px;
+    color: #555;
+  }
+}

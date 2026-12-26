@@ -17,6 +17,8 @@ for (const P of [Array.prototype, String.prototype])
     });
 // S등급 표시 켜기 (조건은 js/03-report.js sQualifies) — 명세서 읽기가 쌓인 뒤 후보 수를 보고 켠다. 꺼져 있어도 후보 여부(sOk)는 계산됨
 const S_GRADE_ON = false;
+// 정밀 리포트 본문을 회원 전용으로 (결제 준비 후 켜기) — 꺼져 있으면 누구나 봄. AI 해설은 지금도 로그인·하루 횟수 필요
+const REPORT_LOCK = false;
 const TODAY = new Date(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+09:00");
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
