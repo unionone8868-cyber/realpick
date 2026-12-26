@@ -148,6 +148,43 @@ def rights(d):
     wrt = re.sub(r"\D", "", str(g.get("gdsSpcfcWrtYmd") or ""))[:8] or None
     return [" ".join(sorted(set(f))), round(max(amts) / 1e4) if amts else None, base, wrt]
 
+# ---------- 현황조사서 임차인 요약 (2026-12-26, 대표님·변호사 확인: 법원이 공개하는 자료) ----------
+# 사건 단위 조회 1번(selectCurstExmndc.on). 이름·주소·조사 문장은 저장하지 않고 숫자·날짜만 남긴다.
+# 반환: [임차인 수, 선순위 여부(1 최선순위 설정일보다 먼저 전입한 임차인 있음 / 0 없음 / None 비교 불가),
+#        가장 이른 전입일 YYYYMMDD|None, 보증금 합계(만 원)|None, 확정일자 있는 임차인 있음 1/0, 소유자 점유 1/0]
+TEN_CACHE = {}
+def ymd(t):
+    m = re.search(r"((?:19|20)\d{2})\s*[.\-/년]\s*(\d{1,2})\s*[.\-/월]\s*(\d{1,2})", str(t or ""))
+    return "%s%02d%02d" % (m[1], int(m[2]), int(m[3])) if m else None
+def tenants(cid, base):
+    m = re.match(r"^C(B\d{6})-(\d{8,16})-(\d{1,3})$", cid)
+    key = m[1] + m[2]
+    if key not in TEN_CACHE:
+        r = S.post(B + "/pgj/pgj15B/selectCurstExmndc.on", timeout=40, json={"dma_srchCurstExmn": {"cortOfcCd": m[1], "csNo": m[2], "auctnInfOriginDvsCd": "2", "ordTsCnt": ""}},
+                   headers={"Content-Type": "application/json;charset=UTF-8", "Accept": "application/json", "Origin": B, "Referer": B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ15BM01.xml&pgjId=15BM01", "submissionid": "mf_wfm_mainFrame_sbm_selectCurstExmndc", "sc-userid": "SYSTEM"})
+        if r.status_code != 200: raise RuntimeError("court %d" % r.status_code)
+        d = r.json().get("data") or {}
+        if d.get("ipcheck") is False: raise Blocked()
+        TEN_CACHE[key] = d
+    d = TEN_CACHE[key]
+    rlet = d.get("dlt_ordTsRlet") or []
+    if not d.get("dma_curstExmnMngInf") and not rlet: return None   # 현황조사서가 아직 없음
+    # 한 사건에 물건이 여럿이면 이 물건(물건번호)에 해당하는 목적물의 임차인만. 나눌 수 없으면 비교 불가
+    mine = [x for x in rlet if str(x.get("dspslObjctSeq")) == m[3]]
+    objs = {str(x.get("objctSeq")) for x in mine} if mine else ({str(x.get("objctSeq")) for x in rlet} if len({str(x.get("dspslObjctSeq")) for x in rlet}) <= 1 else None)
+    L = [t for t in (d.get("dlt_ordTsLserLtn") or []) if objs is None or str(t.get("objctSeq")) in objs]
+    mv = [ymd(t.get("mvinDtlCtt")) for t in L]
+    deps = [won(str(t.get("lesDposDts") or "") + "원") for t in L]
+    dep = sum(v for v in deps if v) if any(deps) else None
+    conf = 1 if any(ymd(t.get("rgstryCrtcpCfmtnCtt")) for t in L) else 0
+    own = 1 if not L and any(re.search(r"소유자|채무자", str(x.get("gdsPossCtt") or "")) for x in (mine or rlet)) else 0
+    if objs is None: senior = None
+    elif not L: senior = 0
+    elif not base or not all(mv): senior = 1 if base and any(v and v < base for v in mv) else None
+    else: senior = 1 if any(v < base for v in mv) else 0
+    first = min([v for v in mv if v], default=None)
+    return [len(L), senior, first, round(dep / 1e4) if dep else None, conf, own]
+
 # ---------- 보관함 ----------
 def oidc():
     u, t = os.environ.get("ACTIONS_ID_TOKEN_REQUEST_URL"), os.environ.get("ACTIONS_ID_TOKEN_REQUEST_TOKEN")
@@ -237,7 +274,7 @@ def main():
         g = {c: {p: ",".join(v) for p, v in d.items()} for c, d in g.items()}
         store({"op": "put", "files": [{"path": "index.json", "b64": b64(json.dumps({"updatedAt": now, "count": len(cur), "g": g}, separators=(",", ":")).encode())},
                                       *[{"path": "keep-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "처리한 물건 [사진 있음 1/0, 마지막으로 목록에서 본 날] · 35일 보관", "ids": {k: [v, seen.get(k, today_s)] for k, v in done.items() if shard(k) == d}}, separators=(",", ":")).encode())} for d in range(10)],
-                                      *[{"path": "rights-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시 [읽은 날, 기호들, 인수 가능 보증금(만 원), 최선순위 설정일, 명세서 작성일] (이름·원문 없음). 매각 후에도 120일 보관", "ids": {k: v for k, v in rts.items() if shard(k) == d}}, separators=(",", ":"), ensure_ascii=False).encode())} for d in range(10)]]})
+                                      *[{"path": "rights-%d.json" % d, "b64": b64(json.dumps({"updatedAt": now, "note": "매각물건명세서의 권리 표시 [읽은 날, 기호들, 인수 가능 보증금(만 원), 최선순위 설정일, 명세서 작성일, 현황조사서 임차인 요약[임차인 수, 선순위 1/0/null, 가장 이른 전입일, 보증금 합계(만 원), 확정일자 있음, 소유자 점유]] (이름·주소·원문 없음). 매각 후에도 120일 보관", "ids": {k: v for k, v in rts.items() if shard(k) == d}}, separators=(",", ":"), ensure_ascii=False).encode())} for d in range(10)]]})
     t_start = time.time(); MAXMIN = float(os.environ.get("BLUR_MAX_MIN", "105"))
     # 권리 다시 읽기: 매각물건명세서는 매각기일 7일 전쯤 올라오므로, 사진을 먼저 처리한 물건은 매각 8일 전부터 한 번 더 읽는다 (화면의 권리 위험·등급에 쓴다)
     #   (명세서 작성일이 기록되면 다시 읽지 않음 · 2026-12-24부터 모든 용도 · 사진 밀린 물건이 1,500건 넘으면 한 번에 300건, 아니면 500건, 최대 40분 · 사진 처리와 같은 간격으로)
@@ -245,20 +282,39 @@ def main():
     soon = time.strftime("%Y-%m-%d %H:%M", time.gmtime(time.time() + 9 * 3600 + 8 * 86400))
     #   2026-12-26: 매각 8일 안쪽인데 명세서를 아직 못 읽은 물건이 많으면(300건 넘음) 권리 읽기에 최대 75분·700건까지 쓴다 (요청 간격은 그대로)
     #   → 이용자가 곧 입찰할 물건의 '권리 확인 전'을 먼저 줄인다. 대신 사진 처리 시간을 그만큼 줄여 작업 전체 시간(165분 한도)은 넘지 않게
-    rall = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if (i.get("bidEnd") or "") <= soon and k in done and not (len(rts.get(k) or []) >= 5 and rts[k][4])]
+    RES = {"apt", "rh", "sh", "offi"}   # 현황조사서 임차인은 주거용만 (요청 수를 아끼려고)
+    need_r = lambda k: not (len(rts.get(k) or []) >= 5 and rts[k][4])
+    need_t = lambda k: (live[k].get("cat") in RES) and len(rts.get(k) or []) >= 5 and bool(rts[k][4]) and len(rts[k]) < 6
+    rall = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if (i.get("bidEnd") or "") <= soon and k in done and need_r(k)]
+    #   현황조사서(임차인): 명세서를 읽은 주거용 물건 중 아직 안 본 것 · 한 번에 최대 TEN_MAX건(기본 250) · 같은 사건은 한 번만 요청
+    tall = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if (i.get("bidEnd") or "") <= soon and k in done and need_t(k)]
+    TEN_MAX = 0 if DRY else int(os.environ.get("TEN_MAX") or 250)
     rmin = 75 if len(rall) > 300 else 40
     rtodo = rall[:(10 if DRY else int(os.environ.get("RIGHTS_LIMIT") or (700 if rmin == 75 else 300 if len([k for k in live if k not in done]) > 1500 else 500)))]
     print("권리 다시 읽기", len(rtodo), "건 (8일 안쪽 못 읽은 물건", len(rall), "건 · 최대", rmin, "분)")
-    nr = 0
-    for cid in rtodo:
+    nr = nt = 0; blocked = False
+    order = list(dict.fromkeys(rtodo + tall[:TEN_MAX]))
+    order.sort(key=lambda k: live[k].get("bidEnd") or "")
+    print("현황조사서(임차인) 볼 물건", min(len(tall), TEN_MAX), "/", len(tall), "건")
+    for cid in order:
         if time.time() - t_start > rmin * 60: break
-        time.sleep(GAP + random.random() * 2)
-        try: _, rflag = pictures(cid)
-        except Blocked: print("차단 신호 → 권리 다시 읽기 멈춤"); break
-        except Exception as e: print("권리 읽기 실패", cid, str(e)[:60]); continue
-        rts[cid] = [now[:10]] + rflag; nr += 1
-        if DRY and nr <= 3: print("권리 예시", rflag[0], "보증금", rflag[1], "기준일 있음" if rflag[2] else "-", "명세서", "있음" if rflag[3] else "-")
-    if nr: save_index(); print("권리 다시 읽음", nr, "건 · 보증금 금액 있음", sum(1 for k in rtodo if len(rts.get(k) or []) > 2 and rts[k][2]))   # 예전 기록은 칸이 짧을 수 있음 (12-24 실패 원인)
+        if need_r(cid) and cid in rtodo:
+            time.sleep(GAP + random.random() * 2)
+            try: _, rflag = pictures(cid)
+            except Blocked: print("차단 신호 → 권리 다시 읽기 멈춤"); blocked = True; break
+            except Exception as e: print("권리 읽기 실패", cid, str(e)[:60]); continue
+            rts[cid] = [now[:10]] + rflag; nr += 1
+            if DRY and nr <= 3: print("권리 예시", rflag[0], "보증금", rflag[1], "기준일 있음" if rflag[2] else "-", "명세서", "있음" if rflag[3] else "-")
+        if need_t(cid) and nt < TEN_MAX:
+            key = cid.split("-")[0] + cid.split("-")[1]
+            if key not in TEN_CACHE: time.sleep(GAP + random.random() * 2)
+            try: tv = tenants(cid, rts[cid][3])
+            except Blocked: print("차단 신호 → 현황조사서 멈춤"); blocked = True; break
+            except Exception as e: print("현황조사서 실패", cid, str(e)[:60]); continue
+            if tv is not None: rts[cid] = rts[cid][:5] + [tv]; nt += 1
+    if nt: print("현황조사서 임차인 요약", nt, "건 · 선순위 임차인 있음", sum(1 for k in order if len(rts.get(k) or []) > 5 and rts[k][5] and rts[k][5][1] == 1))
+    if nr or nt: save_index(); print("권리 다시 읽음", nr, "건 · 보증금 금액 있음", sum(1 for k in rtodo if len(rts.get(k) or []) > 2 and rts[k][2]))   # 예전 기록은 칸이 짧을 수 있음 (12-24 실패 원인)
+    if blocked: print("차단 신호라 사진 처리도 건너뜀 (다음 작업 때 다시)"); return
     if DRY: print("시험 실행: 사진 처리는 건너뜀"); return
     MAXMIN = min(MAXMIN, max(30, 150 - (time.time() - t_start) / 60))   # 권리 읽기에 쓴 만큼 사진 시간을 줄임 (작업 한도 165분, 준비 시간 여유 15분)
     t_start = time.time()

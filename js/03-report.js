@@ -62,9 +62,33 @@ function specRights(it) {
     if (SPEC_CAU[k]) why.push(SPEC_CAU[k]);
   });
   if (f.includes("bulk")) why.push("일괄매각 물건이에요 (여러 물건을 한 번에 매각)");
-  const level = high ? "high" : mid ? "mid" : f.some((k) => SPEC_CAU[k]) ? "caution" : "low";
+  // 현황조사서 임차인 요약 rt[4] = [임차인 수, 선순위(1/0/null), 가장 이른 전입일, 보증금 합계(만 원), 확정일자 있음, 소유자 점유]
+  const t = r[4],
+    ymdTxt = (v) => (v && String(v).length === 8 ? `${String(v).slice(0, 4)}. ${+String(v).slice(4, 6)}. ${+String(v).slice(6)}.` : "");
+  let tHigh = false,
+    tMid = false,
+    tCau = false;
+  if (Array.isArray(t)) {
+    const [n, senior, first, dep, conf, own] = t;
+    if (senior === 1) {
+      const msg = `현황조사서상 최선순위 설정일(${ymdTxt(r[2])})보다 먼저 전입한 임차인이 있어요 (전입 ${ymdTxt(first)}${dep ? ` · 보증금 합계 약 ${(+dep).toLocaleString()}만 원` : ""}). 대항력이 있으면 배당받지 못한 보증금을 낙찰자가 떠안을 수 있어요`;
+      why.push(msg);
+      // 명세서에도 임차인·인수 보증금이 적혀 있으면 높음, 아니면(배당요구·확정일자로 배당받을 수도 있음) 중간
+      if (r[1] || f.includes("tenant")) tHigh = true;
+      else tMid = true;
+    } else if (senior === 0 && n > 0)
+      why.push(`현황조사서상 임차인 ${n}명은 모두 최선순위 설정일 뒤에 전입해서 대항력이 없을 가능성이 커요`);
+    else if (n === 0 && own) why.push("현황조사서상 소유자(채무자)가 살고 있어요 (조사된 임차인 없음)");
+    else if (n === 0) why.push("현황조사서상 조사된 임차인이 없어요");
+    else if (senior == null && n > 0) {
+      why.push(`현황조사서상 임차인 ${n}명이 있는데 전입일을 최선순위 설정일과 비교하지 못했어요 · 원본 확인 필요`);
+      tCau = true;
+    }
+    if (n > 0 && conf) why.push("확정일자를 받은 임차인이 있어요 (배당 순위에 영향)");
+  }
+  const level = high || tHigh ? "high" : mid || tMid ? "mid" : f.some((k) => SPEC_CAU[k]) || tCau ? "caution" : "low";
   if (level === "low") why.unshift("매각물건명세서상 인수되는 권리·특이사항이 없어요");
-  return { level, why, spec: true, specDay: when };
+  return { level, why, spec: true, specDay: when, ten: Array.isArray(t) };
 }
 /* 썸네일·목록용 등급 기억 (같은 물건·같은 가격·같은 명세서면 다시 계산하지 않음) */
 /* S등급 (준비됨 · 아직 꺼 둠): 매각물건명세서 읽기가 충분히 쌓이면 후보 수를 보고 켠다 (대표님 지시 2026-12-24)
@@ -89,7 +113,14 @@ function sQualifies(a) {
 }
 const GRC = new Map();
 function aucGrade(it) {
-  const k = it.id + "|" + it.minp + "|" + (it.rt ? it.rt[3] + it.rt[0] : "") + "|" + (typeof MKT !== "undefined" && MKT.loaded ? 1 : 0);
+  const k =
+    it.id +
+    "|" +
+    it.minp +
+    "|" +
+    (it.rt ? it.rt[3] + it.rt[0] + (it.rt[4] ? it.rt[4].join(",") : "") : "") +
+    "|" +
+    (typeof MKT !== "undefined" && MKT.loaded ? 1 : 0);
   let g = GRC.get(k);
   if (!g) {
     try {

@@ -133,6 +133,17 @@ test("매각물건명세서 요약 → 권리 위험", () => {
   assert.equal(sr({ rt: ["", 3000, "20240101", "20261210"] }).level, "high", "인수 보증금");
   assert.equal(sr({ rt: ["share", null, "20240101", "20261210"] }).level, "mid");
   assert.equal(sr({ rt: ["extra", null, "20240101", "20261210"] }).level, "caution");
+  // 현황조사서 임차인 요약 rt[4]
+  const base = ["", null, "20200101", "20261210"];
+  assert.equal(sr({ rt: [...base, [1, 1, "20190304", 5000, 1, 0]] }).level, "mid", "선순위 임차인(명세서엔 언급 없음) → 중간");
+  assert.equal(
+    sr({ rt: ["tenant", null, "20200101", "20261210", [1, 1, "20190304", 5000, 1, 0]] }).level,
+    "high",
+    "명세서에도 임차인 → 높음",
+  );
+  assert.equal(sr({ rt: [...base, [2, 0, "20210101", 3000, 1, 0]] }).level, "low", "모두 후순위 전입");
+  assert.match(sr({ rt: [...base, [0, 0, null, null, 0, 1]] }).why.join(" "), /소유자/);
+  assert.equal(sr({ rt: [...base, [1, null, "20190101", null, 0, 0]] }).level, "caution", "비교 불가");
   assert.deepEqual(Array.from(g("specialTags")({ rt: ["share lien", null, "x", "y"], title: "" })).sort(), ["유치권", "지분"].sort());
 });
 

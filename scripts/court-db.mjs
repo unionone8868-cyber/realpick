@@ -33,7 +33,7 @@ export async function loadRights(log = console.log) {
 }
 export function toRow(src, plan) {
   const it = { ...src }; for (const k of DETAIL) delete it[k];
-  { const r = RIGHTS[it.id]; if (r && r[4]) it.rt = [r[1] || "", r[2] ?? null, r[3] || null, r[4]]; }
+  { const r = RIGHTS[it.id]; if (r && r[4]) it.rt = [r[1] || "", r[2] ?? null, r[3] || null, r[4], ...(r[5] ? [r[5]] : [])]; }   // rt[4] = 현황조사서 임차인 요약 (court_blur.py tenants())
   if (it.compare) { it.compare = { ...it.compare }; delete it.compare.samples; delete it.compare.basis; }
   if (plan) it.plan = 1;
   const org = [it.court, it.dept].filter(Boolean).join(" "), land = !!(it.land || it.cat === "land");
