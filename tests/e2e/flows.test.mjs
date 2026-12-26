@@ -173,3 +173,14 @@ test("앱 화면(?app=1): 하단 탭으로 경매·등급 이동", async () => {
   await pg.waitForFunction(() => document.querySelectorAll(".rank-it").length > 5, null, { timeout: 30000 });
   await done();
 });
+
+test("예측 성적표: 숫자·종류별 표·기록부 지문이 보임", async () => {
+  const { pg, done } = await open("/?srv=0#track");
+  await pg.waitForSelector(".trk-bars", { timeout: 20000 });
+  const t = await pg.innerText("#app");
+  assert.match(t, /오차 10% 이내/);
+  assert.match(t, /물건 종류별/);
+  assert.match(t, /SHA-256/);
+  assert.doesNotMatch(t, /NaN|undefined/);
+  await done();
+});

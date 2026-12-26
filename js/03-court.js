@@ -334,7 +334,7 @@ function viewCourtAuction(it) {
     <div id="aucPhotos">${AUCX[it.id]?.photos?.length ? aucPhotosHtml(it.id) : AUCX[it.id]?.none ? courtPendingHtml(it.id) : '<div class="aphotos loading"><div class="aph-main skel"></div></div><p class="note" style="margin:6px 0 0">법원경매정보에서 사진을 불러오는 중…</p>'}</div>
     <div class="dsec" id="rvSec" hidden style="padding:0;overflow:hidden"><div id="rvBox" style="height:300px;background:#eef1f5"></div><p class="note" style="margin:0;padding:8px 14px">카카오 로드뷰 · 물건에서 가장 가까운 촬영 지점이에요. 촬영 시기가 지금과 다를 수 있어요.</p></div>
     <div class="ticket"><div><div class="k">최저매각가격</div><div class="v num">${wonKRW(it.minp)}</div></div><div><div class="k">감정가</div><div class="v num">${it.apsl ? wonKRW(it.apsl) : "-"}</div></div><div><div class="k">감정가 대비</div><div class="v num">${it.ratio ? it.ratio + "%" : "-"}</div></div><div><div class="k">유찰</div><div class="v num">${it.fails || 0}회</div></div></div>
-    <div id="aucSale">${aucSaleHtml(it)}</div>
+    ${courtStaleHtml()}<div id="aucSale">${aucSaleHtml(it)}</div>
     <div id="aucReport">${aucReportHtml(it)}</div>
     <div class="dsec aisum"><h2>주변 실거래 비교</h2>
       ${
@@ -428,7 +428,7 @@ function aucReportHtml0(it) {
         );
       if (sim)
         t.push(
-          `<div><span>예상 순수익 <small>2년 보유 후 시세에 매도</small></span><b class="num ${sim.profit < 0 ? "rk-hot" : ""}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)} · ${M(sim.assume_.bid)}에 낙찰 가정</em><em class="sim-alt">비슷한 물건 평균가(${M(sim.assume_.avgBid)})에 낙찰되면 ${M(sim.assume_.avgProfit)} (${pctTxt(sim.assume_.avgRoi)})</em><em class="sim-alt">최저가(${M(it.minp)})에 낙찰되면 ${M(sim.assume_.minProfit)} (${pctTxt(sim.assume_.minRoi)})</em><em class="sim-why">평균가는 ${esc(sim.assume_.basis)} 낙찰 결과로 최저가의 ${Math.round(sim.assume_.ratio)}%예요</em></div>`,
+          `<div><span>예상 순수익 <small>2년 보유 후 시세에 매도</small></span><b class="num ${sim.profit < 0 ? "rk-hot" : ""}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)} · ${M(sim.assume_.bid)}에 낙찰 가정</em><em class="sim-alt">비슷한 물건 평균가(${M(sim.assume_.avgBid)})에 낙찰되면 ${M(sim.assume_.avgProfit)} (${pctTxt(sim.assume_.avgRoi)})</em><em class="sim-alt">최저가(${M(it.minp)})에 낙찰되면 ${M(sim.assume_.minProfit)} (${pctTxt(sim.assume_.minRoi)})</em><em class="sim-why">평균가는 ${esc(sim.assume_.basis)} 낙찰 결과로 최저가의 ${Math.round(sim.assume_.ratio)}%예요</em>${it.src === "court" ? trackBadge(it) : ""}</div>`,
         );
       const tiles = t.filter(Boolean);
       const miss = [];

@@ -79,6 +79,34 @@ console.log("court-done.json:", sum);
   console.log("court-acc.json:", acc);
 }
 
+// 예측 성적표 (court-track.json): 매각 전 사이트에 실제로 보여 준 예상가(src s)만 — 나중에 맞춘 값(b)은 섞지 않는다
+//   전체·용도별·시도별·시도×용도(15건 이상)·주별 추이·오차 분포 + 예상가 기록부 지문(pred-ledger/log.txt 마지막 기록)
+{
+  const S = out.filter((x) => x[11] === "s");
+  const r1 = (x) => Math.round(x * 10) / 10;
+  const stat = (L) => {
+    if (!L.length) return null;
+    const e = L.map((x) => ((x[9] - x[8]) / x[8]) * 100), a = e.map(Math.abs);
+    return { n: L.length, w10: r1((a.filter((v) => v <= 10).length / a.length) * 100), w20: r1((a.filter((v) => v <= 20).length / a.length) * 100), med: r1(med(a)), bias: r1(med(e)) };
+  };
+  const group = (kf, min) => { const g = {}; for (const x of S) (g[kf(x)] ||= []).push(x); return Object.fromEntries(Object.entries(g).filter(([, L]) => L.length >= min).map(([k, L]) => [k, stat(L)])); };
+  const wk = (d) => { const t = new Date(d + "T00:00:00Z"), dw = (t.getUTCDay() + 6) % 7; return new Date(t - dw * 864e5).toISOString().slice(0, 10); };
+  const EDGE = [-20, -10, -5, 0, 5, 10, 20], bins = Array(EDGE.length + 1).fill(0);   // 오차(예상−낙찰)/낙찰(%): −20 미만 / −20~−10 / −10~−5 / −5~0 / 0~5 / 5~10 / 10~20 / 20 이상
+  for (const x of S) { const e = ((x[9] - x[8]) / x[8]) * 100; bins[EDGE.filter((t) => e >= t).length]++; }
+  let ledger = [];
+  try { ledger = (await readFile(new URL("../pred-ledger/log.txt", import.meta.url), "utf8")).trim().split("\n").slice(-4).map((l) => { const m = l.match(/^(\S+) (\S+) sha256=(\w+) items=(\d+)/); return m ? { at: m[1], file: m[2], sha: m[3], items: +m[4] } : null; }).filter(Boolean); } catch {}
+  const track = {
+    updatedAt: new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 19) + "+09:00",
+    note: "매각 전 리얼픽 화면에 표시한 예상 낙찰가 vs 실제 낙찰가 (최근 30일, 사이트 표시값만). w10/w20=오차 ±10/20% 이내 비율, med=오차 중앙값(%), bias=(예상−낙찰)/낙찰 중앙값(+면 높게 예상)",
+    all: stat(S), from: S.at(-1)?.[1] || null, to: S[0]?.[1] || null, backN: out.length - S.length,
+    cat: group((x) => x[4], 10), sido: group((x) => x[2], 20), sc: group((x) => x[2] + "|" + x[4], 15),
+    weeks: Object.entries(S.reduce((g, x) => ((g[wk(x[1])] ||= []).push(x), g), {})).sort().map(([w, L]) => ({ w, ...stat(L) })),
+    edges: EDGE, bins, ledger,
+  };
+  await writeFile(new URL("../court-track.json", import.meta.url), JSON.stringify(track));
+  console.log("court-track.json:", track.all, "주", track.weeks.length);
+}
+
 // 같은 건물·단지 지난 경매 이력: court-hist/00~31.json (건물 열쇠 bk로 나눔). 물건 상세에서 그 물건의 열쇠가 든 파일 하나만 받는다
 const HN = 32, hshard = (k) => { let h = 0; for (const ch of String(k)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return h % HN; };
 const H = Array.from({ length: HN }, () => ({}));

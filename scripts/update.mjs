@@ -259,7 +259,9 @@ async function writeCourtHome(items) {
     .sort((a, b) => rel(b) - rel(a) || String(a.bidEnd || "").localeCompare(String(b.bidEnd || ""))).slice(0, 60);
   // 홈 배너 숫자: 매각 전 전체 건수, 시세보다 30% 이상 싸게 시작하는 건수
   const live = items.filter(open), n30 = live.filter((i) => i.compare && !i.compare.skip && !i.compare.bundle && i.compare.minVsEst <= -30).length;
-  await writeJson("court-home.json", { updatedAt: nowKST(), open: live.length, cheap: n30, count: cheap.length, items: cheap }, true);
+  // listAt: 법원에서 목록을 마지막으로 모은 시각 (court-auctions.json) → 화면이 오래된 목록이면 '갱신 지연' 안내 (12-25 수집 중단 재발 대비)
+  const listAt = (await readJson("court-auctions.json", null))?.updatedAt || null;
+  await writeJson("court-home.json", { updatedAt: nowKST(), listAt, open: live.length, cheap: n30, count: cheap.length, items: cheap }, true);
   await writeCourtSnap(items);
 }
 /* 매각기일이 지나면 물건이 목록에서 빠지므로, 매일 각 물건의 '시세 대비 %'와 '그날 사이트가 보여준 예상 낙찰가'를 따로 남겨 둔다.

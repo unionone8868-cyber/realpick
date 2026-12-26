@@ -1487,3 +1487,88 @@ function splitRegionQuery(q) {
   return { sidos, words: rest };
 }
 const textHit = (hay, words) => words.every((w) => hay.includes(w));
+/* ===== 리얼픽 예측 성적표 (#track · court-track.json) =====
+ * 매각 전에 화면에 보여 준 예상 낙찰가만으로 실제 낙찰가와 비교 — 좋은 결과만 고르지 않고 전부 공개 (scripts/court-done.mjs가 매일 저녁 만듦) */
+const TRACK = { data: null, loading: false, failed: false };
+async function loadTrack() {
+  if (TRACK.data || TRACK.loading) return;
+  TRACK.loading = true;
+  try {
+    const r = await fetch("court-track.json", { cache: "no-cache" });
+    if (r.ok) TRACK.data = await r.json();
+    else TRACK.failed = true;
+  } catch (e) {
+    TRACK.failed = true;
+  }
+  TRACK.loading = false;
+  if (/^(track|auc-)/.test(route())) render();
+}
+/* 물건 상세용 한 줄: 이 시도·용도(없으면 용도 전체)의 최근 30일 예측 성적 */
+function trackBadge(it) {
+  if (!TRACK.data) {
+    if (!TRACK.loading && !TRACK.failed) AFTER.push(loadTrack);
+    return "";
+  }
+  const T = TRACK.data,
+    s = T.sc?.[it.sido + "|" + it.cat],
+    c = T.cat?.[it.cat],
+    x = s || c;
+  if (!x) return "";
+  return `<a class="trk-badge" href="#track">📋 ${s ? esc(it.sido) + " " : ""}${esc(CATN_KO[it.cat] || "이 유형")} 최근 30일 예측 성적: 오차 10% 이내 <b>${x.w10}%</b> · ${x.n.toLocaleString()}건 →</a>`;
+}
+function viewTrack() {
+  if (!TRACK.data && !TRACK.loading && !TRACK.failed) AFTER.push(loadTrack);
+  const T = TRACK.data,
+    head = `<section class="block">${secHead("매각 전에 보여 준 예상 낙찰가가 실제로 얼마나 맞았는지, 전부 공개해요", "리얼픽 예측 성적표")}
+    <nav class="subnav" aria-label="경공매 메뉴"><a href="#auctions">물건 목록</a><a href="#rank">🏆 등급 순위</a><a href="#track" aria-current="page">📋 예측 성적표</a><a href="#market">📊 시장 리포트</a></nav>`;
+  if (!T)
+    return (
+      head +
+      `<div class="empty">${TRACK.failed ? "성적표를 불러오지 못했어요. 잠시 후 다시 열어 주세요." : "성적표를 불러오는 중이에요…"}</div></section>`
+    );
+  const A = T.all || {},
+    d = (x) => (x ? `${+x.slice(5, 7)}. ${+x.slice(8, 10)}.` : ""),
+    biasTxt = (b) => (Math.abs(b) < 1 ? "거의 없음" : b > 0 ? `${b}% 높게` : `${-b}% 낮게`),
+    kpi = (t, v, x) => `<div class="mk-kpi"><span>${t}</span><b>${v}</b><small>${x}</small></div>`;
+  const BL = ["20% 넘게 낮게", "10~20% 낮게", "5~10% 낮게", "0~5% 낮게", "0~5% 높게", "5~10% 높게", "10~20% 높게", "20% 넘게 높게"],
+    bt = (T.bins || []).reduce((a, b) => a + b, 0) || 1,
+    bmax = Math.max(...(T.bins || [1]));
+  const bars = (T.bins || [])
+    .map(
+      (v, i) =>
+        `<div class="trk-bar ${i >= 2 && i <= 5 ? "ok" : ""}"><span>${BL[i]}</span><i style="width:${Math.round((v / bmax) * 100)}%"></i><b class="num">${Math.round((v / bt) * 100)}%</b></div>`,
+    )
+    .join("");
+  const row = (name, x) =>
+    `<tr><td><b>${esc(name)}</b></td><td class="num">${x.n.toLocaleString()}</td><td class="num"><b>${x.w10}%</b></td><td class="num trk-w20">${x.w20}%</td><td class="num">${x.med}%</td><td class="num">${biasTxt(x.bias)}</td></tr>`;
+  const tbl = (title, entries) =>
+    `<div class="panel mk-card wide"><h3>${title}</h3><div class="tbl-wrap"><table class="trk-tbl"><thead><tr><th></th><th>건수</th><th>오차 10% 이내</th><th class="trk-w20">20% 이내</th><th>오차 중앙값</th><th>치우침</th></tr></thead><tbody>${entries}</tbody></table></div></div>`;
+  const cats = Object.entries(T.cat || {})
+    .sort((a, b) => b[1].n - a[1].n)
+    .map(([k, x]) => row(CATN_KO[k] || k, x))
+    .join("");
+  const sidos = Object.entries(T.sido || {})
+    .sort((a, b) => b[1].n - a[1].n)
+    .map(([k, x]) => row(k, x))
+    .join("");
+  const weeks = (T.weeks || []).map((w) => row(`${d(w.w)} 주`, w)).join("");
+  const L = (T.ledger || [])
+    .map(
+      (l) =>
+        `<li><span class="num">${esc(l.at.slice(0, 16).replace("T", " "))}</span> ${esc(l.file)} · ${l.items.toLocaleString()}건 · 지문 <code>${esc(l.sha.slice(0, 16))}…</code></li>`,
+    )
+    .join("");
+  return (
+    head +
+    `<div class="mk-kpis">${kpi("비교한 낙찰", (A.n || 0).toLocaleString() + "건", `${d(T.from)}~${d(T.to)} 매각`)}${kpi("오차 10% 이내", (A.w10 ?? "-") + "%", "예상가가 낙찰가와 10% 안쪽")}${kpi("오차 20% 이내", (A.w20 ?? "-") + "%", "")}${kpi("오차 중앙값", (A.med ?? "-") + "%", "절반은 이보다 덜 틀렸어요")}${kpi("치우침", biasTxt(A.bias || 0), "예상가가 한쪽으로 쏠리는지")}</div>
+    <div class="panel mk-card wide"><h3>예상가는 낙찰가보다 얼마나 높거나 낮았나</h3><div class="trk-bars">${bars}</div><p class="note">초록 막대(±10% 안쪽)가 많을수록 잘 맞힌 거예요. 크게 빗나간 물건도 빼지 않고 모두 셌어요.</p></div>
+    ${tbl("물건 종류별", cats)}${tbl("지역별 (20건 이상)", sidos)}${weeks ? tbl("주별 추이", weeks) : ""}
+    <div class="panel mk-card wide trk-how"><h3>이렇게 기록하고 계산해요</h3><ul>
+      <li><b>매각 전에 화면에 보여 준 예상가만</b> 비교해요. 결과가 나온 뒤에 다시 계산한 값${T.backN ? `(${T.backN.toLocaleString()}건)` : ""}은 성적에 넣지 않아요.</li>
+      <li>예상가는 매일 <b>기록부</b>에 남기고 그 파일의 <b>지문(SHA-256)</b>을 함께 적어 둬요. 나중에 기록을 고치면 지문이 달라져서 바로 드러나요.${L ? `<ul class="trk-ledger">${L}</ul>` : ""}</li>
+      <li>오차 = (예상가 − 실제 낙찰가) ÷ 실제 낙찰가. 유찰되거나 취하된 물건은 낙찰가가 없어 빠져요.</li>
+      <li>예상가는 비슷한 물건(같은 지역·종류·유찰 횟수)의 지난 낙찰 결과로 계산한 <b>참고값</b>이에요. 입찰가는 현장·권리 확인 후 직접 정하세요.</li>
+    </ul><p class="note">최근 30일 기준 · ${esc((T.updatedAt || "").slice(0, 16).replace("T", " "))} 갱신 · <a href="#market">물건별 예상가 vs 낙찰가 목록 보기 →</a></p></div>
+    </section>`
+  );
+}

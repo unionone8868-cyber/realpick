@@ -170,7 +170,7 @@ function viewMarket() {
   ${lines.length ? `<div class="mk-brief"><b>한눈에 보기</b><ul>${lines.map((l) => `<li>${l}</li>`).join("")}</ul></div>` : ""}
   <h2 class="mk-h">낙찰 결과로 보는 시장</h2>
   <div class="mk-grid" style="margin-bottom:22px">${mkResultHtml()}</div>
-  ${mkC() ? `<h2 class="mk-h">리얼픽 예상 낙찰가는 얼마나 맞았나</h2><div style="margin-bottom:22px">${mkDoneHtml()}</div>` : ""}
+  ${mkC() ? `<h2 class="mk-h">리얼픽 예상 낙찰가는 얼마나 맞았나 <a class="note" href="#track" style="font-size:13px;font-weight:600">전체 성적표 →</a></h2><div style="margin-bottom:22px">${mkDoneHtml()}</div>` : ""}
   <h2 class="mk-h">지금 진행 중인 물건</h2>
   <div class="mk-grid">
     <div class="panel mk-card wide"><h3>유찰될수록 최저가는 얼마나 내려가나</h3><p class="note">유찰 횟수별로 최저입찰가가 감정가의 몇 %인지 평균을 냈어요.</p>${mkBars(fb, { max: 110, hl: (d, k) => k >= 3, W: 1100 })}</div>

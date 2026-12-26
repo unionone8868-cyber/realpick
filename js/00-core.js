@@ -490,7 +490,7 @@ function accSlide(i, n) {
   return `<div class="slide s4" role="group" aria-label="${i} / ${n}"><div>
           <div class="kick">입찰하기 전에 본 리얼픽 예상가</div><div class="big">${A ? `적중률 ${A.hit}%` : "예상가 적중률"}</div>
           <p class="sub">${A ? `<b class="acc-r">예상가는 낙찰가의 ${A.ratio}%</b><span class="acc-n">매각 전 화면에 표시한 예상가 ${A.n.toLocaleString()}건 기준 (${accD(A.from)}~${accD(A.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${A.w10}%</span>` : "매각 전에 보여 드린 예상가와 실제 낙찰가를 매일 비교해요."}</p>
-          <a class="cta" href="#market">예상가 vs 낙찰가 보기 →</a></div></div>`;
+          <a class="cta" href="#track">예측 성적표 보기 →</a></div></div>`;
 }
 function hitsSlide(i, n) {
   // 메인 배너: 지난주 예상가 그대로 낙찰 5건 (예상가·낙찰가 차이 10만 원 이하)

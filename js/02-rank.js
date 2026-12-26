@@ -98,7 +98,7 @@ function viewRank() {
         (k === "special" && r.tags.length),
     ).length;
   return `<section class="block">${secHead("가격·시세·유찰·명세서 권리로 매긴 리얼픽 등급 순", "등급 순위")}
-    <nav class="subnav" aria-label="경공매 메뉴"><a href="#auctions">물건 목록</a><a href="#rank" aria-current="page">🏆 등급 순위</a><a href="#market">📊 시장 리포트</a><a href="#analyze">🔎 경매 분석기</a></nav>
+    <nav class="subnav" aria-label="경공매 메뉴"><a href="#auctions">물건 목록</a><a href="#rank" aria-current="page">🏆 등급 순위</a><a href="#track">📋 예측 성적표</a><a href="#market">📊 시장 리포트</a><a href="#analyze">🔎 경매 분석기</a></nav>
     <div class="tabs" role="tablist">${RANK_TABS.map(([k, l]) => `<button type="button" aria-pressed="${RANK.tab === k}" data-ranktab="${k}">${l}${RANK.rows ? ` <span class="num">${cnt(k).toLocaleString()}</span>` : ""}</button>`).join("")}</div>
     <div class="rank-cats">${AUC_CATS.filter(
       ([k]) => ["전체", "아파트", "오피스텔", "빌라", "단독·다가구"].includes(k) || /상가|토지|공장/.test(k),

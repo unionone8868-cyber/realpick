@@ -32,7 +32,7 @@ async function loadCourtHome() {
     if (r.ok) {
       const j = await r.json();
       COURTH = (j.items || []).map(courtX);
-      COURTHM = { open: j.open || 0, cheap: j.cheap || 0 };
+      COURTHM = { open: j.open || 0, cheap: j.cheap || 0, listAt: j.listAt || null };
       mergeCourtH();
       softRender();
       return;
@@ -40,6 +40,12 @@ async function loadCourtHome() {
   } catch (e) {}
   COURTHM = { failed: true };
   softRender();
+}
+/* 법원경매 목록이 오래됐을 때(법원에서 마지막으로 모은 지 36시간 넘음) 안내 — 수집이 멈춰도 이용자가 낡은 일정을 믿지 않게 */
+function courtStaleHtml() {
+  const t = COURTHM.listAt ? Date.parse(COURTHM.listAt) : 0;
+  if (!t || Date.now() - t < 36 * 3600e3) return "";
+  return `<div class="stale-note" role="status">⚠️ 법원경매 목록 갱신이 늦어지고 있어요 (마지막 수집 ${esc(fmtTime(COURTHM.listAt))}). 그 사이 매각·취하·변경된 물건이 있을 수 있으니 입찰 전에 법원경매정보에서 꼭 확인하세요.</div>`;
 }
 /* 화면용 가벼운 목록(court-lite.json·auc-lite.json): 항목 이름은 fields에 한 번만, 각 줄은 [시세비교, 값…] */
 function liteRows(j) {
@@ -731,7 +737,7 @@ function viewAuctions() {
     ${AF.mode === "trust" ? `<div class="trustbar"><span class="note" style="font-weight:700">신탁회사</span>${[["전체", trusts.reduce((s, [, n]) => s + n, 0)], ...trusts].map(([t, n]) => `<button type="button" class="tchip" aria-pressed="${AF.trust === t}" data-auctrust="${esc(t)}">${esc(t)} <span class="num">${n}</span></button>`).join("")}</div>` : ""}
     ${AF.mode === "kdic" && !kdicN ? '<div class="empty" style="margin-bottom:14px">지금 온비드에 올라온 예금보험공사 공매 물건이 없어요. 새로 올라오면 자동으로 여기에 모입니다.</div>' : ""}
     ${S ? (SRVL.loading && !SRVL.items.length ? '<div class="empty" style="margin-bottom:14px">법원경매 물건을 불러오는 중이에요…</div>' : "") : isC && COURT.preview && (!COURT.loaded || COURT.loading) ? `<p class="note" style="margin:0 0 12px">전체 ${COURT.preview.total.toLocaleString()}건 중 매각기일이 가까운 물건부터 보여드려요. 나머지를 불러오는 중이에요… (검색·필터는 잠시 뒤 전체에 적용돼요)</p>` : (isC && !COURT.loaded) || (isC && COURT.loading) ? '<div class="empty" style="margin-bottom:14px">법원경매 물건을 불러오는 중이에요…</div>' : isC && COURT.failed ? '<div class="empty" style="margin-bottom:14px">법원경매 물건을 아직 준비하지 못했어요. 매일 새벽에 자동으로 모으니 잠시 뒤 다시 확인해 주세요.</div>' : ""}
-    ${isC ? '<a class="rank-link" href="#rank">🏆 등급 순위로 보기 <span class="note">A등급·권리 깨끗·특수물건을 한눈에</span></a>' : ""}
+    ${isC ? courtStaleHtml() : ""}${isC ? '<a class="rank-link" href="#rank">🏆 등급 순위로 보기 <span class="note">A등급·권리 깨끗·특수물건을 한눈에</span></a>' : ""}
     <div class="feed"><span class="dot"></span><span>${isC ? "대법원 법원경매정보 · 매각기일 5주 치" : "한국자산관리공사 온비드 공매"}</span><span>·</span><span>${(isC ? COURT.updatedAt : AUC.updatedAt) ? "마지막 동기화 " + fmtTime(isC ? COURT.updatedAt : AUC.updatedAt) : "동기화 대기 중"}</span></div>
     <form class="search" id="aucForm">
       <div class="sbox"><input id="aucQ" value="${esc(AF.q)}" placeholder="주소, 물건명, 사건번호로 검색 (예: 범어동, 2025타경1234)" autocomplete="off"><button class="btn primary" type="submit">검색</button></div>

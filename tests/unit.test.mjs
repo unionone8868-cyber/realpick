@@ -281,3 +281,62 @@ test("S등급 조건 (아직 꺼 둠)", () => {
   assert.ok(!sq({ ...base, score: 88 }));
   assert.ok(!sq({ ...base, sim: { roi: 12 } }));
 });
+
+test("자동 작업(workflow)마다 스크립트가 쓰는 패키지를 설치하는지", async () => {
+  // 12-25 사고: playwright가 package.json 개발용 목록에 들어가면서 '--omit=dev' 설치에서 빠져 법원경매 수집이 이틀 멈춤 → 같은 실수를 미리 잡는다
+  const { readdir } = await import("node:fs/promises");
+  const pkg = JSON.parse(await readFile("package.json", "utf8")),
+    deps = Object.keys(pkg.dependencies || {}),
+    dev = Object.keys(pkg.devDependencies || {});
+  const bare = (spec) => (spec.startsWith("@") ? spec.split("/").slice(0, 2).join("/") : spec.split("/")[0]);
+  const seen = new Map();
+  async function needs(file) {
+    if (seen.has(file)) return seen.get(file);
+    const out = new Set();
+    seen.set(file, out);
+    let src = "";
+    try {
+      src = await readFile(file, "utf8");
+    } catch {
+      return out;
+    }
+    for (const m of src.matchAll(/(?:import\s[^'"]*?from\s*|import\s*\(\s*|^import\s*)["']([^"']+)["']/gm)) {
+      const s = m[1];
+      if (
+        s.startsWith("node:") ||
+        /^(fs|path|url|os|crypto|child_process|http|https|zlib|util|stream|events|assert|readline|process|buffer|timers)(\/|$)/.test(s)
+      )
+        continue;
+      if (s.startsWith(".")) {
+        const p = new URL(s, "file://" + process.cwd() + "/" + file).pathname.slice(process.cwd().length + 1);
+        for (const x of await needs(p)) out.add(x);
+      } else if (!s.startsWith("npm:") && !s.startsWith("http")) out.add(bare(s));
+    }
+    return out;
+  }
+  const problems = [];
+  for (const f of (await readdir(".github/workflows")).filter((x) => x.endsWith(".yml"))) {
+    const y = await readFile(".github/workflows/" + f, "utf8");
+    const runs = [...y.matchAll(/node\s+(scripts\/[\w.-]+\.mjs)/g)].map((m) => m[1]);
+    if (!runs.length) continue;
+    const have = new Set();
+    for (const line of y
+      .split("\n")
+      .map((l) => l.replace(/\s#.*$/, ""))
+      .filter((l) => /npm (ci|i|install)\b/.test(l))) {
+      const omitDev = /--omit[= ]dev/.test(line);
+      if (/npm ci\b/.test(line)) [...deps, ...(omitDev ? [] : dev)].forEach((p) => have.add(p));
+      for (const m of line.matchAll(/npm (?:i|install)\b([^&|#]*)/g))
+        m[1]
+          .split(/\s+/)
+          .filter((t) => t && !t.startsWith("-"))
+          .map((t) => bare(t.replace(/@[^@/]*$/, "")))
+          .forEach((p) => {
+            if (omitDev && dev.includes(p)) problems.push(`${f}: ${p}는 개발용 목록에 있어 --omit=dev면 설치되지 않음`);
+            else have.add(p);
+          });
+    }
+    for (const r of runs) for (const p of await needs(r)) if (!have.has(p)) problems.push(`${f}: ${r}가 쓰는 ${p}를 설치하지 않음`);
+  }
+  assert.deepEqual([...new Set(problems)], []);
+});

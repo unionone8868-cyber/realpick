@@ -8,6 +8,7 @@ const APP_UI = document.documentElement.classList.contains("app-ui");
 const APP_TITLES = [
   ["auctions", "경공매"],
   ["rank", "등급 순위"],
+  ["track", "예측 성적표"],
   ["listings", "지도"],
   ["market", "시장 리포트"],
   ["calc", "수익률 계산기"],
@@ -314,6 +315,9 @@ function render() {
   } else if (r === "auctions") html = viewAuctions();
   else if (r === "rank") {
     html = viewRank();
+    nav = "auctions";
+  } else if (r === "track") {
+    html = viewTrack();
     nav = "auctions";
   } else if (r === "my") {
     html = viewMy() + (APP_UI ? appMenuHtml() : "");
