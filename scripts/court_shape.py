@@ -29,7 +29,7 @@ print("   realMulKind", g.get("realMulKind"), "orvParam 길이", len(str(g.get("
 time.sleep(6)
 body = {"dma_dspslGdsSpecLog": {"cortOfcCd": g.get("cortOfcCd"), "csNo": g.get("csNo"), "dspslGdsSeq": g.get("dspslGdsSeq"), "orvParam": g.get("orvParam"), "dspslGdsSpcfcEcdocId": g.get("dspslGdsSpcfcEcdocId"), "cortAuctnMbrsId": "NONUSER", "docFlag": "1"}}
 r = S.post(B + "/pgj/pgj15B/insertDspslGdsSpecArtcWdrwInf.on", timeout=40, json=body, headers={**H, "submissionid": "mf_wfm_mainFrame_sbm_insertDspslGdsSpecLogInfo"})
-print("② 열람 등록", r.status_code, r.headers.get("content-type"), "응답 모양:", shape(r.text[:300]).replace("9","9"))
+print("② 열람 등록", r.status_code, r.headers.get("content-type"), "오류 문구(사이트 안내문, 개인정보 아님):", re.sub(r"\d{6,}", "#", r.text[:400]) if r.status_code != 200 else "")
 try: print("   메시지:", (r.json().get("message") or r.json().get("errors") or "")[:200] if isinstance(r.json(), dict) else "")
 except Exception: pass
 try:
