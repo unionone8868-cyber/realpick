@@ -9,7 +9,7 @@ S = requests.Session(); S.headers.update({"User-Agent": UA, "Accept-Language": "
 H = {"Content-Type": "application/json;charset=UTF-8", "Accept": "application/json", "Origin": B, "Referer": B + "/pgj/index.on?w2xPath=/pgj/ui/pgj100/PGJ15BM01.xml&pgjId=15BM01", "sc-userid": "SYSTEM"}
 shape = lambda v: re.sub(r"[가-힣]", "가", re.sub(r"[A-Za-z]", "a", re.sub(r"\d", "9", str(v))))[:60]
 # 0) 화면 파일에서 docFlag 만드는 부분만 출력
-t = S.get(B + "/pgj/ui/pgj100/PGJ15BM01.xml", timeout=30).text
+t = ""
 i = t.find("scwin.btn_dspslGdsSpcfc1_onclick = function")
 print("---- 버튼 코드 ----\n", re.sub(r"\s+", " ", t[i:i + 1500]))
 j = t.find("sbm_insertDspslGdsSpecLogInfo_submitdone")
@@ -27,9 +27,11 @@ if d.get("ipcheck") is False: raise SystemExit("차단 신호 → 멈춤")
 g = (d.get("dma_result") or {}).get("dspslGdsDxdyInfo") or {}
 print("   realMulKind", g.get("realMulKind"), "orvParam 길이", len(str(g.get("orvParam") or "")), "ecdocId 길이", len(str(g.get("dspslGdsSpcfcEcdocId") or "")))
 time.sleep(6)
-body = {"dma_dspslGdsSpecLog": {"cortOfcCd": m[1], "csNo": m[2], "dspslGdsSeq": m[3], "orvParam": g.get("orvParam"), "dspslGdsSpcfcEcdocId": g.get("dspslGdsSpcfcEcdocId"), "cortAuctnMbrsId": "NONUSER", "docFlag": "1"}}
+body = {"dma_dspslGdsSpecLog": {"cortOfcCd": g.get("cortOfcCd"), "csNo": g.get("csNo"), "dspslGdsSeq": g.get("dspslGdsSeq"), "orvParam": g.get("orvParam"), "dspslGdsSpcfcEcdocId": g.get("dspslGdsSpcfcEcdocId"), "cortAuctnMbrsId": "NONUSER", "docFlag": "1"}}
 r = S.post(B + "/pgj/pgj15B/insertDspslGdsSpecArtcWdrwInf.on", timeout=40, json=body, headers={**H, "submissionid": "mf_wfm_mainFrame_sbm_insertDspslGdsSpecLogInfo"})
-print("② 열람 등록", r.status_code, r.headers.get("content-type"))
+print("② 열람 등록", r.status_code, r.headers.get("content-type"), "응답 모양:", shape(r.text[:300]).replace("9","9"))
+try: print("   메시지:", (r.json().get("message") or r.json().get("errors") or "")[:200] if isinstance(r.json(), dict) else "")
+except Exception: pass
 try:
     j2 = r.json(); info = ((j2.get("data") or {}).get("dma_dspslSpcfcInfo") or {})
     print("   키", list((j2.get("data") or {}).keys()), "scsYn", info.get("scsYn"), "url", info.get("url"), "encParam 길이", len(str(info.get("encParam") or "")))
@@ -37,7 +39,9 @@ except Exception as e:
     print("   JSON 아님", shape(r.text)); info = {}
 if info.get("url") and info.get("encParam"):
     time.sleep(6)
-    r = S.post(info["url"], data={"encParam": info["encParam"], "pspTkn": "NA", "pspSid": "NA"}, timeout=40, headers={"Referer": B + "/", "Origin": B})
+    import base64
+    pd = base64.b64encode(json.dumps({"encParam": info["encParam"], "pspTkn": "NA", "pspSid": "NA"}, separators=(",", ":")).encode()).decode()
+    r = S.get(info["url"] + "?paramData=" + pd, timeout=40, headers={"Referer": B + "/"})
     print("③ 뷰어", r.status_code, r.headers.get("content-type"), len(r.content), "바이트 · 최종 주소", r.url.split("?")[0])
     tx = r.text if "html" in (r.headers.get("content-type") or "") else ""
     for u in sorted(set(re.findall(r"(?:src|href|action)=[\"']([^\"']+)", tx)))[:30]: print("   주소:", u[:120])
