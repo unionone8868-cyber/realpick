@@ -6,7 +6,9 @@
 /* ---- 공매 물건 분석 (규칙 기반, 비용 없음) ---- */
 // 시세 비교 신뢰도: 감정가가 시세 추정보다 40% 넘게 낮으면 비교 대상이 다른 물건일 가능성이 커요
 // (지하층·상가·일부 면적 등). 이런 물건은 "시세보다 싸다"로 보여주지 않아요.
-const cmpOdd = (i) => !!(i && i.compare && !i.compare.skip && i.compare.apslVsEst != null && i.compare.apslVsEst <= -40);
+// 2026-12-28: 최저가가 추정 시세보다 70% 넘게 낮게 나와도 같은 취급 (실제로는 지분·일부 면적·공실 상가·맹지 등 이유가 있는 경우가 대부분 → 등급 최고 C, '싼 물건' 목록 제외)
+const tooCheap = (i) => !!(i && i.compare && !i.compare.skip && i.compare.minVsEst != null && i.compare.minVsEst <= -70);
+const cmpOdd = (i) => !!(i && i.compare && !i.compare.skip && ((i.compare.apslVsEst != null && i.compare.apslVsEst <= -40) || tooCheap(i)));
 const overApsl = (i) => !!(i && +i.apsl && +i.minp > +i.apsl * 1.05);
 const cheapOK = (i) => !!(i && i.compare && !i.compare.skip && !i.compare.bundle && !i.compare.src && !cmpOdd(i) && !overApsl(i)); // 공시지가 추정(src)은 '싼 물건' 목록에서 뺌
 /* '시세보다 싸게 나온 물건' 순서: 할인율 큰 순으로만 줄 세우면 상한(60%) 바로 아래 물건만 모여 전부 "60% 낮아요"로 보인다.
@@ -303,7 +305,11 @@ function aucAnalyze(it) {
     cons = [];
   const odd = cmpOdd(it),
     over = overApsl(it);
-  if (disc != null && odd) {
+  if (disc != null && odd && tooCheap(it)) {
+    cons.push(
+      `최저가가 주변 시세 추정보다 ${Math.round(-disc)}% 낮게 나와요. 이 정도 차이는 지분·일부 면적·건물 상태·권리 문제처럼 숫자에 안 잡힌 이유가 있는 경우가 대부분이라, 시세 비교를 그대로 믿기 어려워요${+it.fails >= 3 ? ` (${it.fails}회 유찰)` : ""}`,
+    );
+  } else if (disc != null && odd) {
     cons.push(
       `감정가가 주변 시세 추정보다 ${Math.round(-c.apslVsEst)}% 낮아요. 비교한 거래가 다른 종류의 물건(지하층·상가·일부 면적 등)일 수 있어 시세를 직접 확인해야 해요`,
     );

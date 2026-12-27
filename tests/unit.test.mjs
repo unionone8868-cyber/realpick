@@ -340,3 +340,24 @@ test("자동 작업(workflow)마다 스크립트가 쓰는 패키지를 설치�
   }
   assert.deepEqual([...new Set(problems)], []);
 });
+
+test("시세보다 70% 넘게 싸게 나온 물건: 등급 최고 C, '싼 물건' 제외", () => {
+  const it = {
+    id: "CTEST-1",
+    src: "court",
+    cat: "apt",
+    sido: "서울",
+    sgg: "강남구",
+    title: "테스트 아파트",
+    apsl: 5e8,
+    minp: 1.2e8,
+    fails: 5,
+    compare: { est: 5e8, count: 40, minVsEst: -76, apslVsEst: 0, area: 84 },
+  };
+  assert.ok(g("tooCheap")(it));
+  assert.ok(!g("cheapOK")(it), "싼 물건 목록 제외");
+  const a = g("aucAnalyze")(it);
+  assert.ok(["C", "D", "E"].includes(a.grade), `등급 ${a.grade}`);
+  assert.ok(a.cons.some((t) => /70|숫자에 안 잡힌 이유/.test(t) || /비교를 그대로 믿기 어려워요/.test(t)));
+  assert.ok(!g("tooCheap")({ ...it, compare: { ...it.compare, minVsEst: -50 } }));
+});

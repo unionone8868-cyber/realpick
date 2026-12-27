@@ -842,7 +842,8 @@ function aucDday(it) {
 function compareBadge(c, big) {
   if (!c) return "";
   if (c.skip) return `<div class="note">${esc(c.skip)}</div>`;
-  if (c.minVsEst <= -85) return `<div class="note">주변 시세와 차이가 너무 커서 비교하기 어려워요 (지분·일부 면적 매각 가능성)</div>`;
+  if (c.minVsEst <= -70)
+    return `<div class="note">주변 시세와 차이가 너무 커서(최저가가 ${Math.round(-c.minVsEst)}% 낮게 나옴) 비교가 맞지 않을 가능성이 커요. 지분·일부 면적·건물 상태·권리 문제를 먼저 확인하세요.</div>`;
   const p = c.minVsEst,
     cheap = p < 0;
   return `<div class="cmp ${cheap ? "cheap" : "dear"}${big ? " big" : ""}"><b class="num">${cheap ? "▼" : "▲"} ${Math.abs(p).toFixed(1)}%</b><span>주변 시세 추정 <b class="num">${wonKRW(c.est)}</b> 대비 최저가</span></div>`;
