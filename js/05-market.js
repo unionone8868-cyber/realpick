@@ -422,12 +422,14 @@ document.addEventListener("click", (e) => {
   if (ai) {
     const aid = ai.dataset.aucai;
     loadAucAI(aid, true);
-    // 위쪽 안내·리포트 머리 버튼으로 시작했으면, 작성이 시작될 때 ⑤ AI 종합 해설 칸으로 내려가서 써지는 걸 보여 줌 (로그인 필요 등 오류면 그대로)
+    // 작성이 시작되면 정밀 리포트 맨 위 결론 카드로 이동해 써지는 걸 보여 줌 (로그인 필요 등 오류면 그대로)
     setTimeout(() => {
       const st = AUCAI[aid];
       if (st && (st.loading || st.live || st.data))
         document
-          .querySelector(`.rpt[data-rpt="${CSS.escape(aid)}"] .rpt-pro .rpt-sec:last-child`)
+          .querySelector(
+            `.rpt[data-rpt="${CSS.escape(aid)}"] .rpt-ai-top, .rpt[data-rpt="${CSS.escape(aid)}"] .rpt-pro .rpt-sec:last-child`,
+          )
           ?.scrollIntoView({ behavior: "smooth", block: "start" });
     }, 700);
     return;

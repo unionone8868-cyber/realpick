@@ -420,6 +420,109 @@ function tenantHtml(it) {
     <div class="rpt-ten-g"><div><span>조사된 임차인</span><b>${n}명</b></div><div><span>최선순위 설정일</span><b>${D(r[2])}</b></div><div><span>가장 이른 전입일</span><b>${n ? D(first) : "-"}</b></div><div><span>보증금 합계</span><b>${dep ? (+dep).toLocaleString() + "만 원" : n ? "미상" : "-"}</b></div><div><span>확정일자</span><b>${n ? (conf ? "받은 임차인 있음" : "확인 안 됨") : "-"}</b></div></div>
     <p>${verdict}</p></div>`;
 }
+/* ③ 내 자금 계산 (2026-12-27): 목적·입찰가·현금·대출·보유 주택을 넣으면 낙찰 후 실제로 필요한 내 돈을 계산 (AI 아님, 수익률 계산기와 같은 식)
+   입력값은 이 기기에만 저장 (rp_myfund) */
+let MYF = { goal: "live", cash: "", ltv: 70, own: 0, bid: {} };
+try {
+  Object.assign(MYF, JSON.parse(localStorage.getItem("rp_myfund") || "{}"));
+} catch (_) {
+  /* 저장소를 못 쓰면 기본값 */
+}
+const myfSave = () => {
+  try {
+    localStorage.setItem("rp_myfund", JSON.stringify(MYF));
+  } catch (_) {
+    /* 무시 */
+  }
+};
+function myFundCalc(it, a) {
+  const range = AUCAI[it.id]?.data?.range,
+    expW = a.sim ? a.sim.assume_.avgBid : null;
+  const bidW = MYF.bid[it.id] ? +MYF.bid[it.id] * 1e4 : range?.mid || expW || it.minp;
+  const house = CAT_TYPE(it.cat) === "house";
+  const sell = MYF.goal === "inv" && a.est;
+  const r = calcRun({
+    ...CALC_DEF(),
+    ...calcPrefill(it, a, bidW),
+    ltv: +MYF.ltv || 0,
+    houses: house ? 1 + (+MYF.own || 0) : 1,
+    exit: sell ? "sell" : "hold",
+  });
+  const t = it.rt && it.rt[4],
+    senior = Array.isArray(t) && t[1] === 1 && t[3] ? t[3] * 1e4 : 0;
+  return { r, bidW, house, sell, senior, range, expW };
+}
+function myFundOut(it, a) {
+  const { r, house, sell, senior } = myFundCalc(it, a);
+  const cash = +String(MYF.cash).replace(/,/g, "") * 1e4 || 0,
+    gap = cash ? cash - r.upfront : null;
+  const row = (k, v, s = "") => `<tr><th>${k}</th><td class="num">${v}</td><td class="note">${s}</td></tr>`;
+  return `<table class="mf-tbl">
+      ${row("입찰 당일 보증금", M(r.deposit), "최저가의 10% · 재매각이면 20~30%일 수 있어요")}
+      ${row("잔금 (낙찰가 − 대출)", M(r.bid - r.loan), r.loan ? `대출 ${M(r.loan)} (${+MYF.ltv}%) 가정` : "대출 없이")}
+      ${row("취득세 등", M(r.acq), `${r.acqRate}%${house ? ` · 이 물건 포함 ${r.n}주택` : ""}`)}
+      ${row("법무·등기 비용", M(r.legal), "대략")}
+      ${r.evict ? row("명도 비용", M(r.evict), "점유자 이사비·집행 비용 대략") : ""}
+      ${row("수리비", M(r.fix), "내부를 못 봐서 면적·종류 기준 대략")}
+      <tr class="mf-sum"><th>낙찰 후 필요한 내 돈</th><td class="num"><b>${M(r.upfront)}</b></td><td class="note">${r.loan ? `대출 이자 월 약 ${M(r.interest / r.months)} (연 ${r.rate}%)` : ""}</td></tr>
+      ${gap != null ? `<tr class="mf-gap ${gap < 0 ? "neg" : "pos"}"><th>내 현금과 비교</th><td class="num"><b>${gap < 0 ? "부족 " + M(-gap) : "여유 " + M(gap)}</b></td><td class="note">${gap < 0 ? "대출 비율을 높이거나 입찰가를 낮춰야 해요" : ""}</td></tr>` : ""}
+      ${sell ? `<tr><th>2년 뒤 시세에 팔면</th><td class="num ${r.profit < 0 ? "rk-hot" : ""}"><b>${M(r.profit)}</b></td><td class="note">내 돈 대비 ${pctTxt(r.roi)} · 세금·이자·중개비 뺀 순수익</td></tr>` : ""}
+    </table>
+    ${senior ? `<p class="mf-warn">⚠ 현황조사서상 선순위 임차인이 있어요. 배당을 못 받은 보증금을 떠안으면 <b>최대 ${M(senior)}</b>가 더 들 수 있어요 (배당요구·확정일자에 따라 달라짐).</p>` : ""}
+    <p class="note">실제 대출 한도는 지역 규제·소득·은행에 따라 달라요(경락잔금대출은 은행에 확인). 명도·수리비는 대략치예요. <a href="#calc" data-calcfrom="${esc(it.id)}">세금까지 자세히 계산하기</a></p>`;
+}
+function myFundHtml(it, a) {
+  if (!it.minp) return "";
+  const { bidW, house, range, expW } = myFundCalc(it, a);
+  const chip = (k, v, label) =>
+    `<button type="button" class="mf-chip${String(MYF[k]) === String(v) ? " on" : ""}" data-mf="${k}" data-v="${v}">${label}</button>`;
+  const bidChips = (
+    range
+      ? [
+          ["보수적", range.lo],
+          ["보통", range.mid],
+          ["적극적", range.hi],
+        ]
+      : [["최저가", it.minp], ...(expW ? [["예상 낙찰가", expW]] : [])]
+  )
+    .map(
+      ([l, v]) =>
+        `<button type="button" class="mf-chip${Math.round(bidW / 1e4) === Math.round(v / 1e4) ? " on" : ""}" data-mfbid="${esc(it.id)}" data-v="${Math.round(v / 1e4)}">${l} ${M(v)}</button>`,
+    )
+    .join("");
+  return `<div class="rpt-sec mf" data-mfsec="${esc(it.id)}"><h3>③ 내 자금 계산 <span class="note" style="font-weight:400">내 상황을 넣으면 낙찰 후 실제로 필요한 돈을 계산해요</span></h3>
+    <div class="mf-in">
+      <div class="mf-row"><span>목적</span>${chip("goal", "live", "실거주")}${chip("goal", "inv", "투자 (2년 뒤 매도)")}</div>
+      <div class="mf-row"><span>입찰가</span>${bidChips}<label class="mf-num"><input data-mfbidin="${esc(it.id)}" inputmode="numeric" value="${Math.round(bidW / 1e4)}" aria-label="입찰가 직접 입력(만원)"><i>만원</i></label></div>
+      <div class="mf-row"><span>대출</span>${[0, 50, 60, 70, 80].map((v) => chip("ltv", v, v ? v + "%" : "안 받음")).join("")}</div>
+      ${house ? `<div class="mf-row"><span>지금 가진 집</span>${chip("own", 0, "없음")}${chip("own", 1, "1채")}${chip("own", 2, "2채 이상")}</div>` : ""}
+      <div class="mf-row"><span>가진 현금</span><label class="mf-num"><input data-mfcash inputmode="numeric" value="${esc(String(MYF.cash || ""))}" placeholder="예: 5000" aria-label="가진 현금(만원)"><i>만원</i></label><span class="note">넣으면 여유·부족을 알려 드려요</span></div>
+    </div>
+    <div class="mf-out">${myFundOut(it, a)}</div></div>`;
+}
+document.addEventListener("click", (e) => {
+  const b = e.target.closest("[data-mf],[data-mfbid]");
+  if (!b) return;
+  if (b.dataset.mfbid) MYF.bid[b.dataset.mfbid] = +b.dataset.v;
+  else MYF[b.dataset.mf] = b.dataset.mf === "goal" ? b.dataset.v : +b.dataset.v;
+  myfSave();
+  const it = AUC.items.find((x) => String(x.id) === (b.dataset.mfbid || b.closest("[data-mfsec]")?.dataset.mfsec));
+  if (it && route() === "auc-" + it.id) softRender();
+});
+document.addEventListener("input", (e) => {
+  const el = e.target;
+  if (!el.matches("[data-mfcash],[data-mfbidin]")) return;
+  const v = el.value.replace(/[^\d]/g, "");
+  if (el.dataset.mfbidin) MYF.bid[el.dataset.mfbidin] = v ? +v : 0;
+  else MYF.cash = v;
+  myfSave();
+  const sec = el.closest("[data-mfsec]"),
+    it = sec && AUC.items.find((x) => String(x.id) === sec.dataset.mfsec);
+  if (it) {
+    sec.querySelector(".mf-out").innerHTML = myFundOut(it, aucAnalyze(it));
+    if (el.dataset.mfbidin) sec.querySelectorAll("[data-mfbid]").forEach((c) => c.classList.toggle("on", +c.dataset.v === +v));
+  }
+});
 function aucReportHtml0(it) {
   const a = aucAnalyze(it);
   const [rk, rc] = RISK_TXT[a.rights.level];
@@ -487,9 +590,7 @@ function aucReportHtml0(it) {
     }
     ${ai?.data?.range ? `<div class="aiop-bid"><div class="rg"><div><span>보수적 (하위 25%)</span><b class="num">${wonKRW(ai.data.range.lo)}</b></div><div class="mid"><span>보통 (중간값)</span><b class="num">${wonKRW(ai.data.range.mid)}</b></div><div><span>적극적 (상위 25%)</span><b class="num">${wonKRW(ai.data.range.hi)}</b></div></div><p class="note">${esc(ai.data.range.basis)}${ai.data.range.sell ? ` · ${esc(ai.data.range.sell)}` : ""}. 인수되는 권리·수리비·명도 비용은 빠져 있어요.</p></div>` : ""}
     ${ai?.data?.bid?.length || ai?.data?.price?.length ? `<div class="rpt-ailine"><span class="aibadge">입찰 리포트</span><ul>${[...(ai.data.price || []), ...(ai.data.bid || [])].map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`;
-  const simSec = sim
-    ? `<div class="rpt-sec"><h3>③ 예상 수익</h3><div class="rpt-tiles few"><div><span>예상 순수익 <small>2년 보유 후 시세에 매도</small></span><b class="num ${sim.profit < 0 ? "rk-hot" : ""}">${M(sim.profit)}</b><em>내 돈 대비 ${pctTxt(sim.roi)} · ${M(sim.assume_.bid)}에 낙찰 가정</em><em class="sim-alt">비슷한 물건 평균가(${M(sim.assume_.avgBid)})에 낙찰되면 ${M(sim.assume_.avgProfit)} (${pctTxt(sim.assume_.avgRoi)})</em><em class="sim-alt">최저가(${M(it.minp)})에 낙찰되면 ${M(sim.assume_.minProfit)} (${pctTxt(sim.assume_.minRoi)})</em><em class="sim-why">세금(명의별 비교)은 수익률 계산기에서 자세히 볼 수 있어요</em></div></div></div>`
-    : "";
+  const simSec = myFundHtml(it, a);
   const pc =
     ai?.data?.pros?.length || ai?.data?.risks?.length
       ? { p: ai.data.pros || [], c: ai.data.risks || [], ai: true }
@@ -499,13 +600,19 @@ function aucReportHtml0(it) {
   const aiCost = CREDIT.cfg?.enforce
     ? `회원 · ${(+CREDIT.cfg.ai_cost || 0).toLocaleString()}크레딧, 같은 물건은 다시 볼 때 차감 없음`
     : "회원 · 하루 사용 횟수에서 1회 차감 · 참고용 리포트예요";
-  const aiSec = it._noAI
-    ? ""
-    : ai?.data
-      ? `<div class="rpt-sec"><h3>⑤ 입찰 리포트 <span class="aigen" title="인공지능기본법에 따라 AI가 만든 글임을 표시해요">AI 생성</span></h3>${aiOpinionHtml(ai.data, it.id)}</div>`
-      : ai?.live
-        ? `<div class="rpt-sec"><h3>⑤ 입찰 리포트 <span class="aigen" title="인공지능기본법에 따라 AI가 만든 글임을 표시해요">AI 생성</span></h3>${aiOpinionHtml(ai.live, null, true)}</div>`
-        : "";
+  const aiD = ai?.data || ai?.live,
+    v7 = aiD && (aiD.v || 0) >= 7;
+  const aiH = `<span class="aigen" title="인공지능기본법에 따라 AI가 만든 글임을 표시해요">AI 생성</span>`;
+  const aiSec =
+    it._noAI || !aiD
+      ? ""
+      : `<div class="rpt-sec"><h3>⑤ ${v7 ? "입찰까지 할 일" : "입찰 리포트"} ${aiH}</h3>${aiOpinionHtml(aiD, ai?.data ? it.id : null, !ai?.data)}</div>`;
+  // v7: 입찰 리포트의 결론·목적별 판단은 정밀 리포트 맨 위에 (화면 숫자를 되풀이하지 않는 결론부터)
+  const goalLine = (t) => (MYF.goal === "inv" ? /^투자/.test(t) : /^실거주/.test(t));
+  const aiTop =
+    v7 && !it._noAI
+      ? `<div class="rpt-ai-top"><div class="rpt-ai-top-h"><b>입찰 리포트 결론</b>${aiH}</div>${aiD.summary ? `<p class="sum">${esc(aiD.summary)}</p>` : ai?.live ? '<p class="note"><span class="aiop-dot"></span>작성 중이에요… 끝까지 1분 안쪽</p>' : ""}${aiD.purpose?.length ? `<ul class="rpt-ai-goal">${aiD.purpose.map((t) => `<li class="${goalLine(t) ? "on" : ""}">${esc(t)}</li>`).join("")}</ul><p class="note" style="margin:4px 0 0">아래 ③에서 목적을 바꾸면 해당 줄이 강조돼요.</p>` : ""}</div>`
+      : "";
   // 입찰 리포트 받기: 요약 바로 아래 큰 안내 카드의 버튼 하나만 (2026-12-27 피드백: 버튼이 여러 개면 산만함)
   const aiBtnTxt = ai?.loading
     ? "작성 중…"
@@ -515,7 +622,7 @@ function aucReportHtml0(it) {
   const aiPromo =
     it._noAI || ai?.data || ai?.live
       ? ""
-      : `<div class="rpt-ai-promo"><div class="rpt-ai-promo-t"><b>✨ 이 물건의 입찰 리포트를 만들어 드려요</b><ul><li>${court ? "명세서·현황조사서로 본 권리 관계와 임차인 대항력" : "공고 자료로 본 권리·점유 관계"}</li><li>과거 비슷한 물건 기준 입찰가 범위와 그 의미</li><li>어떤 목적·경험의 사람에게 맞는 물건인지, 입찰 전 확인할 일</li></ul><span class="note">${aiCost}</span></div><button type="button" class="btn primary rpt-ai-go" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>${aiBtnTxt}</button>${ai?.stale ? `<p class="note rpt-ai-err" style="color:inherit">최저가가 바뀌어 이전 리포트는 숨겼어요. 새 가격으로 다시 받아 보세요.</p>` : ""}${ai?.error ? `<p class="note rpt-ai-err">${esc(ai.error)}${ai.credit ? ` <a href="#my" data-gocredit>크레딧 충전하기</a>` : ""}</p>` : ""}</div>`;
+      : `<div class="rpt-ai-promo"><div class="rpt-ai-promo-t"><b>✨ 이 물건의 입찰 리포트를 만들어 드려요</b><ul><li>${court ? "명세서·현황조사서로 본 권리 관계와 임차인 대항력" : "공고 자료로 본 권리·점유 관계"}</li><li>근처 실제 낙찰 사례로 본 입찰가 판단과, 위험이 돈으로 얼마나 되는지</li><li>실거주·투자 목적별 판단과 매각기일까지 날짜별 할 일</li></ul><span class="note">${aiCost}</span></div><button type="button" class="btn primary rpt-ai-go" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>${aiBtnTxt}</button>${ai?.stale ? `<p class="note rpt-ai-err" style="color:inherit">최저가가 바뀌어 이전 리포트는 숨겼어요. 새 가격으로 다시 받아 보세요.</p>` : ""}${ai?.error ? `<p class="note rpt-ai-err">${esc(ai.error)}${ai.credit ? ` <a href="#my" data-gocredit>크레딧 충전하기</a>` : ""}</p>` : ""}</div>`;
   const locked = REPORT_LOCK && !(typeof AUTH !== "undefined" && AUTH.session);
   const proBody = `${rightsSec}${bidSec}${simSec}${pcSec}${aiSec}`;
   return `<div class="rpt" data-rpt="${esc(it.id)}">
@@ -524,7 +631,8 @@ function aucReportHtml0(it) {
     ${miss.length ? `<div class="rpt-miss">${miss.map((m) => `<p>${m}</p>`).join("")}</div>` : ""}
     ${aiPromo}
     ${rckUI}
-    <div class="rpt-pro"><div class="rpt-pro-head"><div><b>리얼픽 정밀 리포트</b><span class="note">권리 종합 · 입찰가 가이드 · 예상 수익 · 좋은 점과 확인할 점 · 입찰 리포트</span></div><div class="rpt-pro-act"><button type="button" class="btn sm" data-rptprint="${esc(it.id)}">🖨 인쇄·PDF</button></div></div>
+    <div class="rpt-pro"><div class="rpt-pro-head"><div><b>리얼픽 정밀 리포트</b><span class="note">권리 종합 · 입찰가 가이드 · 내 자금 계산 · 좋은 점과 확인할 점 · 입찰까지 할 일</span></div><div class="rpt-pro-act"><button type="button" class="btn sm" data-rptprint="${esc(it.id)}">🖨 인쇄·PDF</button></div></div>
+      ${locked ? "" : aiTop}
       ${locked ? `<div class="rpt-lock"><div class="rpt-lock-blur" aria-hidden="true">${proBody}</div><div class="rpt-lock-cta"><b>정밀 리포트는 회원 전용이에요</b><a class="btn primary" href="#login">로그인하고 보기</a></div></div>` : proBody}
     </div>
     <div class="rpt-foot"><a class="btn primary" href="#calc" data-calcfrom="${esc(it.id)}">수익률·세금 직접 계산해 보기 →</a><span class="note">등급·예상 낙찰가·입찰가는 참고용 계산이고 입찰 리포트는 참고용이며 틀릴 수 있어요. 투자 권유가 아니며, 입찰 전 공고문·명세서·현장을 꼭 확인하세요.</span></div>
@@ -562,19 +670,24 @@ async function aiFbSave(id, v, btn) {
   if (msg) msg.textContent = "고마워요. 의견 개선에 쓸게요.";
 }
 function aiOpinionHtml(d, id, writing) {
-  // v6: 권리·가격·입찰가·장단점 줄은 정밀 리포트의 각 칸(①~④)에 나눠 보여 주고, 여기에는 요약·종합 해설·확인할 일만
+  // v7: 결론·목적별 판단은 정밀 리포트 맨 위(aiTop), 권리·입찰가·장단점은 ①②④, 여기는 날짜별 할 일(일정)과 의견 버튼
+  // v6 이하: 요약·종합 해설·확인할 일 (예전 리포트는 그대로 보여 주고 새로 받기 안내)
   if (id) aiFbLoad(id);
   const li = (a) => (a || []).map((t) => `<li>${esc(t)}</li>`).join("");
-  const old = (d.v || 0) < 6;
+  const v7 = (d.v || 0) >= 7,
+    old = (d.v || 0) < 7;
+  const plan = (d.plan || []).map((t) => {
+    const m = t.match(/^(.{2,24}?)\s*[—–:-]\s+(.+)$/);
+    return m ? `<li><b>${esc(m[1])}</b><span>${esc(m[2])}</span></li>` : `<li><span>${esc(t)}</span></li>`;
+  });
   return `<div class="rpt-aiop${writing ? " writing" : ""}"><p class="note" style="margin:0 0 6px">${writing ? '<span class="aiop-dot"></span>작성 중이에요… 끝까지 1분 안쪽' : d.at ? fmtTime(d.at) + " 작성" : ""}</p>
-    ${id && old ? `<div class="aiop-old"><span class="note">예전 방식으로 만든 리포트예요. 권리 종합·현황조사서를 반영한 새 입찰 리포트를 받을 수 있어요.</span><button type="button" class="btn sm" data-aucai="${esc(id)}">새로 받기</button></div>` : ""}
-    ${d.summary ? `<p class="sum">${esc(d.summary)}</p>` : ""}
-    ${d.fit?.length ? `<div class="aiop-fit"><h4>이런 분께 맞는 물건이에요</h4><ul>${li(d.fit)}</ul></div>` : ""}
-    ${writing && (d.rights?.length || d.price?.length || d.bid?.length || d.pros?.length || d.risks?.length) ? `<ul class="aiop-live">${li([...(d.rights || []), ...(d.price || []), ...(d.bid || []), ...(d.pros || []), ...(d.risks || [])])}</ul>` : ""}
-    ${old && !writing ? `${d.price?.length ? `<ul>${li(d.price)}</ul>` : ""}${d.bid?.length ? `<ul>${li(d.bid)}</ul>` : ""}` : ""}
-    ${d.checklist?.length ? `<div class="chkl"><h4>입찰 전에 확인할 것</h4><ol>${li(d.checklist)}</ol></div>` : ""}
+    ${id && old ? `<div class="aiop-old"><span class="note">예전 방식으로 만든 리포트예요. 결론·실제 낙찰 사례·위험 금액·날짜별 할 일을 담은 새 입찰 리포트를 받을 수 있어요.</span><button type="button" class="btn sm" data-aucai="${esc(id)}">새로 받기</button></div>` : ""}
+    ${v7 ? (plan.length ? `<ol class="aiop-plan">${plan.join("")}</ol>` : "") : `${d.summary ? `<p class="sum">${esc(d.summary)}</p>` : ""}${d.fit?.length ? `<div class="aiop-fit"><h4>이런 분께 맞는 물건이에요</h4><ul>${li(d.fit)}</ul></div>` : ""}`}
+    ${!v7 && writing && (d.rights?.length || d.price?.length || d.bid?.length || d.pros?.length || d.risks?.length) ? `<ul class="aiop-live">${li([...(d.rights || []), ...(d.price || []), ...(d.bid || []), ...(d.pros || []), ...(d.risks || [])])}</ul>` : ""}
+    ${!v7 && (d.v || 0) < 6 && !writing ? `${d.price?.length ? `<ul>${li(d.price)}</ul>` : ""}${d.bid?.length ? `<ul>${li(d.bid)}</ul>` : ""}` : ""}
+    ${!v7 && d.checklist?.length ? `<div class="chkl"><h4>입찰 전에 확인할 것</h4><ol>${li(d.checklist)}</ol></div>` : ""}
     ${id ? `<div class="aifb"><span>이 입찰 리포트가 도움이 됐나요?</span><button type="button" class="btn sm${AIFB[id] === 1 ? " on" : ""}" data-aifb="${esc(id)}" data-v="1" aria-pressed="${AIFB[id] === 1}">👍 도움 됐어요</button><button type="button" class="btn sm${AIFB[id] === -1 ? " on" : ""}" data-aifb="${esc(id)}" data-v="-1" aria-pressed="${AIFB[id] === -1}">👎 아쉬워요</button><span class="note" data-aifbmsg></span></div>` : ""}
-    ${writing ? "" : '<p class="note" style="margin-top:8px">이 리포트는 참고용이며 틀릴 수 있어요. 금액은 위 자료에 있는 값만 쓰도록 확인했어요. 투자 권유가 아니며, 입찰 전 법원·온비드 원문과 현장을 꼭 확인하세요. <span class="aigen">AI 생성</span></p>'}</div>`;
+    ${writing ? "" : '<p class="note" style="margin-top:8px">이 리포트는 참고용이며 틀릴 수 있어요. 금액은 위 자료에 있는 값만 쓰도록 확인했어요. 날짜는 보통의 절차 기준이라 법원 사정에 따라 달라질 수 있어요. 투자 권유가 아니며, 입찰 전 법원·온비드 원문과 현장을 꼭 확인하세요. <span class="aigen">AI 생성</span></p>'}</div>`;
 }
 /* 목록 파일을 가볍게 하려고 따로 둔 자료: 사진 주소 앞부분, 최근 거래 사례 */
 const PH_PREFIX = "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?";
@@ -668,6 +781,9 @@ async function loadAucAI(id, force) {
     // 스트리밍(줄 단위 JSON): 글이 만들어지는 대로 칸별로 채워 보여 주고, 마지막 done이 저장된 최종본
     if (r.ok && /ndjson/.test(r.headers.get("content-type") || "") && r.body) {
       const F = {
+        결론: "summary",
+        목적: "purpose",
+        일정: "plan",
         요약: "summary",
         권리: "rights",
         가격: "price",
@@ -677,7 +793,19 @@ async function loadAucAI(id, force) {
         해설: "fit",
         확인: "checklist",
       };
-      const live = { v: 6, summary: "", rights: [], fit: [], price: [], bid: [], pros: [], risks: [], checklist: [] };
+      const live = {
+        v: 7,
+        summary: "",
+        rights: [],
+        fit: [],
+        price: [],
+        bid: [],
+        pros: [],
+        risks: [],
+        checklist: [],
+        purpose: [],
+        plan: [],
+      };
       let fin = null,
         err = null,
         t = 0;
