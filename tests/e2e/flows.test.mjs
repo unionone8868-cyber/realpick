@@ -178,7 +178,7 @@ test("예측 성적표: 숫자·종류별 표·기록부 지문이 보임", asyn
   const { pg, done } = await open("/?srv=0#track");
   await pg.waitForSelector(".trk-bars", { timeout: 20000 });
   const t = await pg.innerText("#app");
-  assert.match(t, /오차 10% 이내/);
+  assert.match(t, /실제 낙찰가와 차이/);
   assert.match(t, /물건 종류별/);
   assert.match(t, /SHA-256/);
   assert.doesNotMatch(t, /NaN|undefined/);

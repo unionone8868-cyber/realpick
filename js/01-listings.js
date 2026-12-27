@@ -1514,7 +1514,7 @@ function trackBadge(it) {
     c = T.cat?.[it.cat],
     x = s || c;
   if (!x) return "";
-  return `<a class="trk-badge" href="#track">📋 ${s ? esc(it.sido) + " " : ""}${esc(CATN_KO[it.cat] || "이 유형")} 최근 30일 예측 성적: 오차 10% 이내 <b>${x.w10}%</b> · ${x.n.toLocaleString()}건 →</a>`;
+  return `<a class="trk-badge" href="#track">📋 ${s ? esc(it.sido) + " " : ""}${esc(CATN_KO[it.cat] || "이 유형")} 최근 30일 예측: 실제 낙찰가와 보통 <b>±${x.med}%</b> 차이 · 10건 중 ${Math.round(x.w20 / 10)}건은 20% 안쪽 (${x.n.toLocaleString()}건) →</a>`;
 }
 function viewTrack() {
   if (!TRACK.data && !TRACK.loading && !TRACK.failed) AFTER.push(loadTrack);
@@ -1540,9 +1540,9 @@ function viewTrack() {
     )
     .join("");
   const row = (name, x) =>
-    `<tr><td><b>${esc(name)}</b></td><td class="num">${x.n.toLocaleString()}</td><td class="num"><b>${x.w10}%</b></td><td class="num trk-w20">${x.w20}%</td><td class="num">${x.med}%</td><td class="num">${biasTxt(x.bias)}</td></tr>`;
+    `<tr><td><b>${esc(name)}</b></td><td class="num">${x.n.toLocaleString()}</td><td class="num"><b>±${x.med}%</b></td><td class="num">${x.w20}%</td><td class="num trk-w20">${x.w10}%</td><td class="num">${biasTxt(x.bias)}</td></tr>`;
   const tbl = (title, entries) =>
-    `<div class="panel mk-card wide"><h3>${title}</h3><div class="tbl-wrap"><table class="trk-tbl"><thead><tr><th></th><th>건수</th><th>오차 10% 이내</th><th class="trk-w20">20% 이내</th><th>오차 중앙값</th><th>치우침</th></tr></thead><tbody>${entries}</tbody></table></div></div>`;
+    `<div class="panel mk-card wide"><h3>${title}</h3><div class="tbl-wrap"><table class="trk-tbl"><thead><tr><th></th><th>건수</th><th>보통 차이</th><th>20% 안쪽</th><th class="trk-w20">10% 안쪽</th><th>치우침</th></tr></thead><tbody>${entries}</tbody></table></div></div>`;
   const cats = Object.entries(T.cat || {})
     .sort((a, b) => b[1].n - a[1].n)
     .map(([k, x]) => row(CATN_KO[k] || k, x))
@@ -1560,7 +1560,7 @@ function viewTrack() {
     .join("");
   return (
     head +
-    `<div class="mk-kpis">${kpi("비교한 낙찰", (A.n || 0).toLocaleString() + "건", `${d(T.from)}~${d(T.to)} 매각`)}${kpi("오차 10% 이내", (A.w10 ?? "-") + "%", "예상가가 낙찰가와 10% 안쪽")}${kpi("오차 20% 이내", (A.w20 ?? "-") + "%", "")}${kpi("오차 중앙값", (A.med ?? "-") + "%", "절반은 이보다 덜 틀렸어요")}${kpi("치우침", biasTxt(A.bias || 0), "예상가가 한쪽으로 쏠리는지")}</div>
+    `<div class="mk-kpis">${kpi("실제 낙찰가와 차이", "보통 ±" + (A.med ?? "-") + "%", "예상가와 실제 낙찰가 차이의 가운데 값")}${kpi("20% 안쪽으로 맞힘", (A.w20 ?? "-") + "%", `10건 중 약 ${Math.round((A.w20 || 0) / 10)}건`)}${kpi("10% 안쪽으로 맞힘", (A.w10 ?? "-") + "%", "더 엄격한 기준")}${kpi("비교한 낙찰", (A.n || 0).toLocaleString() + "건", `${d(T.from)}~${d(T.to)} 매각`)}${kpi("치우침", biasTxt(A.bias || 0), "예상가가 한쪽으로 쏠리는지")}</div>
     <div class="panel mk-card wide"><h3>예상가는 낙찰가보다 얼마나 높거나 낮았나</h3><div class="trk-bars">${bars}</div><p class="note">초록 막대(±10% 안쪽)가 많을수록 잘 맞힌 거예요. 크게 빗나간 물건도 빼지 않고 모두 셌어요.</p></div>
     ${tbl("물건 종류별", cats)}${tbl("지역별 (20건 이상)", sidos)}${weeks ? tbl("주별 추이", weeks) : ""}
     <div class="panel mk-card wide trk-how"><h3>이렇게 기록하고 계산해요</h3><ul>
