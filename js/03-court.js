@@ -498,13 +498,13 @@ function aucReportHtml0(it) {
       <div class="con"><h3>확인할 점</h3><ul>${pc.c.map((t) => `<li>${esc(t)}</li>`).join("") || `<li>${a.rights.spec ? "명세서 요약상 특별히 걸리는 점이 없어요 — 점유 상태는 현장에서 확인하세요" : "특별히 걸리는 점이 없어요"}</li>`}</ul></div></div></div>`;
   const aiCost = CREDIT.cfg?.enforce
     ? `회원 · ${(+CREDIT.cfg.ai_cost || 0).toLocaleString()}크레딧, 같은 물건은 다시 볼 때 차감 없음`
-    : "회원 · 하루 사용 횟수에서 1회 차감 · 위 자료를 바탕으로 AI가 작성";
+    : "회원 · 하루 사용 횟수에서 1회 차감 · 참고용 리포트예요";
   const aiSec = it._noAI
     ? ""
     : ai?.data
-      ? `<div class="rpt-sec"><h3>⑤ 입찰 리포트</h3>${aiOpinionHtml(ai.data, it.id)}</div>`
+      ? `<div class="rpt-sec"><h3>⑤ 입찰 리포트 <span class="aigen" title="인공지능기본법에 따라 AI가 만든 글임을 표시해요">AI 생성</span></h3>${aiOpinionHtml(ai.data, it.id)}</div>`
       : ai?.live
-        ? `<div class="rpt-sec"><h3>⑤ 입찰 리포트</h3>${aiOpinionHtml(ai.live, null, true)}</div>`
+        ? `<div class="rpt-sec"><h3>⑤ 입찰 리포트 <span class="aigen" title="인공지능기본법에 따라 AI가 만든 글임을 표시해요">AI 생성</span></h3>${aiOpinionHtml(ai.live, null, true)}</div>`
         : `<div class="rpt-sec rpt-ai-cta"><div><b>⑤ 입찰 리포트 받기</b><span class="note">위 권리·가격·수익 자료${court ? "와 명세서·현황조사서 요약" : "와 온비드 공고"}를 AI가 읽고 이 물건이 누구에게 맞는지, 입찰가를 정할 때 볼 점, 입찰 전 확인할 일을 정리해요 (${aiCost})</span></div><button type="button" class="btn" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>${ai?.loading ? "작성 중…" : CREDIT.cfg?.enforce ? `입찰 리포트 받기 · ${(+CREDIT.cfg.ai_cost || 0).toLocaleString()}크레딧` : "입찰 리포트 받기"}</button>${ai?.stale ? `<p class="note" style="margin-top:8px">최저가가 바뀌어 이전 해설은 숨겼어요. 새 가격으로 다시 받아 보세요.</p>` : ""}${ai?.error ? `<p class="note" style="color:var(--hot);margin-top:8px">${esc(ai.error)}${ai.credit ? ` <a href="#my" data-gocredit>크레딧 충전하기</a>` : ""}</p>` : ""}</div>`;
   // AI 해설 받기를 눈에 잘 띄게 (2026-12-27 피드백: 정밀 리포트 안쪽에만 있으면 잘 안 보임 → 요약 바로 아래 큰 안내 + 리포트 머리에도 버튼)
   const aiBtnTxt = ai?.loading
@@ -527,7 +527,7 @@ function aucReportHtml0(it) {
     <div class="rpt-pro"><div class="rpt-pro-head"><div><b>리얼픽 정밀 리포트</b><span class="note">권리 종합 · 입찰가 가이드 · 예상 수익 · 좋은 점과 확인할 점 · 입찰 리포트</span></div><div class="rpt-pro-act">${aiPromo ? `<button type="button" class="btn sm primary" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>✨ ${aiBtnTxt}</button>` : ""}<button type="button" class="btn sm" data-rptprint="${esc(it.id)}">🖨 인쇄·PDF</button></div></div>
       ${locked ? `<div class="rpt-lock"><div class="rpt-lock-blur" aria-hidden="true">${proBody}</div><div class="rpt-lock-cta"><b>정밀 리포트는 회원 전용이에요</b><a class="btn primary" href="#login">로그인하고 보기</a></div></div>` : proBody}
     </div>
-    <div class="rpt-foot"><a class="btn primary" href="#calc" data-calcfrom="${esc(it.id)}">수익률·세금 직접 계산해 보기 →</a><span class="note">등급·예상 낙찰가·입찰가는 참고용 계산이고 입찰 리포트(AI 작성)는 틀릴 수 있어요. 투자 권유가 아니며, 입찰 전 공고문·명세서·현장을 꼭 확인하세요.</span></div>
+    <div class="rpt-foot"><a class="btn primary" href="#calc" data-calcfrom="${esc(it.id)}">수익률·세금 직접 계산해 보기 →</a><span class="note">등급·예상 낙찰가·입찰가는 참고용 계산이고 입찰 리포트는 참고용이며 틀릴 수 있어요. 투자 권유가 아니며, 입찰 전 공고문·명세서·현장을 꼭 확인하세요.</span></div>
   </div>`;
 }
 /* AI 의견 👍/👎: 로그인 회원 1명당 물건 1개에 1표 (ai_feedback 표, 본인 것만 읽고 씀) */
@@ -574,7 +574,7 @@ function aiOpinionHtml(d, id, writing) {
     ${old && !writing ? `${d.price?.length ? `<ul>${li(d.price)}</ul>` : ""}${d.bid?.length ? `<ul>${li(d.bid)}</ul>` : ""}` : ""}
     ${d.checklist?.length ? `<div class="chkl"><h4>입찰 전에 확인할 것</h4><ol>${li(d.checklist)}</ol></div>` : ""}
     ${id ? `<div class="aifb"><span>이 입찰 리포트가 도움이 됐나요?</span><button type="button" class="btn sm${AIFB[id] === 1 ? " on" : ""}" data-aifb="${esc(id)}" data-v="1" aria-pressed="${AIFB[id] === 1}">👍 도움 됐어요</button><button type="button" class="btn sm${AIFB[id] === -1 ? " on" : ""}" data-aifb="${esc(id)}" data-v="-1" aria-pressed="${AIFB[id] === -1}">👎 아쉬워요</button><span class="note" data-aifbmsg></span></div>` : ""}
-    ${writing ? "" : '<p class="note" style="margin-top:8px">입찰 리포트는 위 자료를 바탕으로 AI가 정리한 글이라 틀릴 수 있어요. 금액은 자료에 있는 값만 쓰도록 서버가 대조해요. 투자 권유가 아닙니다.</p>'}</div>`;
+    ${writing ? "" : '<p class="note" style="margin-top:8px">이 리포트는 참고용이며 틀릴 수 있어요. 금액은 위 자료에 있는 값만 쓰도록 확인했어요. 투자 권유가 아니며, 입찰 전 법원·온비드 원문과 현장을 꼭 확인하세요. <span class="aigen">AI 생성</span></p>'}</div>`;
 }
 /* 목록 파일을 가볍게 하려고 따로 둔 자료: 사진 주소 앞부분, 최근 거래 사례 */
 const PH_PREFIX = "https://www.onbid.co.kr/op/cm/syc/filemng/filemngprcs/FileMngPrcsController/dnldFile.do?";
