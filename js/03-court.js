@@ -420,6 +420,11 @@ function tenantHtml(it) {
     <div class="rpt-ten-g"><div><span>조사된 임차인</span><b>${n}명</b></div><div><span>최선순위 설정일</span><b>${D(r[2])}</b></div><div><span>가장 이른 전입일</span><b>${n ? D(first) : "-"}</b></div><div><span>보증금 합계</span><b>${dep ? (+dep).toLocaleString() + "만 원" : n ? "미상" : "-"}</b></div><div><span>확정일자</span><b>${n ? (conf ? "받은 임차인 있음" : "확인 안 됨") : "-"}</b></div></div>
     <p>${verdict}</p></div>`;
 }
+/* 유료 정보(예상 낙찰가·입찰가 범위·내 자금 계산)를 보여 줄지: 입찰 리포트를 받은 물건이거나, 리포트 대상이 아닌 물건(내 물건 분석 등) */
+const aucOpen = (it) => !PAYWALL || !!it._noAI || String(it.id).startsWith("ana-") || !!AUCAI[it.id]?.data;
+/* 잠긴 칸: 흐린 자리 + 리포트 받으면 공개 */
+const lockTile = (label, sub, extra = "") =>
+  `<div class="pw-tile"><span>${label}</span><b class="num pw-blur" aria-hidden="true">0억 0,000만원</b><em>🔒 ${sub || "입찰 리포트를 받으면 공개돼요"}</em>${extra}</div>`;
 /* ③ 내 자금 계산 (2026-12-27): 목적·입찰가·현금·대출·보유 주택을 넣으면 낙찰 후 실제로 필요한 내 돈을 계산 (AI 아님, 수익률 계산기와 같은 식)
    입력값은 이 기기에만 저장 (rp_myfund) */
 let MYF = { goal: "live", cash: "", ltv: 70, own: 0, bid: {} };
@@ -542,9 +547,11 @@ function aucReportHtml0(it) {
     noRk
       ? `<div><span>권리 위험</span><b class="rk-${RISK_TXT.unknown[1]}">${RISK_TXT.unknown[0]}</b><em>${court ? "명세서 공개 후 반영" : "명세서 직접 확인"}</em></div>`
       : `<div><span>권리 위험${a.rights.spec ? ` <small>명세서${a.rights.specDay ? " " + a.rights.specDay : ""}${a.rights.ten ? " · 현황조사서" : ""}</small>` : ""}</span><b class="rk-${rc}">${rk}</b><em>${esc(a.rights.why[0] || "")}</em></div>`,
-    expW
-      ? `<div><span>예상 낙찰가 <small>비슷한 물건 낙찰 기준</small></span><b class="num">${M(expW)}</b><em>최저가의 ${Math.round(sim ? sim.assume_.ratio : wr.r)}% · ${esc(sim ? sim.assume_.basis : wr.basis || "")}</em>${court ? trackBadge(it) : ""}</div>`
-      : "",
+    expW && !aucOpen(it)
+      ? lockTile("예상 낙찰가 <small>비슷한 물건 낙찰 기준</small>", "", court ? trackBadge(it) : "")
+      : expW
+        ? `<div><span>예상 낙찰가 <small>비슷한 물건 낙찰 기준</small></span><b class="num">${M(expW)}</b><em>최저가의 ${Math.round(sim ? sim.assume_.ratio : wr.r)}% · ${esc(sim ? sim.assume_.basis : wr.basis || "")}</em>${court ? trackBadge(it) : ""}</div>`
+        : "",
   ].filter(Boolean);
   const miss = [];
   if (noMk)
@@ -580,7 +587,9 @@ function aucReportHtml0(it) {
     ${noRk ? `<p class="note">${court ? "매각물건명세서가 공개되면(보통 매각기일 7일 전) 인수 권리와 임차인 요약이 여기에 정리돼요." : "온비드 공고에는 권리 정보가 없어요. 위 '직접 체크하기'로 반영할 수 있어요."}</p>` : `<p class="rpt-rk"><b class="rk-${rc}">권리 위험 ${rk}</b>${a.rights.spec ? ` <span class="note">매각물건명세서${a.rights.specDay ? " " + a.rights.specDay + " 작성" : ""} 요약${a.rights.ten ? " + 현황조사서" : ""} 기준</span>` : ""}</p><ul>${a.rights.why.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`}
     ${court ? tenantHtml(it) : ""}
     ${ai?.data?.rights?.length ? `<div class="rpt-ailine"><span class="aibadge">입찰 리포트</span><ul>${ai.data.rights.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`;
-  const bidSec = `<div class="rpt-sec"><h3>② 입찰가 가이드</h3>
+  const bidSec = !aucOpen(it)
+    ? `<div class="rpt-sec"><h3>② 입찰가 가이드</h3><div class="rpt-tiles few pw-row">${lockTile("시세 기반 참고 입찰가 · 보수적/보통/적극적 입찰가")}</div></div>`
+    : `<div class="rpt-sec"><h3>② 입찰가 가이드</h3>
     ${
       a.fair && a.fair.tight
         ? `<div class="rpt-tiles few"><div class="hl hl-warn"><span>시세 기반 참고 입찰가</span><b class="num">이번 회차는 유찰 후 검토</b><em>시세 기준 적정가는 <b>${M(a.fair.rawLo).replace("원", "")}~${M(a.fair.rawHi)}</b>인데 최저가(${M(it.minp)})가 이보다 높아요</em><em>유찰되면 다음 최저가 약 <b>${M(a.fair.next)}</b> (보통 ${a.fair.stepPct}% 하락${a.fair.court ? ", 법원에 따라 30%" : ""})${a.fair.rounds > 1 ? ` · 적정가 범위까지 유찰 약 ${a.fair.rounds}회` : ""}</em></div></div>`
@@ -590,7 +599,9 @@ function aucReportHtml0(it) {
     }
     ${ai?.data?.range ? `<div class="aiop-bid"><div class="rg"><div><span>보수적 (하위 25%)</span><b class="num">${wonKRW(ai.data.range.lo)}</b></div><div class="mid"><span>보통 (중간값)</span><b class="num">${wonKRW(ai.data.range.mid)}</b></div><div><span>적극적 (상위 25%)</span><b class="num">${wonKRW(ai.data.range.hi)}</b></div></div><p class="note">${esc(ai.data.range.basis)}${ai.data.range.sell ? ` · ${esc(ai.data.range.sell)}` : ""}. 인수되는 권리·수리비·명도 비용은 빠져 있어요.</p></div>` : ""}
     ${ai?.data?.bid?.length || ai?.data?.price?.length ? `<div class="rpt-ailine"><span class="aibadge">입찰 리포트</span><ul>${[...(ai.data.price || []), ...(ai.data.bid || [])].map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`;
-  const simSec = myFundHtml(it, a);
+  const simSec = aucOpen(it)
+    ? myFundHtml(it, a)
+    : `<div class="rpt-sec"><h3>③ 내 자금 계산</h3><p class="note pw-note">🔒 입찰 리포트를 받으면, 목적·대출·가진 현금을 넣어 <b>낙찰 후 실제로 필요한 내 돈</b>과 여유·부족을 계산해 드려요.</p></div>`;
   const pc =
     ai?.data?.pros?.length || ai?.data?.risks?.length
       ? { p: ai.data.pros || [], c: ai.data.risks || [], ai: true }
@@ -622,7 +633,7 @@ function aucReportHtml0(it) {
   const aiPromo =
     it._noAI || ai?.data || ai?.live
       ? ""
-      : `<div class="rpt-ai-promo"><div class="rpt-ai-promo-t"><b>✨ 이 물건의 입찰 리포트를 만들어 드려요</b><ul><li>${court ? "명세서·현황조사서로 본 권리 관계와 임차인 대항력" : "공고 자료로 본 권리·점유 관계"}</li><li>근처 실제 낙찰 사례로 본 입찰가 판단과, 위험이 돈으로 얼마나 되는지</li><li>실거주·투자 목적별 판단과 매각기일까지 날짜별 할 일</li></ul><span class="note">${aiCost}</span></div><button type="button" class="btn primary rpt-ai-go" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>${aiBtnTxt}</button>${ai?.stale ? `<p class="note rpt-ai-err" style="color:inherit">최저가가 바뀌어 이전 리포트는 숨겼어요. 새 가격으로 다시 받아 보세요.</p>` : ""}${ai?.error ? `<p class="note rpt-ai-err">${esc(ai.error)}${ai.credit ? ` <a href="#my" data-gocredit>크레딧 충전하기</a>` : ""}</p>` : ""}</div>`;
+      : `<div class="rpt-ai-promo"><div class="rpt-ai-promo-t"><b>✨ 이 물건의 입찰 리포트를 만들어 드려요</b><ul>${PAYWALL ? '<li><b style="display:inline;font-size:inherit;color:inherit">예상 낙찰가·입찰가 범위·내 자금 계산</b>이 함께 열려요</li>' : ""}<li>${court ? "명세서·현황조사서로 본 권리 관계와 임차인 대항력" : "공고 자료로 본 권리·점유 관계"}</li><li>근처 실제 낙찰 사례로 본 입찰가 판단과, 위험이 돈으로 얼마나 되는지</li><li>실거주·투자 목적별 판단과 매각기일까지 날짜별 할 일</li></ul><span class="note">${aiCost}</span></div><button type="button" class="btn primary rpt-ai-go" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>${aiBtnTxt}</button>${ai?.stale ? `<p class="note rpt-ai-err" style="color:inherit">최저가가 바뀌어 이전 리포트는 숨겼어요. 새 가격으로 다시 받아 보세요.</p>` : ""}${ai?.error ? `<p class="note rpt-ai-err">${esc(ai.error)}${ai.credit ? ` <a href="#my" data-gocredit>크레딧 충전하기</a>` : ""}</p>` : ""}</div>`;
   const locked = REPORT_LOCK && !(typeof AUTH !== "undefined" && AUTH.session);
   const proBody = `${rightsSec}${bidSec}${simSec}${pcSec}${aiSec}`;
   return `<div class="rpt" data-rpt="${esc(it.id)}">

@@ -19,6 +19,9 @@ for (const P of [Array.prototype, String.prototype])
 const S_GRADE_ON = false;
 // 정밀 리포트 본문을 회원 전용으로 (결제 준비 후 켜기) — 꺼져 있으면 누구나 봄. AI 해설은 지금도 로그인·하루 횟수 필요
 const REPORT_LOCK = false;
+// 예상 낙찰가·입찰가 범위·내 자금 계산은 입찰 리포트를 받은 물건에서만 보여 줌 (2026-12-27 결정: 무료는 경매 사이트 수준 + 등급 + 시세 대비 %)
+// 지금은 화면에서만 가림 (계산 자료가 공개 파일에 있어 완전한 잠금은 아님) → 정식 유료화 전에 서버 쪽으로 옮길 것
+const PAYWALL = true;
 const TODAY = new Date(new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10) + "T00:00:00+09:00");
 const $ = (s, r = document) => r.querySelector(s);
 const esc = (s) => String(s ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);

@@ -219,6 +219,12 @@ async function aiFocusCtx(q) {
         break;
       }
     }
+    if (v && !aucOpen(it)) {
+      L.push(
+        "예상 낙찰가·입찰가 범위: 이 물건은 아직 입찰 리포트를 받지 않아 공개하지 않음. 물으면 숫자를 짐작하지 말고, 물건 화면에서 [입찰 리포트 받기]를 누르면 예상 낙찰가·입찰가 범위·내 자금 계산이 열린다고 안내할 것",
+      );
+      v = null;
+    }
     if (v) {
       const a = aptAdj(d0, it.sido, it.sgg, it.cat, f, it.area, v[0]) / v[0];
       v = v.map((x, i) => (i === 1 || x == null ? x : Math.round(x * a * 10) / 10));

@@ -414,7 +414,8 @@ document.addEventListener("click", (e) => {
   if (f) {
     const it = AUC.items.find((i) => i.id === f.dataset.calcfrom) || (ANA.item?.id === f.dataset.calcfrom ? ANA.item : null);
     if (it) {
-      CALC = { ...CALC_DEF(), ...calcPrefill(it) };
+      // 유료 정보가 잠긴 물건은 예상 낙찰가 대신 최저가로 채움 (PAYWALL)
+      CALC = { ...CALC_DEF(), ...calcPrefill(it, null, aucOpen(it) ? undefined : it.minp) };
     }
     return;
   }

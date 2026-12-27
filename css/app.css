@@ -9202,3 +9202,23 @@ html.dark .rpt-ai-goal li {
     grid-template-columns: 1fr;
   }
 }
+/* 유료 정보 잠금 (PAYWALL) */
+.pw-tile .pw-blur {
+  filter: blur(6px);
+  user-select: none;
+  color: var(--muted);
+}
+.pw-tile em {
+  color: var(--accent);
+  font-style: normal;
+}
+.pw-row {
+  margin: 0;
+}
+.pw-note {
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--fg);
+}
