@@ -289,8 +289,9 @@ def main():
     #   현황조사서(임차인): 명세서를 읽은 주거용 물건 중 아직 안 본 것 · 한 번에 최대 TEN_MAX건(기본 250) · 같은 사건은 한 번만 요청
     tall = [k for k, i in sorted(live.items(), key=lambda kv: kv[1].get("bidEnd") or "") if (i.get("bidEnd") or "") <= soon and k in done and need_t(k)]
     TEN_MAX = 0 if DRY else int(os.environ.get("TEN_MAX") or 250)
-    rmin = 75 if len(rall) > 300 else 40
-    rtodo = rall[:(10 if DRY else int(os.environ.get("RIGHTS_LIMIT") or (700 if rmin == 75 else 300 if len([k for k in live if k not in done]) > 1500 else 500)))]
+    #   2026-12-27: 75분 실행에서 차단 신호가 두 번(12-26 03:19Z, 12-26 22:05Z) → 다시 최대 40분으로 되돌림 (사용자 결정)
+    rmin = 40
+    rtodo = rall[:(10 if DRY else int(os.environ.get("RIGHTS_LIMIT") or (300 if len([k for k in live if k not in done]) > 1500 else 500)))]
     print("권리 다시 읽기", len(rtodo), "건 (8일 안쪽 못 읽은 물건", len(rall), "건 · 최대", rmin, "분)")
     nr = nt = 0; blocked = False
     order = list(dict.fromkeys(rtodo + tall[:TEN_MAX]))
