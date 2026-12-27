@@ -420,7 +420,16 @@ document.addEventListener("click", (e) => {
   }
   const ai = e.target.closest("[data-aucai]");
   if (ai) {
-    loadAucAI(ai.dataset.aucai, true);
+    const aid = ai.dataset.aucai;
+    loadAucAI(aid, true);
+    // 위쪽 안내·리포트 머리 버튼으로 시작했으면, 작성이 시작될 때 ⑤ AI 종합 해설 칸으로 내려가서 써지는 걸 보여 줌 (로그인 필요 등 오류면 그대로)
+    setTimeout(() => {
+      const st = AUCAI[aid];
+      if (st && (st.loading || st.live || st.data))
+        document
+          .querySelector(`.rpt[data-rpt="${CSS.escape(aid)}"] .rpt-pro .rpt-sec:last-child`)
+          ?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }, 700);
     return;
   }
   const fb = e.target.closest("[data-aifb]");

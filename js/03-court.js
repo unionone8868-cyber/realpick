@@ -506,14 +506,25 @@ function aucReportHtml0(it) {
       : ai?.live
         ? `<div class="rpt-sec"><h3>⑤ AI 종합 해설</h3>${aiOpinionHtml(ai.live, null, true)}</div>`
         : `<div class="rpt-sec rpt-ai-cta"><div><b>⑤ AI 종합 해설 추가하기</b><span class="note">위 권리·가격·수익 자료${court ? "와 명세서·현황조사서 요약" : "와 온비드 공고"}를 AI가 읽고 이 물건이 누구에게 맞는지, 입찰가를 정할 때 볼 점, 입찰 전 확인할 일을 정리해요 (${aiCost})</span></div><button type="button" class="btn" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>${ai?.loading ? "작성 중…" : CREDIT.cfg?.enforce ? `AI 해설 받기 · ${(+CREDIT.cfg.ai_cost || 0).toLocaleString()}크레딧` : "AI 해설 받기"}</button>${ai?.stale ? `<p class="note" style="margin-top:8px">최저가가 바뀌어 이전 해설은 숨겼어요. 새 가격으로 다시 받아 보세요.</p>` : ""}${ai?.error ? `<p class="note" style="color:var(--hot);margin-top:8px">${esc(ai.error)}${ai.credit ? ` <a href="#my" data-gocredit>크레딧 충전하기</a>` : ""}</p>` : ""}</div>`;
+  // AI 해설 받기를 눈에 잘 띄게 (2026-12-27 피드백: 정밀 리포트 안쪽에만 있으면 잘 안 보임 → 요약 바로 아래 큰 안내 + 리포트 머리에도 버튼)
+  const aiBtnTxt = ai?.loading
+    ? "작성 중…"
+    : CREDIT.cfg?.enforce
+      ? `AI 해설 받기 · ${(+CREDIT.cfg.ai_cost || 0).toLocaleString()}크레딧`
+      : "AI 해설 받기";
+  const aiPromo =
+    it._noAI || ai?.data || ai?.live
+      ? ""
+      : `<div class="rpt-ai-promo"><div class="rpt-ai-promo-t"><b>✨ 이 물건, AI가 종합 해설해 드려요</b><ul><li>${court ? "명세서·현황조사서로 본 권리 관계와 임차인 대항력" : "공고 자료로 본 권리·점유 관계"}</li><li>과거 비슷한 물건 기준 입찰가 범위와 그 의미</li><li>어떤 목적·경험의 사람에게 맞는 물건인지, 입찰 전 확인할 일</li></ul><span class="note">${aiCost}</span></div><button type="button" class="btn primary rpt-ai-go" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>${aiBtnTxt}</button>${ai?.error ? `<p class="note rpt-ai-err">${esc(ai.error)}${ai.credit ? ` <a href="#my" data-gocredit>크레딧 충전하기</a>` : ""}</p>` : ""}</div>`;
   const locked = REPORT_LOCK && !(typeof AUTH !== "undefined" && AUTH.session);
   const proBody = `${rightsSec}${bidSec}${simSec}${pcSec}${aiSec}`;
   return `<div class="rpt" data-rpt="${esc(it.id)}">
     <div class="rpt-head"><div><b>리얼픽 요약</b><span class="note">공고·실거래·명세서 데이터로 자동 계산한 참고 자료예요</span></div><span class="rpt-score g-${a.grade === "-" ? "x" : a.grade}"><i>${a.grade}</i><small>${noRk && a.grade === "A" ? "가격 조건 좋음" : noRk && a.grade === "B" ? "가격 조건 괜찮음" : GRADE_TXT[a.grade]}${noRk && a.grade !== "-" ? '<em class="rpt-basis rpt-rk0">권리 확인 전</em>' : ""}${a.basis === "apsl" ? '<em class="rpt-basis">감정가 기준</em>' : a.basis === "gsj" ? '<em class="rpt-basis">공시지가 추정</em>' : ""}</small></span></div>
     ${sumTiles.length ? `<div class="rpt-tiles${sumTiles.length < 4 ? " few" : ""}">${sumTiles.join("")}</div>` : ""}
     ${miss.length ? `<div class="rpt-miss">${miss.map((m) => `<p>${m}</p>`).join("")}</div>` : ""}
+    ${aiPromo}
     ${rckUI}
-    <div class="rpt-pro"><div class="rpt-pro-head"><div><b>리얼픽 정밀 리포트</b><span class="note">권리 종합 · 입찰가 가이드 · 예상 수익 · 좋은 점과 확인할 점 · AI 종합 해설</span></div><button type="button" class="btn sm" data-rptprint="${esc(it.id)}">🖨 인쇄·PDF</button></div>
+    <div class="rpt-pro"><div class="rpt-pro-head"><div><b>리얼픽 정밀 리포트</b><span class="note">권리 종합 · 입찰가 가이드 · 예상 수익 · 좋은 점과 확인할 점 · AI 종합 해설</span></div><div class="rpt-pro-act">${aiPromo ? `<button type="button" class="btn sm primary" data-aucai="${esc(it.id)}" ${ai?.loading ? "disabled" : ""}>✨ ${aiBtnTxt}</button>` : ""}<button type="button" class="btn sm" data-rptprint="${esc(it.id)}">🖨 인쇄·PDF</button></div></div>
       ${locked ? `<div class="rpt-lock"><div class="rpt-lock-blur" aria-hidden="true">${proBody}</div><div class="rpt-lock-cta"><b>정밀 리포트는 회원 전용이에요</b><a class="btn primary" href="#login">로그인하고 보기</a></div></div>` : proBody}
     </div>
     <div class="rpt-foot"><a class="btn primary" href="#calc" data-calcfrom="${esc(it.id)}">수익률·세금 직접 계산해 보기 →</a><span class="note">등급·예상 낙찰가·입찰가는 참고용 계산이고 AI 해설은 틀릴 수 있어요. 투자 권유가 아니며, 입찰 전 공고문·명세서·현장을 꼭 확인하세요.</span></div>
