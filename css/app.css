@@ -9222,3 +9222,24 @@ html.dark .rpt-ai-goal li {
   background: var(--accent-soft);
   color: var(--fg);
 }
+/* 관심 물건 이메일 알림 */
+.alertp {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  margin-bottom: 12px;
+  cursor: pointer;
+}
+.alertp input {
+  margin-top: 3px;
+  width: 18px;
+  height: 18px;
+  flex: 0 0 auto;
+}
+.alertp b {
+  display: block;
+}
+.alertp .note {
+  display: block;
+  margin-top: 2px;
+}

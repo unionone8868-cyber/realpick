@@ -1,0 +1,20 @@
+# 관심 물건 이메일 알림: 매일 아침 서버 함수(fav-digest)를 부른다
+# 필요한 GitHub Secret: CRON_KEY (Supabase 함수 Secret CRON_KEY와 같은 값). 없으면 아무것도 안 함
+name: 관심 물건 이메일 알림
+on:
+  schedule:
+    - cron: "17 23 * * *" # 한국시간 08:17
+  workflow_dispatch:
+permissions: {}
+jobs:
+  digest:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - name: 알림 보내기
+        env:
+          CRON_KEY: ${{ secrets.CRON_KEY }}
+        run: |
+          if [ -z "$CRON_KEY" ]; then echo "CRON_KEY 없음 → 건너뜀"; exit 0; fi
+          curl -sS --fail-with-body -m 300 -X POST -H "x-cron-key: $CRON_KEY" \
+            "https://yyfpkwxqgmwqslsdbilf.supabase.co/functions/v1/fav-digest"

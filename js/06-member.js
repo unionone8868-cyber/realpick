@@ -90,6 +90,15 @@ async function notiCheck(force) {
               `<b>${esc(nm)}</b> — ${ct ? "매각기일" : "입찰 마감일"}이 ${notiMd(x.bidEnd)}로 바뀌었어요`,
             );
         }
+        // 2026-12-28: 명세서 공개·선순위 임차인 (서버가 법원경매만 보내 줌)
+        if (p && p.state === "live" && x.spec && p.spec === false)
+          add(x, `sp:${x.id}`, `<b>${esc(nm)}</b> — 매각물건명세서가 공개돼 <b>권리 분석이 반영</b>됐어요`);
+        if (p && p.state === "live" && x.senior === 1 && p.senior != null && p.senior !== 1)
+          add(
+            x,
+            `sn:${x.id}`,
+            `<b>${esc(nm)}</b> — 현황조사서상 <b>최선순위 설정일보다 먼저 전입한 임차인</b>이 있어요. 보증금 인수 여부를 꼭 확인하세요`,
+          );
         const dd = x.bidEnd ? Math.round((Date.parse(x.bidEnd.slice(0, 10)) - Date.parse(today)) / 864e5) : null;
         if (dd != null && dd >= 0 && dd <= 3)
           add(
@@ -106,7 +115,7 @@ async function notiCheck(force) {
         );
       else if (x.state === "gone" && p && p.state === "live")
         add(x, `g:${x.id}`, `<b>${esc(nm)}</b> — 목록에서 빠졌어요 (매각·취하·기일 변경 등, 법원경매정보에서 확인)`, "#auctions");
-      NOTI.snap[x.id] = { state: x.state, minp: x.minp || null, bidEnd: x.bidEnd || null };
+      NOTI.snap[x.id] = { state: x.state, minp: x.minp || null, bidEnd: x.bidEnd || null, spec: x.spec ?? null, senior: x.senior ?? null };
     }
     const ids = new Set((r.items || []).map((x) => x.id));
     for (const k in NOTI.snap) if (!ids.has(k)) delete NOTI.snap[k];
@@ -189,6 +198,7 @@ document.addEventListener("visibilitychange", () => {
   if (document.visibilityState === "visible") notiCheck();
 });
 async function loadFavs() {
+  Object.assign(ALERTP, { loaded: false, on: false, na: false });
   FAV.set = new Set();
   FAV.loaded = false;
   FAV.rows = [];
@@ -468,6 +478,38 @@ function creditTab() {
     }
   </div>`;
 }
+/* 관심 물건 이메일 알림 켜기/끄기 (alert_prefs, 본인 행만). 표가 아직 없으면(na) 화면에 안 보임 · 메일은 서버 fav-digest가 하루 한 번 */
+const ALERTP = { loaded: false, on: false, na: false, busy: false };
+async function alertPrefLoad() {
+  if (ALERTP.loaded || !sb || !AUTH.session) return;
+  ALERTP.loaded = true;
+  const { data, error } = await sb.from("alert_prefs").select("email_on").eq("user_id", AUTH.session.user.id).maybeSingle();
+  if (error) ALERTP.na = true;
+  else ALERTP.on = !!data?.email_on;
+  if (route() === "my") softRender();
+}
+function alertPrefHtml() {
+  if (!ALERTP.loaded) AFTER.push(alertPrefLoad);
+  if (ALERTP.na || !ALERTP.loaded) return "";
+  return `<label class="panel alertp"><input type="checkbox" data-alertp ${ALERTP.on ? "checked" : ""} ${ALERTP.busy ? "disabled" : ""}><span><b>관심 물건 소식을 이메일로 받기</b><span class="note">유찰로 가격이 내려가거나, 매각기일이 바뀌거나 다가올 때, 명세서가 공개되거나 낙찰됐을 때 알려 드려요. 하루 한 번, 바뀐 게 있을 때만 보내요.</span></span></label>`;
+}
+document.addEventListener("change", async (e) => {
+  const el = e.target.closest("[data-alertp]");
+  if (!el || !sb || !AUTH.session) return;
+  const on = el.checked;
+  ALERTP.busy = true;
+  const { error } = await sb
+    .from("alert_prefs")
+    .upsert({ user_id: AUTH.session.user.id, email_on: on, updated_at: new Date().toISOString() });
+  ALERTP.busy = false;
+  if (error) {
+    el.checked = !on;
+    toast(errMsg(error));
+    return;
+  }
+  ALERTP.on = on;
+  toast(on ? `${AUTH.session.user.email || "가입한 이메일"}로 관심 물건 소식을 보내 드릴게요` : "이메일 알림을 껐어요");
+});
 function viewMy() {
   if (!sb) return notConnected();
   if (!AUTH.ready) return '<div class="empty">불러오는 중입니다.</div>';
@@ -494,6 +536,7 @@ function viewMy() {
     ${
       MY_TAB === "favs"
         ? `
+      ${alertPrefHtml()}
       ${regions.length ? `<div class="trustbar"><span class="note" style="font-weight:700">관심 지역 공매</span>${regions.map((r) => `<button type="button" class="tchip" data-goregion="${esc(r)}">${esc(r)} <span class="num">${regionCount(r)}</span></button>`).join("")}</div>` : ""}
       ${
         rows.length
