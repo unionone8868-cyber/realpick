@@ -137,6 +137,14 @@ const anaNum = (v) => {
   const n = Number(String(v || "").replace(/[,\s]/g, ""));
   return Number.isFinite(n) && n > 0 ? n : null;
 };
+/* 사건번호가 진행 중인 법원경매 물건과 같으면 그 물건 번호 (유료 정보 잠금을 그 물건과 똑같이) */
+function anaSrcId(f) {
+  const no = String(f.caseNo || "").replace(/\s+/g, "");
+  if (!no) return null;
+  if (f.srcId && f.srcCase === no) return f.srcId;
+  const hit = (AUC.items || []).find((i) => i.src === "court" && String(i.caseNo || "").replace(/\s+/g, "") === no);
+  return hit ? hit.id : null;
+}
 function anaItem() {
   const f = ANA.f,
     cl = ANA_CATS.find((c) => c[0] === f.cat)?.[1] || "";
@@ -153,6 +161,7 @@ function anaItem() {
     compare: ANA.res?.compare || null,
     _rights: anaRights(f),
     _noAI: true,
+    _lockAs: anaSrcId(f),
   };
 }
 async function anaRun() {
@@ -460,6 +469,7 @@ function viewAnalyze() {
 function anaOutHtml(it) {
   const c = it.compare && !it.compare.skip ? it.compare : null;
   return `<div class="ana-out"><h2 class="mk-h">분석 결과 <span class="note" style="font-weight:600">${esc(it.title)}</span></h2>
+  ${it._lockAs && !aucOpen(it) ? `<p class="note pw-note">🔒 진행 중인 물건이라 예상 낙찰가·입찰가 가이드는 <a href="#auc-${esc(it._lockAs)}">이 물건 상세</a>에서 입찰 리포트를 받으면 볼 수 있어요.</p>` : ""}
   ${aucReportHtml(it)}
   <div class="panel ana-deals"><h3>비교에 쓴 주변 실거래</h3>
   ${
@@ -543,6 +553,8 @@ function anaFill(it) {
   const f = { ...ANA_DEF() },
     sggs = ANA.sggs || [];
   f.caseNo = it.caseNo || "";
+  f.srcId = it.id || ""; // 진행 중인 실제 물건에서 불러옴 → 그 물건과 같은 잠금
+  f.srcCase = String(it.caseNo || "").replace(/\s+/g, "");
   f.court = it.court || "";
   f.addr = it.title || "";
   f.bidDay = (it.saleDate || it.bidEnd || "").slice(0, 10);

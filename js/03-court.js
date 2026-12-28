@@ -426,7 +426,11 @@ function tenantHtml(it) {
     <p>${verdict}</p></div>`;
 }
 /* 유료 정보(예상 낙찰가·입찰가 범위·내 자금 계산)를 보여 줄지: 입찰 리포트를 받은 물건이거나, 리포트 대상이 아닌 물건(내 물건 분석 등) */
-const aucOpen = (it) => !PAYWALL || !!it._noAI || String(it.id).startsWith("ana-") || !!AUCAI[it.id]?.data;
+const aucOpen = (it) =>
+  !PAYWALL ||
+  (it._lockAs
+    ? !!AUCAI[it._lockAs]?.data // 분석기에서 진행 중인 물건을 불러온 경우: 그 물건의 리포트를 받았을 때만
+    : !!it._noAI || String(it.id).startsWith("ana-") || !!AUCAI[it.id]?.data);
 /* 잠긴 칸: 흐린 자리 + 리포트 받으면 공개 */
 const lockTile = (label, sub, extra = "") =>
   `<div class="pw-tile"><span>${label}</span><b class="num pw-blur" aria-hidden="true">0억 0,000만원</b><em>🔒 ${sub || "입찰 리포트를 받으면 공개돼요"}</em>${extra}</div>`;
@@ -624,7 +628,9 @@ function aucReportHtml0(it) {
   const pc =
     ai?.data?.pros?.length || ai?.data?.risks?.length
       ? { p: ai.data.pros || [], c: ai.data.risks || [], ai: true }
-      : { p: a.pros, c: consList, ai: false };
+      : aucOpen(it)
+        ? { p: a.pros, c: consList, ai: false }
+        : { p: a.pros.map((t) => a.lockTxt?.[t] || t), c: consList.map((t) => a.lockTxt?.[t] || t), ai: false }; // 잠긴 상태: 참고 입찰가 금액·수익률 빼기
   const pcSec = `<div class="rpt-sec"><h3>④ 좋은 점 · 확인할 점${pc.ai ? ' <span class="aibadge">입찰 리포트</span>' : ""}</h3><div class="rpt-pc"><div class="pro"><h3>좋은 점</h3>${pc.p.length ? `<ul>${pc.p.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>` : '<p class="note">눈에 띄는 장점이 없어요</p>'}</div>
       <div class="con"><h3>확인할 점</h3><ul>${pc.c.map((t) => `<li>${esc(t)}</li>`).join("") || `<li>${a.rights.spec ? "명세서 요약상 특별히 걸리는 점이 없어요 — 점유 상태는 현장에서 확인하세요" : "특별히 걸리는 점이 없어요"}</li>`}</ul></div></div></div>`;
   const aiCost = CREDIT.cfg?.enforce

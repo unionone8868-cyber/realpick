@@ -425,19 +425,25 @@ function aucAnalyze(it) {
     };
   }
   const expBid = fair ? fair.mid : null;
+  const lockTxt = {};
   if (sim) {
     const how = fair.tight
       ? `최저가(${M(minp)})에 낙찰받아도 2년 뒤 시세에 팔면`
       : `참고 입찰가(${M(fair.mid)})에 낙찰받아 2년 뒤 시세에 팔면`;
+    // 잠긴 화면용 문장(금액·수익률 없이): lockTxt[원래 문장] = 바꿀 문장
+    const lk = fair.tight ? "최저가에 낙찰받아도" : "참고 입찰가에 낙찰받아";
     if (sim.profit < 0) {
       score -= 12;
       cons.push(`${how} 세금·명도·수리·이자를 빼고 손해예요`);
+      lockTxt[cons[cons.length - 1]] = `${lk} 팔면 세금·명도·수리·이자를 빼고 손해가 날 수 있어요`;
     } else if (sim.roi < 10) {
       score -= 8;
       cons.push(`${how} 내 돈 대비 ${Math.round(sim.roi)}% 남아 수익 여유가 적어요`);
+      lockTxt[cons[cons.length - 1]] = `${lk} 팔면 수익 여유가 적은 편이에요`;
     } else if (sim.roi >= 20) {
       score += 5;
       pros.push(`${how} 내 돈 대비 약 ${Math.round(sim.roi)}% 수익이에요`);
+      lockTxt[pros[pros.length - 1]] = `${lk} 팔아도 수익 여유가 있는 편이에요`;
     }
   }
   if (over)
@@ -449,7 +455,7 @@ function aucAnalyze(it) {
   let grade = !basis ? "-" : score >= 85 ? "A" : score >= 72 ? "B" : score >= 58 ? "C" : score >= 45 ? "D" : "E";
   const sOk = sQualifies({ grade, score, basis, rights, c, sim, tags: it.src === "court" ? specialTags(it) : [] });
   if (S_GRADE_ON && sOk) grade = "S";
-  return { est, disc, fair, rights, score, grade, sOk, basis, pros, cons, c, x, sim, expBid };
+  return { est, disc, fair, rights, score, grade, sOk, basis, pros, cons, c, x, sim, expBid, lockTxt };
 }
 const GRADE_TXT = { S: "매우 좋은 조건", A: "좋은 조건", B: "괜찮은 편", C: "보통", D: "주의", E: "위험", "-": "판단 보류" };
 const RISK_TXT = {
