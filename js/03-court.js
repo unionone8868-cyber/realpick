@@ -49,7 +49,8 @@ function showRoadview(it) {
 const CPH_URL = "https://yyfpkwxqgmwqslsdbilf.supabase.co/functions/v1/court-photos";
 /* 법원경매 사진은 얼굴·차량 번호판을 가린 뒤에만 보여준다.
    - 썸네일: 가림 처리된 사진(court-photos 보관함의 t.webp)
-   - 상세 사진: 원본을 받아 보관함의 가릴 위치(boxes.json)대로 모자이크한 뒤 화면에 넣는다. 가릴 위치가 아직 없으면 사진을 보여주지 않는다 */
+   - 상세 사진: 서버(court-photos)가 보관함의 가릴 위치(boxes.json)대로 모자이크한 사진만 보낸다(masked). 가릴 위치가 아직 없으면 사진을 보여주지 않는다
+     (예전 서버 응답이면 화면에서 가린다 — 배포 순서 대비) */
 const CPIX_PUB = "https://yyfpkwxqgmwqslsdbilf.supabase.co/storage/v1/object/public/court-photos/";
 let CPIX = { ids: null, ver: "" };
 async function loadCourtPix() {
@@ -145,7 +146,11 @@ async function loadCourtPhotos(it) {
   if (pr) {
     info = pr.info ? decEnt(pr.info) : null;
     const raw = pr.photos || [];
-    if (raw.length && !bx) pending = true;
+    if (pr.masked) {
+      // 2026-12-28: 서버가 이미 가린 사진만 보낸다 (원본은 서버 밖으로 나오지 않음)
+      ph = raw.map((r) => r.src).filter(Boolean);
+      pending = !ph.length && (pr.pending || raw.length === 0);
+    } else if (raw.length && !bx) pending = true;
     else if (raw.length) {
       // 가릴 위치와 사진을 순서·크기로 맞춘다. 맞지 않는 사진은 보여주지 않는다
       const P = bx.p || [];
