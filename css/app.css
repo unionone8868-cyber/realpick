@@ -9254,3 +9254,11 @@ html.dark .rpt-ai-goal li {
     white-space: nowrap;
   }
 }
+.bid-gap {
+  margin: 8px 0 0;
+  padding: 8px 12px;
+  border-radius: 10px;
+  background: var(--accent-soft);
+  color: var(--fg);
+  line-height: 1.6;
+}

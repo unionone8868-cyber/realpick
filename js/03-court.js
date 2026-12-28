@@ -587,14 +587,25 @@ function aucReportHtml0(it) {
     ${noRk ? `<p class="note">${court ? "매각물건명세서가 공개되면(보통 매각기일 7일 전) 인수 권리와 임차인 요약이 여기에 정리돼요." : "온비드 공고에는 권리 정보가 없어요. 위 '직접 체크하기'로 반영할 수 있어요."}</p>` : `<p class="rpt-rk"><b class="rk-${rc}">권리 위험 ${rk}</b>${a.rights.spec ? ` <span class="note">매각물건명세서${a.rights.specDay ? " " + a.rights.specDay + " 작성" : ""} 요약${a.rights.ten ? " + 현황조사서" : ""} 기준</span>` : ""}</p><ul>${a.rights.why.map((t) => `<li>${esc(t)}</li>`).join("")}</ul>`}
     ${court ? tenantHtml(it) : ""}
     ${ai?.data?.rights?.length ? `<div class="rpt-ailine"><span class="aibadge">입찰 리포트</span><ul>${ai.data.rights.map((t) => `<li>${esc(t)}</li>`).join("")}</ul></div>` : ""}</div>`;
+  // 예상 낙찰가(비슷한 물건이 실제로 낙찰된 수준)와 시세 기준 적정가(시세의 78~88%)는 기준이 달라 숫자가 다를 수 있어 관계를 한 줄로 풀어 줌 (2026-12-28)
+  const bidGap = () => {
+    if (!expW || !a.fair) return "";
+    const t =
+      expW < a.fair.lo
+        ? `예상 낙찰가(${M(expW)})가 시세 기준 적정가보다 낮아요. 이 지역·종류는 보통 시세보다 꽤 낮게 낙찰돼서예요. <b>예상 낙찰가 근처는 낙찰 가능성</b>, <b>적정가 위쪽 끝은 넘지 않을 상한</b>으로 보세요.`
+        : expW > a.fair.hi
+          ? `예상 낙찰가(${M(expW)})가 시세 기준 적정가보다 높아요. 경쟁이 붙어 시세에 가깝게 낙찰되는 편이라, 예상가대로 사면 시세 대비 이득이 작아요.`
+          : `예상 낙찰가(${M(expW)})가 시세 기준 적정가 안에 있어요. 예상가 근처에서 사도 시세보다 싸게 사는 셈이에요.`;
+    return `<p class="note bid-gap">${t}</p>`;
+  };
   const bidSec = !aucOpen(it)
-    ? `<div class="rpt-sec"><h3>② 입찰가 가이드</h3><div class="rpt-tiles few pw-row">${lockTile("시세 기반 참고 입찰가 · 보수적/보통/적극적 입찰가")}</div></div>`
+    ? `<div class="rpt-sec"><h3>② 입찰가 가이드</h3><div class="rpt-tiles few pw-row">${lockTile("시세 기준 적정가 · 보수적/보통/적극적 입찰가")}</div></div>`
     : `<div class="rpt-sec"><h3>② 입찰가 가이드</h3>
     ${
       a.fair && a.fair.tight
-        ? `<div class="rpt-tiles few"><div class="hl hl-warn"><span>시세 기반 참고 입찰가</span><b class="num">이번 회차는 유찰 후 검토</b><em>시세 기준 적정가는 <b>${M(a.fair.rawLo).replace("원", "")}~${M(a.fair.rawHi)}</b>인데 최저가(${M(it.minp)})가 이보다 높아요</em><em>유찰되면 다음 최저가 약 <b>${M(a.fair.next)}</b> (보통 ${a.fair.stepPct}% 하락${a.fair.court ? ", 법원에 따라 30%" : ""})${a.fair.rounds > 1 ? ` · 적정가 범위까지 유찰 약 ${a.fair.rounds}회` : ""}</em></div></div>`
+        ? `<div class="rpt-tiles few"><div class="hl hl-warn"><span>시세 기준 적정가</span><b class="num">이번 회차는 유찰 후 검토</b><em>시세 기준 적정가는 <b>${M(a.fair.rawLo).replace("원", "")}~${M(a.fair.rawHi)}</b>인데 최저가(${M(it.minp)})가 이보다 높아요</em><em>유찰되면 다음 최저가 약 <b>${M(a.fair.next)}</b> (보통 ${a.fair.stepPct}% 하락${a.fair.court ? ", 법원에 따라 30%" : ""})${a.fair.rounds > 1 ? ` · 적정가 범위까지 유찰 약 ${a.fair.rounds}회` : ""}</em></div></div>`
         : a.fair
-          ? `<div class="rpt-tiles few"><div class="hl"><span>시세 기반 참고 입찰가</span><b class="num">${a.fair.lo === a.fair.hi ? M(a.fair.lo) : `${M(a.fair.lo).replace("원", "")}~${M(a.fair.hi)}`}</b><em>시세의 78~88% 구간</em></div></div>`
+          ? `<div class="rpt-tiles few"><div class="hl"><span>시세 기준 적정가 <small>이 안이면 시세보다 싸게 사는 셈</small></span><b class="num">${a.fair.lo === a.fair.hi ? M(a.fair.lo) : `${M(a.fair.lo).replace("원", "")}~${M(a.fair.hi)}`}</b><em>시세의 78~88% 구간</em></div></div>${bidGap()}`
           : '<p class="note">시세 추정이 없어 참고 입찰가는 계산하지 않았어요.</p>'
     }
     ${ai?.data?.range ? `<div class="aiop-bid"><div class="rg"><div><span>보수적 (하위 25%)</span><b class="num">${wonKRW(ai.data.range.lo)}</b></div><div class="mid"><span>보통 (중간값)</span><b class="num">${wonKRW(ai.data.range.mid)}</b></div><div><span>적극적 (상위 25%)</span><b class="num">${wonKRW(ai.data.range.hi)}</b></div></div><p class="note">${esc(ai.data.range.basis)}${ai.data.range.sell ? ` · ${esc(ai.data.range.sell)}` : ""}. 인수되는 권리·수리비·명도 비용은 빠져 있어요.</p></div>` : ""}
