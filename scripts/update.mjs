@@ -260,7 +260,9 @@ async function writeCourtHome(items) {
   // 홈 배너 숫자: 매각 전 전체 건수, 시세보다 30% 이상 싸게 시작하는 건수
   const live = items.filter(open), n30 = live.filter((i) => i.compare && !i.compare.skip && !i.compare.bundle && i.compare.minVsEst <= -30).length;
   // listAt: 법원에서 목록을 마지막으로 모은 시각 (court-auctions.json) → 화면이 오래된 목록이면 '갱신 지연' 안내 (12-25 수집 중단 재발 대비)
-  const listAt = (await readJson("court-auctions.json", null))?.updatedAt || null;
+  // 2026-12-28: 원본(court-auctions)과 화면용 목록(court-list) 중 더 오래된 시각 — 화면용 목록만 멈춰도 안내가 뜨게
+  const ts = [(await readJson("court-auctions.json", null))?.updatedAt, (await readJson("court-list.json", null))?.updatedAt].filter(Boolean);
+  const listAt = ts.length ? ts.sort((a, b) => Date.parse(a) - Date.parse(b))[0] : null;
   await writeJson("court-home.json", { updatedAt: nowKST(), listAt, open: live.length, cheap: n30, count: cheap.length, items: cheap }, true);
   await writeCourtSnap(items);
 }
