@@ -9243,3 +9243,14 @@ html.dark .rpt-ai-goal li {
   display: block;
   margin-top: 2px;
 }
+/* 좁은 화면: 리얼픽 요약 제목 위, 등급 카드 아래 (2026-12-28) */
+@media (max-width: 640px) {
+  .rpt-head {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 10px;
+  }
+  .rpt-head b {
+    white-space: nowrap;
+  }
+}

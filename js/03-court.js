@@ -637,7 +637,7 @@ function aucReportHtml0(it) {
   const locked = REPORT_LOCK && !(typeof AUTH !== "undefined" && AUTH.session);
   const proBody = `${rightsSec}${bidSec}${simSec}${pcSec}${aiSec}`;
   return `<div class="rpt" data-rpt="${esc(it.id)}">
-    <div class="rpt-head"><div><b>리얼픽 요약</b><span class="note">공고·실거래·명세서 데이터로 자동 계산한 참고 자료예요</span></div><span class="rpt-score g-${a.grade === "-" ? "x" : a.grade}"><i>${a.grade}</i><small>${noRk && a.grade === "A" ? "가격 조건 좋음" : noRk && a.grade === "B" ? "가격 조건 괜찮음" : GRADE_TXT[a.grade]}${noRk && a.grade !== "-" ? '<em class="rpt-basis rpt-rk0">권리 확인 전</em>' : ""}${a.basis === "apsl" ? '<em class="rpt-basis">감정가 기준</em>' : a.basis === "gsj" ? '<em class="rpt-basis">공시지가 추정</em>' : ""}</small></span></div>
+    <div class="rpt-head"><div><b>리얼픽 요약</b><span class="note">자동 계산한 참고 자료</span></div><span class="rpt-score g-${a.grade === "-" ? "x" : a.grade}"><i>${a.grade}</i><small>${noRk && a.grade === "A" ? "가격 조건 좋음" : noRk && a.grade === "B" ? "가격 조건 괜찮음" : GRADE_TXT[a.grade]}${noRk && a.grade !== "-" ? '<em class="rpt-basis rpt-rk0">권리 확인 전</em>' : ""}${a.basis === "apsl" ? '<em class="rpt-basis">감정가 기준</em>' : a.basis === "gsj" ? '<em class="rpt-basis">공시지가 추정</em>' : ""}</small></span></div>
     ${sumTiles.length ? `<div class="rpt-tiles${sumTiles.length < 4 ? " few" : ""}">${sumTiles.join("")}</div>` : ""}
     ${miss.length ? `<div class="rpt-miss">${miss.map((m) => `<p>${m}</p>`).join("")}</div>` : ""}
     ${aiPromo}
