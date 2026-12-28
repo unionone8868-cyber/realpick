@@ -110,7 +110,7 @@ await browser.close();
 //   단, 이번에 새로 받은 물건이 지난번의 85%보다 적으면 저장하지 않고 실패로 끝내 알림을 보낸다 (옛 자료로 채워 '방금 갱신'처럼 보이는 일 방지)
 const fresh = out.size;
 let prevCount = 0; try { prevCount = JSON.parse(fs.readFileSync(PLAN ? 'court-plan.json' : 'court-auctions.json', 'utf8')).count || 0 } catch {}
-if (!DRY && !DIAG && !ONLY.length && prevCount && fresh < prevCount * 0.85) {
+if (!DRY && !DIAG && !ONLY.length && (blocked || FAILED.size) && prevCount && fresh < prevCount * 0.85) { // 전부 정상으로 받았으면 줄어도 실제 변화(휴정기 등)로 보고 저장
   console.log('::error::새로 받은 물건', fresh, '건이 지난번', prevCount, '건의 85%보다 적어 저장하지 않음', blocked ? '(차단 신호)' : '', '못 받은 법원:', [...FAILED].join(','));
   process.exit(1);
 }
