@@ -86,6 +86,7 @@ const TAX = {
   },
   // 취득세 % (지방교육세·농특세 포함)
   acqRate(price, type, area, o = {}) {
+    if (type === "land" && o.farm) return 3.4; // 농지(전·답·과수원) 매매 3% + 농특세 0.2% + 지방교육세 0.2%
     if (type !== "house") return 4.6;
     const big = area > 85,
       n = Math.max(1, +o.houses || 1),
@@ -310,7 +311,7 @@ function calcRun(c, over = {}) {
     gIn = W(c.gongsi),
     g = gIn || Math.round(mkt * (type === "house" ? 0.69 : type === "land" ? 0.65 : 0.6)),
     gEst = !gIn;
-  const acqRate = TAX.acqRate(bid, type, area, { owner, houses: n, adj, gongsi: gIn }), // 공시 1억 이하 중과 제외는 공시가격을 직접 넣었을 때만
+  const acqRate = TAX.acqRate(bid, type, area, { owner, houses: n, adj, gongsi: gIn, farm: !!c.farm }), // 공시 1억 이하 중과 제외는 공시가격을 직접 넣었을 때만
     acq = c.acqAuto ? Math.round((bid * acqRate) / 100) : W(c.acq);
   const legal = W(c.legal),
     evict = W(c.evict),
@@ -360,7 +361,8 @@ function calcRun(c, over = {}) {
     upfront,
     months,
     rate,
-    deposit: Math.round(W(c.minp) * 0.1),
+    deposit: Math.round((W(c.minp) * (+c.depRate || 10)) / 100),
+    depRate: +c.depRate || 10,
     total: bid + acq + legal + evict + fix + assume + mgmt,
     g,
     gEst,

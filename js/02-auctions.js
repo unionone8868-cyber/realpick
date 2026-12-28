@@ -588,8 +588,8 @@ function srvGroupCard(g) {
     hi = g.hi || lo;
   return html
     .replace(
-      /^<a class="lcard acard" href="[^"]*"/,
-      `<a class="lcard acard agroup" href="#auctions" data-aucgroup="${esc(g.gk)}" data-aucgname="${esc(g.gname || "")}"`,
+      /^<a class="lcard acard( arow)?" href="[^"]*"/,
+      (_m, row) => `<a class="lcard acard${row || ""} agroup" href="#auctions" data-aucgroup="${esc(g.gk)}" data-aucgname="${esc(g.gname || "")}"`,
     )
     .replace(/<div class="ttl">[\s\S]*?<\/div>/, `<div class="ttl">${esc(g.gname || g.it.title)}</div>`)
     .replace(
@@ -955,8 +955,8 @@ function aucGroupCard(g) {
   const html = aucCard(it);
   return html
     .replace(
-      /^<a class="lcard acard" href="[^"]*"/,
-      `<a class="lcard acard agroup" href="#auctions" data-aucgroup="${esc(aucGKey(it))}" data-aucgname="${esc(base)}"`,
+      /^<a class="lcard acard( arow)?" href="[^"]*"/,
+      (_m, row) => `<a class="lcard acard${row || ""} agroup" href="#auctions" data-aucgroup="${esc(aucGKey(it))}" data-aucgname="${esc(base)}"`,
     )
     .replace(/<div class="ttl">[\s\S]*?<\/div>/, `<div class="ttl">${esc(base)}</div>`)
     .replace(

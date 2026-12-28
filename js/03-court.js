@@ -191,7 +191,7 @@ function courtRights(it, info) {
   const H = [],
     C = [],
     add = (arr, re, t) => {
-      if (re.test(txt) && !arr.includes(t)) arr.push(t);
+      if (posHit(txt, re) && !arr.includes(t)) arr.push(t); // '○○ 없음'은 빼고
     };
   if (sp.keepRights) H.push("인수되는 권리 있음");
   if (sp.superficies) H.push("법정지상권");
@@ -472,17 +472,18 @@ function myFundOut(it, a) {
     gap = cash ? cash - r.upfront : null;
   const row = (k, v, s = "") => `<tr><th>${k}</th><td class="num">${v}</td><td class="note">${s}</td></tr>`;
   return `<table class="mf-tbl">
-      ${row("입찰 당일 보증금", M(r.deposit), "최저가의 10% · 재매각이면 20~30%일 수 있어요")}
+      ${row("입찰 당일 보증금", M(r.deposit), r.depRate && r.depRate !== 10 ? `명세서 기준 최저가의 ${r.depRate}%` : "최저가의 10% · 재매각이면 20~30%일 수 있어요")}
       ${row("잔금 (낙찰가 − 대출)", M(r.bid - r.loan), r.loan ? `대출 ${M(r.loan)} (${+MYF.ltv}%) 가정` : "대출 없이")}
       ${row("취득세 등", M(r.acq), `${r.acqRate}%${house ? ` · 이 물건 포함 ${r.n}주택` : ""}`)}
       ${row("법무·등기 비용", M(r.legal), "대략")}
       ${r.evict ? row("명도 비용", M(r.evict), "점유자 이사비·집행 비용 대략") : ""}
       ${row("수리비", M(r.fix), "내부를 못 봐서 면적·종류 기준 대략")}
+      ${r.assume ? row("인수할 수 있는 보증금", M(r.assume), "명세서·현황조사서 기준 최대치 · 배당에 따라 줄 수 있음") : ""}
       <tr class="mf-sum"><th>낙찰 후 필요한 내 돈</th><td class="num"><b>${M(r.upfront)}</b></td><td class="note">${r.loan ? `대출 이자 월 약 ${M(r.interest / r.months)} (연 ${r.rate}%)` : ""}</td></tr>
       ${gap != null ? `<tr class="mf-gap ${gap < 0 ? "neg" : "pos"}"><th>내 현금과 비교</th><td class="num"><b>${gap < 0 ? "부족 " + M(-gap) : "여유 " + M(gap)}</b></td><td class="note">${gap < 0 ? "대출 비율을 높이거나 입찰가를 낮춰야 해요" : ""}</td></tr>` : ""}
       ${sell ? `<tr><th>2년 뒤 시세에 팔면</th><td class="num ${r.profit < 0 ? "rk-hot" : ""}"><b>${M(r.profit)}</b></td><td class="note">내 돈 대비 ${pctTxt(r.roi)} · 세금·이자·중개비 뺀 순수익</td></tr>` : ""}
     </table>
-    ${senior ? `<p class="mf-warn">⚠ 현황조사서상 선순위 임차인이 있어요. 배당을 못 받은 보증금을 떠안으면 <b>최대 ${M(senior)}</b>가 더 들 수 있어요 (배당요구·확정일자에 따라 달라짐).</p>` : ""}
+    ${r.assume ? `<p class="mf-warn">⚠ 낙찰자가 떠안을 수 있는 보증금 <b>최대 ${M(r.assume)}</b>를 위 금액에 넣었어요. 배당요구·확정일자에 따라 실제로는 줄거나 없을 수 있어요.</p>` : senior ? `<p class="mf-warn">⚠ 현황조사서상 선순위 임차인이 있어요. 배당을 못 받은 보증금을 떠안으면 <b>최대 ${M(senior)}</b>가 더 들 수 있어요 (배당요구·확정일자에 따라 달라짐).</p>` : ""}
     <p class="note">실제 대출 한도는 지역 규제·소득·은행에 따라 달라요(경락잔금대출은 은행에 확인). 명도·수리비는 대략치예요. <a href="#calc" data-calcfrom="${esc(it.id)}">세금까지 자세히 계산하기</a></p>`;
 }
 function myFundHtml(it, a) {
@@ -546,7 +547,7 @@ function aucReportHtml0(it) {
   const noMk = !a.est,
     noRk = a.rights.level === "unknown";
   // 예상 낙찰가: 비슷한 물건(지역·종류·유찰 횟수) 낙찰가율 × 최저가
-  const wr = it.minp ? winRatio(it.sido, it.cat, court, it.fails, it.sgg, it.area) : null,
+  const wr = it.minp ? winRatio(it.sido, it.cat, court || !!it._court, it.fails, it.sgg, it.area) : null,
     expW = sim ? sim.assume_.avgBid : wr ? Math.round((it.minp * wr.r) / 100 / 1e5) * 1e5 : null;
   /* ① 무료 요약 */
   const sumTiles = [
@@ -987,6 +988,14 @@ function winRatio(sido, cat, court, fails, sgg, area) {
   const r = x.r ? Math.max(100, Math.min(160, x.r)) : 110;
   return (WINR_C[key] = { r, basis: x.r ? `${useC ? "법원경매 " : ""}${basis} 최근 6개월 ${x.n.toLocaleString()}건` : "기본값" });
 }
+/* 낙찰자가 떠안을 수 있는 보증금(만 원, 최대치): 명세서상 인수 보증금, 없으면 현황조사서에서 최선순위보다 먼저 전입한 임차인의 보증금 합계 */
+function assumeOf(it) {
+  const r = it.rt;
+  if (!Array.isArray(r)) return 0;
+  if (+r[1] > 0) return Math.round(+r[1]);
+  const t = r[4];
+  return Array.isArray(t) && t[1] === 1 && +t[3] > 0 ? Math.round(+t[3]) : 0;
+}
 function calcPrefill(it, a, bidW) {
   a = a || aucAnalyze(it);
   const bidW0 = bidW || a.expBid || a.fair?.mid || it.minp;
@@ -1008,6 +1017,9 @@ function calcPrefill(it, a, bidW) {
     src: { id: it.id, title: it.title },
     adj: TAX.isAdj(it.sido, it.sgg),
     gongsi: land && it.gsj?.[1] && area ? Math.round((it.gsj[1] * area) / 1e4) : it.hpc?.[1] ? Math.round(it.hpc[1] / 1e4) : "",
+    assume: assumeOf(it),
+    farm: land && (/>\s*(전답|과수원)\s*$/.test(it.usage || "") || /^(전|답|과수원)$/.test(it.jimok || "")), // 농지만인 토지: 취득세 3.4% (대지·임야가 섞이면 일반 4.6%)
+    depRate: +AUCX[it.id]?.cinfo?.spec?.depositRate || 10, // 명세서의 입찰보증금 비율 (재매각 20~30%)
   };
 }
 

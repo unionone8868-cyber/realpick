@@ -147,8 +147,11 @@ export async function buildHousing(key, { readJson, writeJson, nowKST }) {
   const today = nowKST().slice(0, 10);
   const from = new Date(Date.now() + 9 * 3600e3 - 150 * 864e5).toISOString().slice(0, 10);
   const log = [];
-  const a = await applyhome(key, from, log).catch(e => { log.push("청약홈: " + e.message); return []; });
-  const b = await lh(key, log).catch(e => { log.push("LH: " + e.message); return []; });
+  let a = await applyhome(key, from, log).catch(e => { log.push("청약홈: " + e.message); return []; });
+  let b = await lh(key, log).catch(e => { log.push("LH: " + e.message); return []; });
+  // 2026-12-28: 한쪽만 실패하면(0건) 그쪽은 지난번 공고를 그대로 둔다 (청약홈이나 LH 공고가 통째로 사라지지 않게)
+  if (!a.length && b.length) { a = (prev.items || []).filter(i => String(i.id).startsWith("ah-")); if (a.length) log.push(`청약홈 이전 ${a.length}건 유지`); }
+  if (!b.length && a.length) { b = (prev.items || []).filter(i => String(i.id).startsWith("lh-")); if (b.length) log.push(`LH 이전 ${b.length}건 유지`); }
   let items = [...a, ...b];
   if (!items.length) {
     console.log("housing.json: 받은 공고가 없어 기존 파일을 둡니다 → " + log.join(" / ")

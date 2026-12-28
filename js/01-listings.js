@@ -33,7 +33,19 @@ const NAVER_RESULT = new URLSearchParams(location.search).get("naver");
 if (NAVER_RESULT) {
   history.replaceState(null, "", location.pathname + location.hash);
 }
+/* 이용자가 방금 로그인·가입 버튼을 눌렀는지 (10분 안). take=true면 확인 후 지운다 */
+function loginIntent(take) {
+  try {
+    if (take === undefined) return sessionStorage.setItem("rp_login_intent", String(Date.now()));
+    const v = +sessionStorage.getItem("rp_login_intent") || 0;
+    if (take) sessionStorage.removeItem("rp_login_intent");
+    return Date.now() - v < 10 * 60e3;
+  } catch (e) {
+    return false;
+  }
+}
 async function startOAuth(provider, btn) {
+  loginIntent();
   const back = location.origin + location.pathname;
   try {
     sessionStorage.setItem("rp_oauth", ["login", "signup", "join"].includes(route()) ? "#home" : location.hash || "#home");
@@ -241,7 +253,10 @@ async function initAuth() {
       await loadMe();
       renderHeader();
       refreshQuota();
-      if (ev === "SIGNED_OUT") chatHistory = [];
+      if (ev === "SIGNED_OUT") {
+        chatHistory = [];
+        CREDIT.bal = CREDIT.hist = CREDIT.err = null; // 다른 사람이 같은 기기로 로그인해도 이전 잔액이 안 보이게
+      }
       if (ev === "PASSWORD_RECOVERY") {
         location.hash = "#my";
         setTimeout(() => {
@@ -254,8 +269,10 @@ async function initAuth() {
         }, 400);
         return;
       }
-      if (ev === "SIGNED_IN" && needsConsent() && ["home", "login", "signup"].includes(route())) location.hash = "#join";
-      else if (ev === "SIGNED_IN" && ["home", "login", "signup"].includes(route()))
+      // 직접 로그인·가입했을 때만 화면을 옮긴다 (탭을 다시 열 때 오는 로그인 신호로 홈에서 '내 정보'로 튀지 않게)
+      const intent = ev === "SIGNED_IN" && loginIntent(true);
+      if (intent && needsConsent() && ["home", "login", "signup"].includes(route())) location.hash = "#join";
+      else if (intent && ["home", "login", "signup"].includes(route()))
         location.hash = s?.user?.user_metadata?.signup_type === "agent" && !AUTH.agent ? "#agent" : "#my";
       else softRender();
       if (ev === "SIGNED_OUT") loadMarket();
@@ -1328,6 +1345,7 @@ document.addEventListener(
       m.textContent = "처리 중…";
       const email = f.email.value.trim(),
         password = f.password.value;
+      loginIntent();
       const res = await sb.auth.signInWithPassword({ email, password });
       btn.disabled = false;
       if (res.error) {

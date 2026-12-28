@@ -344,6 +344,7 @@ async function submitSignup(f) {
     return;
   }
   const email = f.email.value.trim();
+  loginIntent();
   const res = await sb.auth.signUp({
     email,
     password: f.password.value,

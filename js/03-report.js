@@ -244,6 +244,14 @@ document.addEventListener("click", (e) => {
   render();
   scrollTo(0, y);
 });
+/* 글에 낱말이 '있다'는 뜻으로 나왔는지: '유치권 신고 없음'·'해당 없음'처럼 바로 뒤(같은 문장 12자 안)에 부정이 붙은 경우는 뺀다.
+   '알 수 없음'·'불분명'은 위험 문구라 부정으로 보지 않는다 */
+const NEG_AFTER = /^[^.,;\n]{0,12}?((?<!수\s?)없(음|다|는|고|어)|미신고|해당\s*(사항\s*)?없|아님|아닙)/;
+function posHit(txt, re) {
+  const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
+  for (const m of String(txt || "").matchAll(g)) if (!NEG_AFTER.test(txt.slice(m.index + m[0].length))) return true;
+  return false;
+}
 function aucAnalyze(it) {
   if (!it._rights && !String(it.id).startsWith("ana-")) {
     const rk = RCK.get(it.id);
@@ -264,7 +272,7 @@ function aucAnalyze(it) {
       : it._rights || (it.src === "court" ? specRights(it) : { level: x ? (x.detail ? "low" : "unknown") : "loading", why: [] });
   if (!it._rights && x?.detail) {
     const blob = JSON.stringify([L.rgstPrmrInfList, L.leasInfList, L.ocpyRelList, S.cltrEtcCont, S.icdlCdtnCont]);
-    const hard = ["가처분", "가등기", "유치권", "법정지상권", "예고등기", "선순위", "대항력", "인수"].filter((k) => blob.includes(k));
+    const hard = ["가처분", "가등기", "유치권", "법정지상권", "예고등기", "선순위", "대항력", "인수"].filter((k) => posHit(blob, new RegExp(k)));
     if (/지분/.test(it.title + (S.cltrEtcCont || ""))) hard.push("지분 매각");
     if (hard.length) {
       rights.level = "high";
@@ -299,7 +307,7 @@ function aucAnalyze(it) {
     if (fair.tight) {
       // 최저가가 시세 기준 적정가보다 높을 때: 이번 회차는 입찰 비추천. 적정가 범위와 유찰 후 다음 최저가를 따로 보여 준다 (2026-12-23)
       //   법원경매는 유찰마다 보통 20%(법원에 따라 30%), 공매는 보통 10%씩 최저가가 내려간다
-      const court = it.src === "court",
+      const court = it.src === "court" || !!it._court,
         step = court ? 0.8 : 0.9;
       fair.rawLo = Math.round((est * 0.78) / 1e5) * 1e5;
       fair.rawHi = Math.round((est * 0.88) / 1e5) * 1e5;
@@ -409,7 +417,7 @@ function aucAnalyze(it) {
   // 화면에는 '비슷한 물건 평균 낙찰가'와 '최저가'에 낙찰될 때도 같이 보여준다
   const sim = fair ? calcRun({ ...CALC_DEF(), ...calcPrefill(it, { fair, est }, fair.mid), exit: "sell" }) : null;
   if (sim) {
-    const wr = winRatio(it.sido, it.cat, it.src === "court", it.fails, it.sgg, it.area),
+    const wr = winRatio(it.sido, it.cat, it.src === "court" || !!it._court, it.fails, it.sgg, it.area),
       avgBid = Math.round((minp * wr.r) / 100 / 1e5) * 1e5;
     const sAvg = calcRun({ ...CALC_DEF(), ...calcPrefill(it, { fair, est }, avgBid), exit: "sell" }),
       sMin = calcRun({ ...CALC_DEF(), ...calcPrefill(it, { fair, est }, minp), exit: "sell" });

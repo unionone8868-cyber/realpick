@@ -30,7 +30,7 @@ async function writeJson(name, data, compact = false) {
   await writeFile(new URL(name, ROOT), (compact ? JSON.stringify(data) : JSON.stringify(data, null, 1)) + "\n", "utf8");
 }
 async function getJson(url) {
-  const res = await fetch(url, { headers: { Accept: "application/json" } });
+  const res = await fetch(url, { headers: { Accept: "application/json" }, signal: AbortSignal.timeout(60000) }); // 한 요청이 멈춰 작업 전체가 걸리지 않게
   if (!res.ok) throw new Error(`HTTP ${res.status} ${url.replace(/(crtfcKey=|\/api\/\w+\/)[^/&]+/, "$1***")}`);
   return res.json();
 }
@@ -297,14 +297,17 @@ async function packAuctions() {
     else if (c && Array.isArray(c.samples)) delete c.samples;
     if (typeof it.ph === "string" && it.ph.startsWith(PH_PREFIX)) it.ph = "~" + it.ph.slice(PH_PREFIX.length);
   }
-  await writeJson("auction-samples.json", { updatedAt: nowKST(), samples }, true);
+  // 이미 떼어 둔 파일(거래 사례가 없음)을 다시 처리하면 빈 사례 파일로 덮이므로, 새 사례가 있을 때만 쓴다
+  if (Object.keys(samples).length) await writeJson("auction-samples.json", { updatedAt: nowKST(), samples }, true);
+  else console.log("auction-samples.json: 새 거래 사례가 없어 기존 파일 유지");
   await writeJson("auctions.json", a, true);
   // 법원경매 목록도 같은 방식으로 거래 사례를 따로 떼어 둔다
   const c = await readJson("court-list.json", null);
   if (c?.items?.length) {
     const cs = {};
     for (const it of c.items) { const k = it.compare; if (k?.samples?.length) { cs[it.id] = k.samples; delete k.samples; } else if (k && Array.isArray(k.samples)) delete k.samples; }
-    await writeJson("court-samples.json", { updatedAt: nowKST(), samples: cs }, true);
+    if (Object.keys(cs).length) await writeJson("court-samples.json", { updatedAt: nowKST(), samples: cs }, true);
+    else console.log("court-samples.json: 새 거래 사례가 없어 기존 파일 유지");
     await writeJson("court-list.json", c, true);
     await writeCourtHome(c.items);
   }

@@ -66,6 +66,7 @@ outer: for (const [lcl, mcl] of USG) for (const [st, won] of STAT) {
 console.log('');
 await browser.close();
 console.log('수집', got.size, '건 · 호출', calls, blocked ? '· 차단으로 중단' : '');
+if (blocked) console.log('::warning::법원 사이트 차단 신호로 중간에 멈춤 (받은 만큼만 반영, 못 받은 부분은 지난번 자료 유지)');
 if (DRY) { console.log('예시', JSON.stringify([...got.values()].slice(0, 3))); process.exit(0) }
 if (!got.size) { console.log('결과가 비어 기존 파일을 유지해요'); process.exit(0) }
 let prev = []; try { prev = JSON.parse(fs.readFileSync('court-results.json', 'utf8')).rows || [] } catch { }

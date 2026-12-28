@@ -78,6 +78,7 @@ console.log(PLAN ? '매각예정물건 · 기간 ' + tmpl.dma_srchGdsDtlSrchInfo
 if (!CORTS.length) { console.error('법원 목록을 읽지 못했어요'); process.exit(1) }
 if (ONLY.length) CORTS = CORTS.filter(c => ONLY.includes(c));
 const out = new Map(); let calls = 0, blocked = false;
+const FAILED = new Set(); // 오류 난 법원·차단으로 못 받은 법원 → 저장할 때 지난번 물건을 그대로 이어 쓴다
 // 점검(COURT_DIAG): 법원별 총건수·받은 줄 수·서로 다른 물건 수, 겹친 줄이 같은 매각기일인지 다른 기일인지 센다 (저장 안 함)
 const DG = { raw: 0, sameDate: 0, diffDate: 0, rows: [], dist: { adj: 0, page: 0, far: 0 }, keys: {} };
 for (const cort of CORTS) {
@@ -85,7 +86,7 @@ for (const cort of CORTS) {
   while (pg <= MAXP) {
     await pause(); const r = await search(pg, SIZE, cort); calls++;
     const d = r.j?.data; if (d && d.ipcheck === false || /차단/.test(r.j?.message || '')) { blocked = true; console.log('차단 신호 → 멈춤'); break }
-    if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); break }
+    if (r.s !== 200 || !d) { console.log('오류', cort, pg, r.s, r.raw || r.j?.message); FAILED.add(cort); break }
     total = num(d.dma_pageInfo?.totalCnt); const rows = d.dlt_srchResult || [];
     if (DIAG && pg === 1 && !DG.keysShown) { DG.keysShown = 1; const r0 = rows[0] || {}; console.log('[점검] 칸 이름·값', JSON.stringify(Object.fromEntries(Object.entries(r0).filter(([k, v]) => /cd|lotno|bun|ji|dong|rd|addr|pnu|sigu|sido/i.test(k)).map(([k, v]) => [k, String(v).slice(0, 40)])))) }
     for (const row of rows) { const m = map(row); if (DIAG) { rawN.n++; DG.raw++; const pd = seen.get(m.id);
@@ -99,15 +100,26 @@ for (const cort of CORTS) {
     if (DRY && pg > 1) break;
   }
   if (DIAG) DG.rows.push(`${cort} 총${total} 받은줄${rawN.n} 물건${seen.size}`);
-  if (blocked) break;
+  if (blocked) { for (const c of CORTS.slice(CORTS.indexOf(cort))) FAILED.add(c); break; }
   if (DRY && CORTS.indexOf(cort) >= 2) break;
 }
 if (DIAG) { console.log('\n[점검]', DG.rows.join(' | ')); console.log('[점검] 받은 줄', DG.raw, '· 서로 다른 물건', out.size, '· 겹친 줄(같은 기일)', DG.sameDate, '· 겹친 줄(다른 기일)', DG.diffDate); console.log('[점검] 겹친 줄 거리', JSON.stringify(DG.dist), '· 서로 다른 칸', JSON.stringify(Object.entries(DG.keys).sort((a, b) => b[1] - a[1]).slice(0, 25))); await browser.close(); process.exit(0) }
 console.log('');
 await browser.close();
+// 2026-12-28: 일부 법원만 실패하면 그 법원 물건이 통째로 빠진 채 저장되던 문제 → 그 법원은 지난번 물건(매각기일이 안 지난 것)을 이어 쓴다
+if (FAILED.size && !DRY && !DIAG) {
+  let prevItems = []; try { prevItems = JSON.parse(fs.readFileSync(PLAN ? 'court-plan.json' : 'court-auctions.json', 'utf8')).items || [] } catch {}
+  const today0 = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); let kept = 0;
+  for (const p of prevItems) {
+    const cort = String(p.id || '').slice(1).split('-')[0];
+    if (FAILED.has(cort) && !out.has(p.id) && (!p.saleDate || p.saleDate.slice(0, 10) >= today0)) { out.set(p.id, p); kept++ }
+  }
+  console.log('못 받은 법원', [...FAILED].join(','), '→ 지난번 물건', kept, '건 이어 씀');
+}
 const items = [...out.values()].sort((a, b) => (a.saleDate || '').localeCompare(b.saleDate || ''));
 const geo = items.filter(i => i.la).length;
 console.log('수집', items.length, '건 · 좌표', geo, '· 호출', calls, blocked ? '· 차단으로 중단' : '');
+if (blocked) console.log('::warning::법원 사이트 차단 신호로 중간에 멈춤 (받은 만큼만 반영, 못 받은 부분은 지난번 자료 유지)');
 if (DRY) { console.log('예시', JSON.stringify(items.slice(0, 2))); process.exit(0) }
 if (!items.length || blocked && items.length < 100) { console.log('결과가 비어 기존 파일을 유지해요'); process.exit(0) }
 // 차단으로 중간에 멈췄으면, 지난번보다 많이 적을 때는 기존 파일을 그대로 둔다 (물건이 목록에서 통째로 빠지는 일 방지)

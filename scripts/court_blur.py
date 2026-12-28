@@ -118,6 +118,10 @@ EMPTY_RE = re.compile(r"^[\s\-–—.·]*(해당\s*사항\s*없음|해당\s*없�
 KW = [("lien", r"유치권"), ("sup", r"법정지상권"), ("share", r"지분"), ("farm", r"농지취득|농취증"), ("viol", r"위반건축"),
       ("nolandright", r"대지권\s*미등기|대지권\s*없"), ("tenant", r"대항력|선순위\s*임차|임차인"), ("sepreg", r"별도\s*등기"),
       ("bulk", r"일괄\s*매각"), ("extra", r"제시\s*외"), ("grave", r"분묘"), ("noroad", r"맹지"), ("resale", r"재매각"), ("special", r"특별\s*매각\s*조건")]
+# '유치권 신고 없음'·'해당 없음'처럼 바로 뒤(같은 문장 12자 안)에 부정이 붙은 경우는 '있음'으로 보지 않는다 ('알 수 없음'은 위험 문구라 그대로)
+NEG_AFTER = re.compile(r"^[^.,;\n]{0,12}?((?<!수)(?<!수 )없(음|다|는|고|어)|미신고|해당\s*(사항\s*)?없|아님|아닙)")
+def pos_hit(rx, txt):
+    return any(not NEG_AFTER.match(txt[m.end():]) for m in re.finditer(rx, txt))
 def won(t):
     # "50,000,000원", "5,000만원", "1억 5천만원", "3천만원", "1억원" → 원 (못 읽으면 None)
     t = t.replace(",", "").replace(" ", "").split("원")[0]
@@ -134,7 +138,7 @@ def rights(d):
     f = []
     if keep and not EMPTY_RE.match(str(keep)): f.append("keep")
     if sup and not EMPTY_RE.match(str(sup)): f.append("supx")
-    f += [k for k, rx in KW if re.search(rx, txt)]
+    f += [k for k, rx in KW if pos_hit(rx, txt)]
     amts = []
     for m in re.finditer(r"보증금", txt):
         seg = txt[m.end():m.end() + 30]
