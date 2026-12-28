@@ -102,8 +102,8 @@ async function maskPhoto(src, boxes) {
   }
   return c.toDataURL("image/jpeg", 0.86);
 }
-/* 물건 카드를 누르거나(휴대폰) 마우스를 올리는(PC) 순간 사진을 미리 받기 시작한다 */
-["pointerdown", "mouseover"].forEach((ev) =>
+/* 물건 카드를 누르는 순간 사진을 미리 받기 시작한다 (마우스만 올려도 받던 것은 서버 호출 제한에 걸려 뺌, 2026-12-28) */
+["pointerdown"].forEach((ev) =>
   document.addEventListener(
     ev,
     (e) => {
@@ -128,6 +128,7 @@ function decEnt(v) {
   }
   return v;
 }
+const AUCX_RETRY = {};
 async function loadCourtPhotos(it) {
   const id = it.id;
   if (AUCX[id]?.photos?.length || AUCX[id]?.none || AUCX[id]?.cphLoading) return;
@@ -135,10 +136,14 @@ async function loadCourtPhotos(it) {
   let ph = [],
     info = null,
     pending = false;
+  let retry = false; // 잠시 막힘(429)·연결 실패면 '사진 없음'으로 굳히지 않고 다시 시도
   const [pr, bx] = await Promise.all([
     fetch(CPH_URL + "?id=" + encodeURIComponent(id))
-      .then((r) => (r.ok ? r.json() : null))
-      .catch(() => null),
+      .then((r) => {
+        if (!r.ok) retry = r.status === 429 || r.status >= 500;
+        return r.ok ? r.json() : null;
+      })
+      .catch(() => ((retry = true), null)),
     fetch(CPIX_PUB + id + "/boxes.json")
       .then((r) => (r.ok ? r.json() : null))
       .catch(() => null),
@@ -166,7 +171,12 @@ async function loadCourtPhotos(it) {
       if (!ph.length) pending = true;
     }
   }
-  AUCX[id] = ph.length ? { photos: ph, cinfo: info } : { none: true, pending, cinfo: info };
+  AUCX[id] = ph.length ? { photos: ph, cinfo: info } : { none: !retry, pending, cinfo: info };
+  if (retry && !ph.length) {
+    const n = (AUCX_RETRY[id] || 0) + 1;
+    AUCX_RETRY[id] = n;
+    if (n <= 3) setTimeout(() => route() === "auc-" + id && loadCourtPhotos(it), 20000 * n); // 20초·40초·60초 뒤 다시
+  }
   if (info) courtRights(it, info);
   if (route() !== "auc-" + id) return;
   const el = $("#aucPhotos");

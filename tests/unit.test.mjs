@@ -388,3 +388,25 @@ test("법원 상세 문구 검색 결과가 명세서 요약의 경고(인수 �
   });
   assert.equal(a.rights.level, "high");
 });
+
+test("권리 문구: 낱말 바로 뒤 부정만 '없음' (2026-12-28)", async () => {
+  const posHit = g("posHit");
+  const CASES = [
+    ["대항력 있는 임차인 배당요구 없음", /대항력/, true],
+    ["선순위 임차인 배당요구 없음", /선순위\s*(전세권|가처분|가등기|임차)/, true],
+    ["유치권 신고 있으나 점유 없음", /유치권/, true],
+    ["유치권 신고 없음", /유치권/, false],
+    ["유치권: 해당사항 없음", /유치권/, false],
+    ["유치권 미신고", /유치권/, false],
+    ["유치권 성립 여부 알 수 없음", /유치권/, true],
+    ["위반건축물 아님", /위반\s*건축물/, false],
+    ["대지권 없음", /대지권\s*(이\s*)?(없|미등기|불명)/, true],
+  ];
+  for (const [t, re, exp] of CASES) assert.equal(posHit(t, re), exp, t);
+  // 수집 스크립트(court_blur.py)도 같은 판단인지
+  const { execFileSync } = await import("node:child_process");
+  const py = `import re,json,sys\nsrc=open('scripts/court_blur.py',encoding='utf-8').read()\nns={'re':re}\nexec(src[src.index('NEG_AFTER = '):src.index('def won(t):')],ns)\nC=json.loads(sys.argv[1])\nprint(json.dumps([ns['pos_hit'](rx,t) for t,rx in C]))`;
+  const pc = CASES.map(([t, re]) => [t, re.source]);
+  const out = JSON.parse(execFileSync("python3", ["-c", py, JSON.stringify(pc)], { encoding: "utf8" }));
+  assert.deepEqual(out, CASES.map((c) => c[2]), "court_blur.py 판단이 화면과 다름");
+});

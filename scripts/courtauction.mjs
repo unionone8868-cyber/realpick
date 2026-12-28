@@ -107,6 +107,13 @@ if (DIAG) { console.log('\n[점검]', DG.rows.join(' | ')); console.log('[점검
 console.log('');
 await browser.close();
 // 2026-12-28: 일부 법원만 실패하면 그 법원 물건이 통째로 빠진 채 저장되던 문제 → 그 법원은 지난번 물건(매각기일이 안 지난 것)을 이어 쓴다
+//   단, 이번에 새로 받은 물건이 지난번의 85%보다 적으면 저장하지 않고 실패로 끝내 알림을 보낸다 (옛 자료로 채워 '방금 갱신'처럼 보이는 일 방지)
+const fresh = out.size;
+let prevCount = 0; try { prevCount = JSON.parse(fs.readFileSync(PLAN ? 'court-plan.json' : 'court-auctions.json', 'utf8')).count || 0 } catch {}
+if (!DRY && !DIAG && !ONLY.length && prevCount && fresh < prevCount * 0.85) {
+  console.log('::error::새로 받은 물건', fresh, '건이 지난번', prevCount, '건의 85%보다 적어 저장하지 않음', blocked ? '(차단 신호)' : '', '못 받은 법원:', [...FAILED].join(','));
+  process.exit(1);
+}
 if (FAILED.size && !DRY && !DIAG) {
   let prevItems = []; try { prevItems = JSON.parse(fs.readFileSync(PLAN ? 'court-plan.json' : 'court-auctions.json', 'utf8')).items || [] } catch {}
   const today0 = new Date(Date.now() + 9 * 3600e3).toISOString().slice(0, 10); let kept = 0;
