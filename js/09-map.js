@@ -546,7 +546,8 @@ async function initMap() {
   if (!KMAP.map && !(await ensureKakao())) {
     if ((CFG.kakaoJsKey || "").trim() && $("#kmap"))
       $("#kmap").innerHTML =
-        '<div class="mnokey"><b>지도를 불러오지 못했어요</b><span class="note">카카오 개발자 콘솔에서 이 사이트 주소(도메인)가 등록됐는지, 카카오맵 사용 설정이 켜졌는지 확인해 주세요.</span></div>';
+        '<div class="mnokey"><b>지도를 불러오지 못했어요</b><span class="note">잠시 후 새로고침해 주세요. 아래 목록에서는 물건을 계속 볼 수 있어요.</span></div>';
+    console.warn("카카오 지도 실패: 카카오 개발자 콘솔에 이 도메인이 등록됐는지, 카카오맵 사용 설정이 켜졌는지 확인");
     return;
   }
   if (gen !== KMAP.gen) return; // 기다리는 동안 화면이 다시 그려졌으면 마지막 호출만 지도를 만든다

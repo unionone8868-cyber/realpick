@@ -105,7 +105,7 @@ function viewRank() {
     )
       .map(([k]) => `<button type="button" class="tchip" aria-pressed="${RANK.cat === k}" data-rankcat="${esc(k)}">${esc(k)}</button>`)
       .join("")}</div>
-    <p class="note" style="margin:8px 0 14px">시세보다 싸게 시작하는 진행 중 법원경매 물건 중 할인율이 큰 600건을 리얼픽 등급 점수로 다시 줄 세웠어요 (감정가의 10% 밑이거나 시세보다 85% 넘게 싼 극단 물건은 추정이 불안해 뺐어요). <b>특수물건</b>(지분·유치권·법정지상권 등)은 빼지 않고 꼬리표로 표시해요. 권리는 매각물건명세서가 나온 물건만 반영돼요. 참고용 계산이에요. 점선 테두리에 <b>?</b>가 붙은 등급은 매각물건명세서를 아직 반영하지 않아 바뀔 수 있어요.</p>
+    <div class="note" style="margin:8px 0 14px">시세보다 싸게 시작하는 법원경매 600건을 등급 점수로 줄 세운 참고용 순위예요. <details class="rk-more"><summary>자세히</summary>감정가의 10% 밑이거나 시세보다 많이 싼 극단 물건은 추정이 불안해 뺐어요. <b>특수물건</b>(지분·유치권·법정지상권 등)은 빼지 않고 꼬리표로 표시해요. 권리는 매각물건명세서가 나온 물건만 반영되고, 점선 테두리에 <b>?</b>가 붙은 등급은 명세서 반영 전이라 바뀔 수 있어요.</details></div>
     ${
       RANK.loading || !RANK.rows
         ? '<div class="empty">물건을 불러와 등급을 매기는 중이에요…</div>'

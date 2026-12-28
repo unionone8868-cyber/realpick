@@ -429,7 +429,7 @@ function mkDoneHtml() {
       return `<tr><td class="num">${r[1].slice(5).replace("-", ".")}</td><td><b>${esc(doneCaseNo(r[0]))}</b><br><span class="note">${esc([r[2], r[3]].filter(Boolean).join(" "))} · ${CN[r[4]] || ""} · ${r[1].slice(5).replace("-", ".")} 매각 · 유찰 ${r[10]}회</span></td><td class="num">${wonKRW(r[6])}</td><td class="num">${wonKRW(r[9])}</td><td class="num"><b>${wonKRW(r[8])}</b></td><td class="num ${cls}">${a < 1 ? "±0%" : (e > 0 ? "+" : "−") + Math.round(a) + "%"}</td></tr>`;
     })
     .join("");
-  return `<div class="mk-kpis">${kpi("최근 30일 낙찰", (MK.sido === "전체" && !cats ? D.sum.n : R.length).toLocaleString() + "건", place + (MK.cat === "전체" ? "" : " · " + MK.cat))}${kpi("10% 이내로 맞힘", p((x) => x <= 10) + "%", "예상가와 실제 낙찰가 차이")}${kpi("20% 이내로 맞힘", p((x) => x <= 20) + "%", "10건 중 약 " + Math.round(p((x) => x <= 20) / 10) + "건")}</div>
+  return `<div class="mk-kpis">${kpi("최근 30일 낙찰", (MK.sido === "전체" && !cats ? D.sum.n : R.length).toLocaleString() + "건", place + (MK.cat === "전체" ? "" : " · " + MK.cat))}${kpi("실제 낙찰가와 차이", "보통 ±" + Math.round([...A].sort((a, b) => a - b)[Math.floor(A.length / 2)] * 10) / 10 + "%", "예상가와 실제 낙찰가 차이의 가운데 값")}${kpi("20% 안쪽으로 맞힘", p((x) => x <= 20) + "%", "10건 중 약 " + Math.round(p((x) => x <= 20) / 10) + "건")}</div>
   <div class="panel mk-card wide"><h3>최근 낙찰된 물건</h3><p class="note">매각 전에 리얼픽이 보여준 예상 낙찰가와 실제 낙찰가를 그대로 비교했어요. 기록을 시작하기 전(12월 15일 이전) 물건은 그 매각기일 전에 나온 결과만으로 계산한 예상가예요. 차이가 +면 예상이 실제보다 높았고, −면 낮았던 거예요.</p>
   <div class="tbl-wrap"><table class="mk-done"><thead><tr><th>매각일</th><th>물건</th><th>감정가</th><th>리얼픽 예상</th><th>실제 낙찰</th><th>차이</th></tr></thead><tbody>${rows}</tbody></table></div>
   ${R.length > DONE.show ? `<button type="button" class="btn sm" data-donemore style="margin-top:10px">더 보기 (${(R.length - DONE.show).toLocaleString()}건 남음)</button>` : ""}</div>`;
@@ -463,8 +463,12 @@ function mkResultHtml() {
     last3n = last3.a + last3.f;
   return `<div class="panel mk-card wide mk-result"><h3>실제 낙찰 결과 <span class="note" style="font-weight:600">최근 ${per.length}개월 · ${mkC() ? "법원경매 매각결과" : "온비드 입찰결과"}</span></h3>
     <div class="mk-kpis" style="margin:10px 0 0">${kpi("평균 낙찰가율", avg(last3) == null ? "-" : avg(last3).toFixed(1) + "%", "최근 3개월 · 감정가 대비")}${kpi("낙찰률", last3n ? ((last3.a / last3n) * 100).toFixed(1) + "%" : "-", `입찰 ${last3n.toLocaleString()}건 중 ${last3.a.toLocaleString()}건 낙찰`)}${mkC() ? kpi("낙찰 건수", last3.a.toLocaleString() + "건", "법원경매는 입찰자 수를 공개하지 않아요") : kpi("평균 경쟁", comp == null ? "-" : comp.toFixed(1) + "명", "낙찰 물건의 유효 입찰자 수")}${kpi("최저가 대비 낙찰가", last3.rn ? (last3.m / last3.rn).toFixed(1) + "%" : "-", "최저가보다 얼마나 더 써냈나")}</div></div>
-  <div class="panel mk-card wide"><h3>월별 평균 낙찰가율</h3><p class="note">감정가 대비 낙찰가의 월 평균이에요. 낙찰이 3건 미만인 달은 비워 뒀어요.</p>${mkLine(rates, { min: lo, max: hi })}</div>
-  <div class="panel mk-card wide"><h3>월별 낙찰 · 유찰</h3><p class="note"><span class="mk-key hl"></span>낙찰 <span class="mk-key fail"></span>유찰 · 막대 위 숫자는 낙찰률이에요.</p>${mkStack(per.map(([m, t]) => ({ l: ml(m), a: t.a, f: t.f })))}</div>
+  ${
+    per.length < 3
+      ? `<p class="note" style="margin:0 0 4px">월별 추이 그래프는 낙찰 결과가 3개월 이상 쌓이면 보여 드려요 (지금 ${per.length}개월).</p>`
+      : `<div class="panel mk-card wide"><h3>월별 평균 낙찰가율</h3><p class="note">감정가 대비 낙찰가의 월 평균이에요. 낙찰이 3건 미만인 달은 비워 뒀어요.</p>${mkLine(rates, { min: lo, max: hi })}</div>
+  <div class="panel mk-card wide"><h3>월별 낙찰 · 유찰</h3><p class="note"><span class="mk-key hl"></span>낙찰 <span class="mk-key fail"></span>유찰 · 막대 위 숫자는 낙찰률이에요.</p>${mkStack(per.map(([m, t]) => ({ l: ml(m), a: t.a, f: t.f })))}</div>`
+  }
   <div class="panel mk-card"><h3>몇 번 유찰된 뒤 얼마에 팔렸나</h3><p class="note">유찰 횟수별 평균 낙찰가율 (감정가 대비)</p>${mkBars(
     tot.fr.map(([n, sum], i) => ({ l: FBL[i], v: n >= 3 ? sum / n : null, n })),
     { max: Math.max(110, ...tot.fr.map(([n, s2]) => (n >= 3 ? s2 / n : 0))) + 5, hl: (x, k) => k >= 3 },
@@ -475,7 +479,9 @@ function mkResultHtml() {
   )}</div>
   ${
     recent.length
-      ? `<div class="panel mk-card wide"><h3>최근 낙찰 사례</h3><div class="mk-tbl mk-rec"><div class="mk-tr mk-th"><span>개찰일</span><span>물건</span><span>감정가</span><span>낙찰가</span><span>낙찰가율</span></div>${recent
+      ? `<div class="panel mk-card wide"><h3>최근 낙찰 사례</h3><p class="note">최근 날짜 순 · 지분 매각처럼 감정가의 30%도 안 되게 팔린 특수한 경우는 뺐어요.</p><div class="mk-tbl mk-rec"><div class="mk-tr mk-th"><span>개찰일</span><span>물건</span><span>감정가</span><span>낙찰가</span><span>낙찰가율</span></div>${recent
+          .filter((r) => r.rate == null || r.rate >= 30)
+          .sort((a, b) => String(b.d).localeCompare(String(a.d)) || (b.win || 0) - (a.win || 0))
           .slice(0, 10)
           .map(
             (r) =>
@@ -1555,17 +1561,17 @@ function viewTrack() {
   const L = (T.ledger || [])
     .map(
       (l) =>
-        `<li><span class="num">${esc(l.at.slice(0, 16).replace("T", " "))}</span> ${esc(l.file)} · ${l.items.toLocaleString()}건 · 지문 <code>${esc(l.sha.slice(0, 16))}…</code></li>`,
+        `<li><span class="num">${esc(l.at.slice(0, 16).replace("T", " "))}</span> ${esc(l.file)} · ${l.items.toLocaleString()}건 · <code>${esc(l.sha.slice(0, 16))}…</code></li>`,
     )
     .join("");
   return (
     head +
-    `<div class="mk-kpis">${kpi("실제 낙찰가와 차이", "보통 ±" + (A.med ?? "-") + "%", "예상가와 실제 낙찰가 차이의 가운데 값")}${kpi("20% 안쪽으로 맞힘", (A.w20 ?? "-") + "%", `10건 중 약 ${Math.round((A.w20 || 0) / 10)}건`)}${kpi("10% 안쪽으로 맞힘", (A.w10 ?? "-") + "%", "더 엄격한 기준")}${kpi("비교한 낙찰", (A.n || 0).toLocaleString() + "건", `${d(T.from)}~${d(T.to)} 매각`)}${kpi("치우침", biasTxt(A.bias || 0), "예상가가 한쪽으로 쏠리는지")}</div>
+    `<div class="mk-kpis">${kpi("실제 낙찰가와 차이", "보통 ±" + (A.med ?? "-") + "%", "예상가와 실제 낙찰가 차이의 가운데 값")}${kpi("20% 안쪽으로 맞힘", (A.w20 ?? "-") + "%", `10건 중 약 ${Math.round((A.w20 || 0) / 10)}건`)}${kpi("10% 안쪽으로 맞힘", (A.w10 ?? "-") + "%", "더 엄격한 기준")}${kpi("비교한 낙찰", (A.n || 0).toLocaleString() + "건", `${d(T.from)}~${d(T.to)} 매각 · 치우침 ${biasTxt(A.bias || 0)}`)}</div>
     <div class="panel mk-card wide"><h3>예상가는 낙찰가보다 얼마나 높거나 낮았나</h3><div class="trk-bars">${bars}</div><p class="note">초록 막대(±10% 안쪽)가 많을수록 잘 맞힌 거예요. 크게 빗나간 물건도 빼지 않고 모두 셌어요.</p></div>
     ${tbl("물건 종류별", cats)}${tbl("지역별 (20건 이상)", sidos)}${weeks ? tbl("주별 추이", weeks) : ""}
     <div class="panel mk-card wide trk-how"><h3>이렇게 기록하고 계산해요</h3><ul>
       <li><b>매각 전에 화면에 보여 준 예상가만</b> 비교해요. 결과가 나온 뒤에 다시 계산한 값${T.backN ? `(${T.backN.toLocaleString()}건)` : ""}은 성적에 넣지 않아요.</li>
-      <li>예상가는 매일 <b>기록부</b>에 남기고 그 파일의 <b>지문(SHA-256)</b>을 함께 적어 둬요. 나중에 기록을 고치면 지문이 달라져서 바로 드러나요.${L ? `<ul class="trk-ledger">${L}</ul>` : ""}</li>
+      <li>예상가는 매일 기록으로 남겨, <b>나중에 고칠 수 없게 보관</b>해요.${L ? `<details class="trk-ledger-d"><summary>기록 확인값 보기</summary><ul class="trk-ledger">${L}</ul><p class="note">파일마다 고유한 확인값(SHA-256)이에요. 기록을 고치면 이 값이 달라져요.</p></details>` : ""}</li>
       <li>오차 = (예상가 − 실제 낙찰가) ÷ 실제 낙찰가. 유찰되거나 취하된 물건은 낙찰가가 없어 빠져요.</li>
       <li>예상가는 비슷한 물건(같은 지역·종류·유찰 횟수)의 지난 낙찰 결과로 계산한 <b>참고값</b>이에요. 입찰가는 현장·권리 확인 후 직접 정하세요.</li>
     </ul><p class="note">최근 30일 기준 · ${esc((T.updatedAt || "").slice(0, 16).replace("T", " "))} 갱신 · <a href="#market">물건별 예상가 vs 낙찰가 목록 보기 →</a></p></div>

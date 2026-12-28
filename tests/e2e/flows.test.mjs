@@ -174,13 +174,14 @@ test("앱 화면(?app=1): 하단 탭으로 경매·등급 이동", async () => {
   await done();
 });
 
-test("예측 성적표: 숫자·종류별 표·기록부 지문이 보임", async () => {
+test("예측 성적표: 숫자·종류별 표·기록 확인값이 보임", async () => {
   const { pg, done } = await open("/?srv=0#track");
   await pg.waitForSelector(".trk-bars", { timeout: 20000 });
   const t = await pg.innerText("#app");
   assert.match(t, /실제 낙찰가와 차이/);
   assert.match(t, /물건 종류별/);
-  assert.match(t, /SHA-256/);
+  assert.match(t, /기록 확인값 보기/);
+  assert.ok(await pg.$(".trk-ledger li"), "기록 확인값 목록");
   assert.doesNotMatch(t, /NaN|undefined/);
   await done();
 });

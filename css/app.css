@@ -9280,3 +9280,22 @@ html.dark .rpt-ai-goal li {
   color: var(--fg);
   line-height: 1.6;
 }
+.rk-more {
+  display: inline;
+}
+.rk-more summary {
+  display: inline;
+  cursor: pointer;
+  color: var(--accent);
+  font-weight: 600;
+}
+.rk-more[open] {
+  display: block;
+  margin-top: 4px;
+}
+.trk-ledger-d summary {
+  cursor: pointer;
+  color: var(--accent);
+  font-size: 13px;
+  margin-top: 4px;
+}

@@ -758,7 +758,7 @@ function viewAuctions() {
         return `<button type="button" aria-pressed="${k === AF.cat}" data-auccat="${k}">${k} <span class="num" style="opacity:.6">${n.toLocaleString()}</span></button>`;
       }).join("");
     })()}<button type="button" aria-pressed="${AF.cheap}" data-auccheap style="margin-left:auto">주변 시세보다 싼 물건만</button></div>
-    ${S ? (SI.plan ? `<p class="note plan-note" style="margin:0 0 10px">공고 전 예정 물건 ${SI.plan.toLocaleString()}건 포함 · <b>공고 전</b> 표시 물건은 매각기일은 잡혔지만 아직 법원 공고 전이라 일정·최저가가 바뀌거나 취하될 수 있어요.</p>` : "") : isC && planWanted() ? (PLAN.loading ? '<p class="note" style="margin:0 0 10px">공고 전 예정 물건을 불러오는 중이에요…</p>' : PLAN.count ? `<p class="note plan-note" style="margin:0 0 10px">공고 전 예정 물건 ${PLAN.count.toLocaleString()}건 포함 · <b>공고 전</b> 표시 물건은 매각기일은 잡혔지만 아직 법원 공고 전이라 일정·최저가가 바뀌거나 취하될 수 있어요.</p>` : "") : ""}
+    ${S ? (SI.plan ? `<p class="note plan-note" style="margin:0 0 10px">공고 전 예정 물건 ${SI.plan.toLocaleString()}건 포함 · <b>공고 전</b> 물건은 일정·가격이 바뀔 수 있어요.</p>` : "") : isC && planWanted() ? (PLAN.loading ? '<p class="note" style="margin:0 0 10px">공고 전 예정 물건을 불러오는 중이에요…</p>' : PLAN.count ? `<p class="note plan-note" style="margin:0 0 10px">공고 전 예정 물건 ${PLAN.count.toLocaleString()}건 포함 · <b>공고 전</b> 물건은 일정·가격이 바뀔 수 있어요.</p>` : "") : ""}
     <details class="panel advpanel" id="aucAdvBox" ${AF.adv ? "open" : ""}><summary><b>상세 검색</b>${advCount ? ` <span class="dday open">${advCount}개 조건 적용 중</span>` : ' <span class="note">물건번호 · 자산구분 · 금액 · 면적 · 입찰일 · 유찰 · 지분</span>'}</summary>
       <form id="aucAdv" class="advgrid">
         <label class="fld"><span>물건관리번호</span><input name="no" value="${esc(AF.no)}" placeholder="입력하면 다른 조건은 무시해요" autocomplete="off"></label>

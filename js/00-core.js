@@ -489,15 +489,17 @@ const CATN_KO = {
 };
 const accD = (x) => (x ? x.slice(5).replace("-", ".") : "");
 function accSlide(i, n) {
-  // 메인 배너: 예상가 적중률
-  if (ACC === null) AFTER.push(loadAcc);
-  const A = ACC && ACC.n ? ACC : null;
+  // 메인 배너: 예측 성적 (2026-12-28: 사이트 전체를 '실제 낙찰가와 보통 ±○% 차이' 한 가지 표현으로 통일, 자료는 예측 성적표와 같은 court-track.json)
+  if (!TRACK.data && !TRACK.loading && !TRACK.failed) AFTER.push(() => loadTrack().then(() => route() === "home" && render()));
+  const A = TRACK.data?.all?.n ? TRACK.data.all : null,
+    T = TRACK.data;
   return `<div class="slide s4" role="group" aria-label="${i} / ${n}"><div>
-          <div class="kick">입찰하기 전에 본 리얼픽 예상가</div><div class="big">${A ? `적중률 ${A.hit}%` : "예상가 적중률"}</div>
-          <p class="sub">${A ? `<b class="acc-r">예상가는 낙찰가의 ${A.ratio}%</b><span class="acc-n">매각 전 화면에 표시한 예상가 ${A.n.toLocaleString()}건 기준 (${accD(A.from)}~${accD(A.to)} 낙찰) · 적중률 = 100 − 평균 오차 · 오차 ±10% 이내 ${A.w10}%</span>` : "매각 전에 보여 드린 예상가와 실제 낙찰가를 매일 비교해요."}</p>
+          <div class="kick">입찰하기 전에 본 리얼픽 예상가</div><div class="big">${A ? `실제 낙찰가와 보통 ±${A.med}%` : "예상가 성적 공개"}</div>
+          <p class="sub">${A ? `<b class="acc-r">10건 중 ${Math.round(A.w20 / 10)}건은 20% 안쪽</b><span class="acc-n">매각 전 화면에 표시한 예상가 ${A.n.toLocaleString()}건 기준${T.from ? ` (${accD(T.from)}~${accD(T.to)} 낙찰)` : ""}</span>` : "매각 전에 보여 드린 예상가와 실제 낙찰가를 매일 비교해요."}</p>
           <a class="cta" href="#track">예측 성적표 보기 →</a></div></div>`;
 }
 function hitsSlide(i, n) {
+  if (ACC === null) AFTER.push(loadAcc);
   // 메인 배너: 지난주 예상가 그대로 낙찰 5건 (예상가·낙찰가 차이 10만 원 이하)
   const A = ACC && ACC.hits && ACC.hits.length ? ACC : null;
   return `<div class="slide s2 s5" role="group" aria-label="${i} / ${n}"><div>
