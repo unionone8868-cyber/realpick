@@ -42,6 +42,19 @@ const SPEC_MID = {
   resale: "재매각 사건이에요 (보증금 할증 여부 확인)",
 };
 const SPEC_CAU = { extra: "제시외 건물(등기 안 된 건물)이 있어요" };
+/* 법원경매 권리: 명세서·현황조사서 요약(specRights, 선순위 임차인·인수 보증금 포함)과 법원 상세 문구 검색(courtRights)을 합친다.
+   더 위험한 단계를 쓰고 이유는 둘 다 보여 준다 (2026-12-28: 상세가 도착하면 문구 검색 결과가 앞 판단을 덮어써 경고가 사라지던 문제) */
+const RLV = { high: 4, mid: 3, caution: 2, low: 1, none: 1, unknown: 0, loading: 0 };
+function mergeRights(s, c) {
+  if (!c) return s;
+  if (!s || s.level === "unknown") return c;
+  const top = (RLV[c.level] || 0) > (RLV[s.level] || 0) ? c : s,
+    other = top === s ? c : s;
+  const why = [...(top.why || [])];
+  for (const w of other.why || [])
+    if (!why.includes(w) && !(top.level !== "none" && /특이사항 없음|인수되는 권리·특이사항이 없어요/.test(w))) why.push(w);
+  return { ...s, level: top.level === "none" ? s.level : top.level, why, tags: c.tags || [], court: c.court };
+}
 function specRights(it) {
   const r = it.rt;
   if (!r || !r[3]) return { level: "unknown", why: [], spec: false };
@@ -245,7 +258,10 @@ function aucAnalyze(it) {
   // 권리 위험
   const L = x?.detail?.lists || {},
     S = x?.detail?.scalars || {};
-  const rights = it._rights || (it.src === "court" ? specRights(it) : { level: x ? (x.detail ? "low" : "unknown") : "loading", why: [] });
+  const rights =
+    it.src === "court" && !it._rck
+      ? mergeRights(specRights(it), it._rights)
+      : it._rights || (it.src === "court" ? specRights(it) : { level: x ? (x.detail ? "low" : "unknown") : "loading", why: [] });
   if (!it._rights && x?.detail) {
     const blob = JSON.stringify([L.rgstPrmrInfList, L.leasInfList, L.ocpyRelList, S.cltrEtcCont, S.icdlCdtnCont]);
     const hard = ["가처분", "가등기", "유치권", "법정지상권", "예고등기", "선순위", "대항력", "인수"].filter((k) => blob.includes(k));

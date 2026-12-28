@@ -361,3 +361,30 @@ test("시세보다 70% 넘게 싸게 나온 물건: 등급 최고 C, '싼 물건
   assert.ok(a.cons.some((t) => /70|숫자에 안 잡힌 이유/.test(t) || /비교를 그대로 믿기 어려워요/.test(t)));
   assert.ok(!g("tooCheap")({ ...it, compare: { ...it.compare, minVsEst: -50 } }));
 });
+
+test("법원 상세 문구 검색 결과가 명세서 요약의 경고(인수 보증금·선순위 임차인)를 지우지 않음", () => {
+  const merge = g("mergeRights"),
+    sr = g("specRights");
+  const s = sr({ rt: ["", 3000, "20240101", "20261210"] });
+  assert.equal(s.level, "high");
+  const c = { level: "none", court: 1, tags: [], why: ["명세서상 특이사항 없음 · 임차인 대항력만 원문으로 확인하세요"] };
+  const m = merge(s, c);
+  assert.equal(m.level, "high", "더 위험한 쪽");
+  assert.ok(!m.why.some((w) => /특이사항 없음/.test(w)), "모순되는 문구는 빼기");
+  const c2 = { level: "high", tags: ["유치권 신고"], why: ["유치권 신고"] };
+  const m2 = merge(sr({ rt: ["", null, "20240101", "20261210"] }), c2);
+  assert.equal(m2.level, "high");
+  assert.ok(m2.why.includes("유치권 신고"));
+  // 상세 화면 전체 계산에서도 유지
+  const a = g("aucAnalyze")({
+    id: "CTEST-2",
+    src: "court",
+    cat: "apt",
+    sido: "서울",
+    apsl: 3e8,
+    minp: 2e8,
+    rt: ["", 3000, "20240101", "20261210"],
+    _rights: c,
+  });
+  assert.equal(a.rights.level, "high");
+});
