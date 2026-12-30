@@ -1,7 +1,7 @@
 {
  "온비드 공매·실거래 비교": {
-  "n": 1,
-  "at": "2026-12-29T13:11:42+09:00",
-  "err": "온비드 응답이 일부만 와서(820건, 지난번 5077건) 이번엔 공매 목록을 바꾸지 않아요: 0007 p3: HTTP 504 {\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"SERVICETIMEOUT_ERROR\",\n      \"returnAuthMsg\": \"서비스 연결실패 에러"
+  "n": 2,
+  "at": "2026-12-30T11:26:10+09:00",
+  "err": "온비드 응답이 일부만 와서(74건, 지난번 5077건) 이번엔 공매 목록을 바꾸지 않아요: 0007 p1: HTTP 504 {\n  \"OpenAPI_ServiceResponse\": {\n    \"cmmMsgHeader\": {\n      \"errMsg\": \"SERVICETIMEOUT_ERROR\",\n      \"returnAuthMsg\": \"서비스 연결실패 에러\""
  }
 }
