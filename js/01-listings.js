@@ -1027,6 +1027,80 @@ async function submitListing(f) {
 }
 
 /* ---------- 관리자 ---------- */
+/* 관리자: 수집 상태 — GitHub 자동 작업(Actions)의 최근 실행, 자료 파일이 마지막으로 바뀐 때, 열려 있는 자동 알림(이슈)을 모아 본다.
+   공개 저장소라 로그인 없이 GitHub API로 읽는다(한 번 열 때 약 10번 호출, 시간당 60번 한도). 저장소를 비공개로 돌리면 서버 함수로 옮겨야 함. */
+const OPS_REPO = "unionone8868-cyber/realpick";
+const OPS_JOBS = [
+  ["court-update.yml", "법원경매 물건 수집", "매일 05:07 · 실패하면 14:07에 한 번 더"],
+  ["court-results.yml", "낙찰 결과 수집", "매일 20:17"],
+  ["update-data.yml", "공고·공매·금리 갱신", "매일 06:47"],
+  ["court-blur.yml", "사진 가림 처리", "하루 6번"],
+  ["health.yml", "상태 점검", "매일 11:23 · 21:53"],
+];
+const OPS_FILES = [
+  ["court-auctions.json", "법원경매 물건", 30],
+  ["court-results.json", "낙찰 결과", 30],
+  ["auctions.json", "공매 물건", 30],
+];
+async function loadAdminOps(box) {
+  const gh = (u) =>
+    fetch("https://api.github.com/repos/" + OPS_REPO + u, { headers: { Accept: "application/vnd.github+json" } }).then((r) =>
+      r.ok ? r.json() : Promise.reject(new Error("GitHub " + r.status)),
+    );
+  const ago = (t) => {
+    const h = (Date.now() - Date.parse(t)) / 36e5;
+    return h < 1 ? Math.max(1, Math.round(h * 60)) + "분 전" : h < 48 ? Math.round(h) + "시간 전" : Math.round(h / 24) + "일 전";
+  };
+  const when = (t) => (t ? `${fmtTime(t)} <span class="note">(${ago(t)})</span>` : '<span class="note">기록 없음</span>');
+  const tag = (ok, txt) => `<span class="dday ${ok ? "open" : "soon"}">${txt}</span>`;
+  try {
+    const [jobs, files, issues] = await Promise.all([
+      Promise.all(OPS_JOBS.map(([f]) => gh(`/actions/workflows/${f}/runs?per_page=10`).catch(() => null))),
+      Promise.all(OPS_FILES.map(([f]) => gh(`/commits?path=${f}&per_page=1`).catch(() => null))),
+      gh("/issues?labels=" + encodeURIComponent("자동알림") + "&state=open&per_page=20").catch(() => []),
+    ]);
+    const fileRows = OPS_FILES.map(([f, name, lim], i) => {
+      const t = files[i]?.[0]?.commit?.committer?.date;
+      const ok = t && (Date.now() - Date.parse(t)) / 36e5 <= lim;
+      return `<tr><td><b>${name}</b><div class="note">${f}</div></td><td>${when(t)}</td><td>${t ? tag(ok, ok ? "정상" : "늦음") : tag(false, "확인 불가")}</td></tr>`;
+    }).join("");
+    const jobRows = OPS_JOBS.map(([f, name, sch], i) => {
+      const runs = jobs[i]?.workflow_runs || [];
+      const cur = runs.find((r) => r.status !== "completed");
+      const last = runs.find((r) => r.status === "completed");
+      const okRun = runs.find((r) => r.conclusion === "success");
+      const st = cur
+        ? tag(true, "도는 중")
+        : !last
+          ? tag(false, "확인 불가")
+          : last.conclusion === "success"
+            ? tag(true, "성공")
+            : tag(false, last.conclusion === "failure" ? "실패" : esc(last.conclusion || "?"));
+      return `<tr><td><b>${name}</b><div class="note">${sch}</div></td><td>${st} ${cur || last ? `<a class="note" href="${esc((cur || last).html_url)}" target="_blank" rel="noopener">${cur ? fmtTime(cur.run_started_at || cur.created_at) + " 시작" : fmtTime(last.updated_at)}</a>` : ""}</td><td>${okRun ? when(okRun.updated_at) : '<span class="note">최근 10번 중 없음</span>'}</td></tr>`;
+    }).join("");
+    const iss = (issues || [])
+      .map((x) => {
+        const body = String(x.body || "");
+        const bad = (body.match(/^✗.*$/gm) || [])
+          .slice(0, 4)
+          .map((l) => `<div>${esc(l)}</div>`)
+          .join("");
+        return `<div class="panel" style="margin:8px 0;padding:12px 14px;border-color:#F0C9B8"><b>${esc(x.title.replace(/^⚠\s*/, ""))}</b> <span class="note">${fmtTime(x.created_at)}부터 · 댓글 ${x.comments}</span>
+        ${bad ? `<div class="note" style="margin-top:6px">처음 알림 내용:${bad}</div>` : ""}<a class="note" href="${esc(x.html_url)}" target="_blank" rel="noopener">자세히 보기</a></div>`;
+      })
+      .join("");
+    box.innerHTML = `<h2 style="margin-top:0">자료가 마지막으로 바뀐 때</h2>
+      <div class="tablewrap"><table class="mtable"><thead><tr><th>자료</th><th>마지막 갱신</th><th>상태</th></tr></thead><tbody>${fileRows}</tbody></table></div>
+      <h2>열려 있는 알림 ${issues?.length ? `<span class="dday soon">${issues.length}</span>` : ""}</h2>
+      ${iss || '<p class="note">열려 있는 알림이 없어요. 문제가 생기면 여기와 GitHub 이슈에 함께 올라와요.</p>'}
+      <h2>자동 작업</h2>
+      <div class="tablewrap"><table class="mtable"><thead><tr><th>작업</th><th>최근 실행</th><th>마지막 성공</th></tr></thead><tbody>${jobRows}</tbody></table></div>
+      <p class="note">법원 사이트가 차단 신호를 보내면 수집은 스스로 멈추고, 받은 자료가 지난번의 85%보다 적으면 저장하지 않아요. 그동안 사이트는 마지막 자료를 그대로 보여 줘요.
+      · 14:07 재시도 자리는 할 일이 없으면 건너뛰어도 '성공'으로 남아요. 수집이 제대로 됐는지는 위 '자료가 마지막으로 바뀐 때'로 보세요.</p>`;
+  } catch (e) {
+    box.innerHTML = `<p class="note">GitHub에서 상태를 못 읽었어요 (${esc(e.message)}). 잠시 뒤 다시 열어 주세요.</p>`;
+  }
+}
 let ADMIN_TAB = "agents";
 function viewAdmin() {
   if (!sb) return notConnected();
@@ -1041,6 +1115,7 @@ function viewAdmin() {
     ["hidden", "비공개 매물"],
     ["community", "커뮤니티 신고"],
     ["tickets", "1:1 문의"],
+    ["ops", "수집 상태"],
   ]
     .map(([k, t]) => `<a href="#admin" data-atab="${k}" ${ADMIN_TAB === k ? 'aria-current="page"' : ""}>${t}</a>`)
     .join("")}</nav>
@@ -1059,6 +1134,10 @@ async function loadAdmin() {
   }
   if (ADMIN_TAB === "tickets") {
     await loadAdminTickets(box);
+    return;
+  }
+  if (ADMIN_TAB === "ops") {
+    await loadAdminOps(box);
     return;
   }
   if (ADMIN_TAB === "agents") {

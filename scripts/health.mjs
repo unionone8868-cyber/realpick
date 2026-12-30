@@ -15,7 +15,7 @@ const bad = [], good = [];
 const check = (ok, okMsg, badMsg) => (ok ? good : bad).push(ok ? okMsg : badMsg);
 
 // 1) 자동 작업: 마지막 성공 시각
-const JOBS = [["court-update.yml", "법원경매 물건 수집 (새벽)", 30], ["update-data.yml", "매일 데이터 갱신 (아침)", 30], ["court-results.yml", "낙찰 결과 수집 (저녁)", 30], ["court-blur.yml", "사진 처리 (하루 6번)", 12]];
+const JOBS = [["update-data.yml", "매일 데이터 갱신 (아침)", 30], ["court-results.yml", "낙찰 결과 수집 (저녁)", 30], ["court-blur.yml", "사진 처리 (하루 6번)", 12]];
 for (const [f, name, lim] of JOBS) {
   try {
     const r = await fetch(`https://api.github.com/repos/${REPO}/actions/workflows/${f}/runs?status=success&per_page=1`, { headers: { Authorization: `Bearer ${GH}`, Accept: "application/vnd.github+json" } });
@@ -23,6 +23,11 @@ for (const [f, name, lim] of JOBS) {
     check(t && hrs(t) <= lim, `${name}: 마지막 성공 ${kst(t)} (${h1(hrs(t))}시간 전)`, `${name}: ${t ? `마지막 성공이 ${h1(hrs(t))}시간 전 (${kst(t)})` : "성공 기록 없음"} — ${lim}시간 안에 성공해야 함`);
   } catch (e) { bad.push(`${name}: 점검 실패 (${e.message})`); }
 }
+// 1-1) 법원경매 물건: 작업 성공 기록이 아니라 자료 파일 시각으로 본다 (14:07 재시도 자리는 할 일이 없으면 건너뛰고 '성공'으로 끝나서)
+try {
+  const t = JSON.parse(await readFile(new URL("../court-auctions.json", import.meta.url), "utf8")).updatedAt;
+  check(t && hrs(t) <= 30, `법원경매 물건 수집: 자료 ${kst(t)} (${h1(hrs(t))}시간 전)`, `법원경매 물건 수집: 자료가 ${t ? h1(hrs(t)) + "시간 전 (" + kst(t) + ")" : "확인 불가"} — 30시간 안이어야 함`);
+} catch (e) { bad.push(`법원경매 물건 수집: 자료 파일을 못 읽음 (${e.message})`); }
 // 2) 서버 검색 자료(court_items)가 최신인지 + 검색 응답
 try {
   const rpc = (fn, body) => fetch(`${SB}/rest/v1/rpc/${fn}`, { method: "POST", headers: { "Content-Type": "application/json", apikey: KEY, Authorization: `Bearer ${KEY}` }, body: JSON.stringify(body) });

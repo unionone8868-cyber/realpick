@@ -155,7 +155,10 @@ function anaItem() {
     cat: f.cat,
     // 지역·구분: 비슷한 물건 낙찰가율을 지역(시·도, 시·군·구)과 법원경매 기준으로 찾게 (없으면 전국 공매 통계로 계산되던 문제)
     sido: String(f.sgg || "").split(" ")[0] || "",
-    sgg: String(f.sgg || "").split(" ").slice(1).join(" "),
+    sgg: String(f.sgg || "")
+      .split(" ")
+      .slice(1)
+      .join(" "),
     _court: true, // 법원경매 기준 통계·유찰 20% (src는 그대로 둬서 법원 상세 자료를 찾지 않게)
     area: anaNum(f.area),
     bldArea: anaNum(f.area),

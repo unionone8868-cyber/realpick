@@ -413,5 +413,9 @@ test("권리 문구: 낱말 바로 뒤 부정만 '없음' (2026-12-28)", async (
   const py = `import re,json,sys\nsrc=open('scripts/court_blur.py',encoding='utf-8').read()\nns={'re':re}\nexec(src[src.index('NEG_AFTER = '):src.index('def won(t):')],ns)\nC=json.loads(sys.argv[1])\nprint(json.dumps([ns['pos_hit'](rx,t) for t,rx in C]))`;
   const pc = CASES.map(([t, re]) => [t, re.source]);
   const out = JSON.parse(execFileSync("python3", ["-c", py, JSON.stringify(pc)], { encoding: "utf8" }));
-  assert.deepEqual(out, CASES.map((c) => c[2]), "court_blur.py 판단이 화면과 다름");
+  assert.deepEqual(
+    out,
+    CASES.map((c) => c[2]),
+    "court_blur.py 판단이 화면과 다름",
+  );
 });

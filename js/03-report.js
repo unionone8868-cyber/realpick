@@ -246,7 +246,8 @@ document.addEventListener("click", (e) => {
 });
 /* 글에 낱말이 '있다'는 뜻으로 나왔는지: 낱말 바로 뒤에 부정이 붙은 경우만 뺀다 ('유치권 신고 없음', '유치권: 해당사항 없음', '위반건축물 아님').
    사이에 다른 말이 끼면('대항력 있는 임차인 배당요구 없음', '유치권 신고 있으나 점유 없음') 위험으로 둔다. '알 수 없음'은 위험 문구라 부정 아님 */
-const NEG_AFTER = /^\s*[:：(]?\s*((신고된|신고|주장|관련|사항|권리|등기|등재|사실|기지권)\s*){0,2}(은|는|이|가|도)?\s*(없(음|다|습니다|고|어요|는\s*것)|미신고|해당\s*(사항\s*)?없|아님|아닙|아니|존재하지\s*않|않음)/;
+const NEG_AFTER =
+  /^\s*[:：(]?\s*((신고된|신고|주장|관련|사항|권리|등기|등재|사실|기지권)\s*){0,2}(은|는|이|가|도)?\s*(없(음|다|습니다|고|어요|는\s*것)|미신고|해당\s*(사항\s*)?없|아님|아닙|아니|존재하지\s*않|않음)/;
 function posHit(txt, re) {
   const g = new RegExp(re.source, re.flags.includes("g") ? re.flags : re.flags + "g");
   for (const m of String(txt || "").matchAll(g)) if (!NEG_AFTER.test(txt.slice(m.index + m[0].length))) return true;
@@ -272,7 +273,9 @@ function aucAnalyze(it) {
       : it._rights || (it.src === "court" ? specRights(it) : { level: x ? (x.detail ? "low" : "unknown") : "loading", why: [] });
   if (!it._rights && x?.detail) {
     const blob = JSON.stringify([L.rgstPrmrInfList, L.leasInfList, L.ocpyRelList, S.cltrEtcCont, S.icdlCdtnCont]);
-    const hard = ["가처분", "가등기", "유치권", "법정지상권", "예고등기", "선순위", "대항력", "인수"].filter((k) => posHit(blob, new RegExp(k)));
+    const hard = ["가처분", "가등기", "유치권", "법정지상권", "예고등기", "선순위", "대항력", "인수"].filter((k) =>
+      posHit(blob, new RegExp(k)),
+    );
     if (/지분/.test(it.title + (S.cltrEtcCont || ""))) hard.push("지분 매각");
     if (hard.length) {
       rights.level = "high";
