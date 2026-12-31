@@ -1,0 +1,34 @@
+name: 새 예상 낙찰가 계산식 비교 (화면에 쓰지 않음)
+on:
+  workflow_dispatch: {}
+  workflow_run:                      # 아침 자료 갱신이 끝난 뒤 (어제 낙찰 결과와 오늘 목록이 모두 들어온 때)
+    workflows: ["공고·금리 자동 갱신"]
+    types: [completed]
+permissions:
+  contents: write
+  issues: write
+concurrency: { group: shadow-pred, cancel-in-progress: false }
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with: { ref: main }
+      - uses: actions/setup-python@v5
+        with: { python-version: '3.12' }
+      - run: pip install -q lightgbm pandas scikit-learn
+      - run: python scripts/shadow_pred.py
+      - name: 저장
+        run: |
+          git config user.name "github-actions"; git config user.email "actions@github.com"
+          git add history
+          git diff --cached --quiet && echo "변경 없음" || (git commit -qm "새 예상 낙찰가 계산식 비교 기록" && ok=; for i in 1 2 3; do git pull --rebase -X theirs -q origin main && git push -q origin HEAD:main && { ok=1; break; }; sleep 8; done; [ -n "$ok" ] || { echo "저장소 올리기 3번 실패"; exit 1; })
+      - name: 실패 알림 (GitHub 이슈 → 메일)
+        if: failure()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/alert.sh fail "새 예상 낙찰가 비교 기록 실패"
+      - name: 다시 정상이면 알림 닫기
+        if: success()
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: bash scripts/alert.sh ok "새 예상 낙찰가 비교 기록 실패"

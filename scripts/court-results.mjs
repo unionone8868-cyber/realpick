@@ -76,3 +76,15 @@ const cut = new Date(Date.now() + 9 * 3600e3 - KEEP_DAYS * 864e5).toISOString().
 const rows = [...map.values()].filter(r => r[1] >= cut).sort((a, b) => b[1].localeCompare(a[1]));
 fs.writeFileSync('court-results.json', JSON.stringify({ source: '대법원 법원경매정보 매각결과', updatedAt: new Date().toISOString(), note: '최근 ' + KEEP_DAYS + '일 매각기일 결과. 사람 이름·비고는 저장하지 않음.', fields: ['id', 'date', 'won', 'amt', 'minp', 'apsl', 'sido', 'sgg', 'cat', 'fails', 'area', 'bk', 'views', 'watch'], rows }));
 console.log('court-results.json', rows.length, '행');
+// 계산식 학습용 보관: 달마다 history/results-YYYY-MM.json에 쌓고 지우지 않는다 (2026-12-31~). 화면은 읽지 않는다
+fs.mkdirSync('history', { recursive: true });
+const FL = ['id', 'date', 'won', 'amt', 'minp', 'apsl', 'sido', 'sgg', 'cat', 'fails', 'area', 'bk', 'views', 'watch'], byM = {};
+for (const r of map.values()) (byM[r[1].slice(0, 7)] ||= []).push(r);
+for (const [m, list] of Object.entries(byM)) {
+  const f = `history/results-${m}.json`, all = new Map();
+  if (fs.existsSync(f)) for (const r of JSON.parse(fs.readFileSync(f, 'utf8')).rows) all.set(r[0] + '|' + r[1], r);   // 못 읽으면 여기서 멈춘다 (빈 파일로 덮어쓰지 않게)
+  for (const r of list) all.set(r[0] + '|' + r[1], r);
+  const out = [...all.values()].sort((a, b) => a[1].localeCompare(b[1]) || (a[0] < b[0] ? -1 : 1));
+  fs.writeFileSync(f, `{"note":"법원경매 매각결과 보관 (사람 이름·비고 없음)","fields":${JSON.stringify(FL)},"rows":[\n${out.map((r) => JSON.stringify(r)).join(',\n')}\n]}\n`);
+  console.log(f, out.length, '행');
+}
