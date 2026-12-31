@@ -532,8 +532,59 @@ document.addEventListener("click", (e) => {
   else MYF[b.dataset.mf] = b.dataset.mf === "goal" ? b.dataset.v : +b.dataset.v;
   myfSave();
   const it = AUC.items.find((x) => String(x.id) === (b.dataset.mfbid || b.closest("[data-mfsec]")?.dataset.mfsec));
-  if (it && route() === "auc-" + it.id) softRender();
+  if (!it) return;
+  const sec = document.querySelector(`[data-mfsec="${CSS.escape(String(it.id))}"]`);
+  if (sec) mfRefresh(sec, it);
+  else if (route() === "auc-" + it.id) softRender();
 });
+/* 버튼을 눌러도 페이지 전체를 다시 그리지 않고(깜빡임 방지) ③ 칸만 고친다: 고른 버튼 표시 · 입찰가 칸 · 결과표 숫자를 부드럽게 바꿈 */
+function mfRefresh(sec, it) {
+  const a = aucAnalyze(it),
+    { bidW } = myFundCalc(it, a),
+    man = Math.round(bidW / 1e4);
+  sec.querySelectorAll("[data-mf]").forEach((c) => c.classList.toggle("on", String(MYF[c.dataset.mf]) === c.dataset.v));
+  sec.querySelectorAll("[data-mfbid]").forEach((c) => c.classList.toggle("on", +c.dataset.v === man));
+  const inp = sec.querySelector("[data-mfbidin]");
+  if (inp && document.activeElement !== inp) inp.value = man;
+  mfAnimate(sec.querySelector(".mf-out"), myFundOut(it, a));
+}
+// "1억 4,520만원" 같은 금액 글자 → 만원 단위 숫자와 앞뒤 글자
+function mfMoney(s) {
+  const m = /(−)?(?:(\d+)억\s?)?(?:([\d,]+)만)?원/.exec(s || "");
+  if (!m || (!m[2] && !m[3])) return null;
+  const v = (+m[2] || 0) * 1e4 + (+String(m[3] || "0").replace(/,/g, "") || 0);
+  return { v: m[1] ? -v : v, pre: s.slice(0, m.index), post: s.slice(m.index + m[0].length) };
+}
+function mfAnimate(box, html) {
+  if (!box) return;
+  const old = {};
+  box.querySelectorAll("tr").forEach((tr) => {
+    const k = tr.querySelector("th")?.textContent,
+      td = tr.querySelector("td.num");
+    if (k && td) old[k] = td.textContent;
+  });
+  box.innerHTML = html;
+  if (window.matchMedia?.("(prefers-reduced-motion: reduce)").matches) return;
+  box.querySelectorAll("tr").forEach((tr) => {
+    const k = tr.querySelector("th")?.textContent,
+      td = tr.querySelector("td.num"),
+      el = td && (td.querySelector("b") || td);
+    if (!el || !(k in old)) return;
+    const from = mfMoney(old[k]),
+      to = mfMoney(el.textContent);
+    if (!from || !to || from.v === to.v || from.pre !== to.pre) return;
+    el.textContent = from.pre + M(from.v * 1e4) + from.post; // 첫 화면부터 이전 숫자에서 출발 (새 숫자가 한 번 번쩍이지 않게)
+    const t0 = performance.now(),
+      dur = 380;
+    const step = (now) => {
+      const p = Math.min(1, (now - t0) / dur),
+        e = 1 - Math.pow(1 - p, 3);
+      el.textContent = to.pre + M((from.v + (to.v - from.v) * e) * 1e4) + to.post;
+      if (p < 1) requestAnimationFrame(step);
+    };
+    requestAnimationFrame(step);
+  });
+}
 document.addEventListener("input", (e) => {
   const el = e.target;
   if (!el.matches("[data-mfcash],[data-mfbidin]")) return;
@@ -544,7 +595,7 @@ document.addEventListener("input", (e) => {
   const sec = el.closest("[data-mfsec]"),
     it = sec && AUC.items.find((x) => String(x.id) === sec.dataset.mfsec);
   if (it) {
-    sec.querySelector(".mf-out").innerHTML = myFundOut(it, aucAnalyze(it));
+    mfAnimate(sec.querySelector(".mf-out"), myFundOut(it, aucAnalyze(it)));
     if (el.dataset.mfbidin) sec.querySelectorAll("[data-mfbid]").forEach((c) => c.classList.toggle("on", +c.dataset.v === +v));
   }
 });
