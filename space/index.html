@@ -255,9 +255,9 @@ const CFG=window.SPACE_CONFIG;document.title=CFG.name;document.getElementById('a
 const $=s=>document.querySelector(s),$$=s=>[...document.querySelectorAll(s)];
 const S={chair:'auto',W:12,D:8,H:3,door:'bottom',off:6,concept:'bbq',cols:[{x:9.2,z:3.4,w:.6,d:.6}],plan:null,planURL:null,photos:[],lease:[],drafts:[],uWalls:[],uRooms:[],design:null,dWalls:[],showPlan:true,high:false,ops:{top:[],bottom:[],left:[],right:[]},opsAuto:true,entry:{t:'door',w:1.2,auto:1},cut:[],rev:null};
 var WALK={on:false,keys:{}},REV={on:false};
-const CONCEPTS={bbq:['고깃집','테이블마다 배기 덕트, 안쪽 주방과 구획 벽, 입구 옆 계산대'],pizza:['피자집','안쪽에 화덕과 주방 라인, 픽업 카운터, 4인·2인 테이블'],cafe:['카페','바 카운터와 에스프레소 머신, 2인 테이블 위주'],office:['사무실','회의실, 4인 데스크 묶음, 수납장, 안내 데스크와 라운지'],salon:['미용실','벽면 미용 스테이션(거울·의자), 샴푸대, 입구 쪽 안내 데스크와 대기 소파'],conv:['편의점','양면 진열 곤돌라, 벽면 진열대, 음료 냉장고, 계산대와 아이스크림 냉동고'],study:['스터디카페','1인 칸막이 좌석, 키오스크, 사물함, 정수기·복합기'],holdem:['홀덤펍','9인 홀덤 테이블과 딜러석, 뒷벽 바 카운터, 칩 교환 데스크, TV'],apt:['아파트','거실·주방 오픈형, 안방과 침실, 현관 옆 욕실, 방마다 가구 배치'],house:['단독주택','넓은 거실, 안방 전용 샤워실, 다용도실, 큰 주방·식당']};
+const CONCEPTS={bbq:['고깃집','테이블마다 배기 덕트, 안쪽 주방과 구획 벽, 입구 옆 계산대'],pizza:['피자집','안쪽에 화덕과 주방 라인, 픽업 카운터, 4인·2인 테이블'],cafe:['카페','바 카운터와 에스프레소 머신, 2인 테이블 위주'],office:['사무실','회의실, 4인 데스크 묶음, 수납장, 안내 데스크와 라운지'],salon:['미용실','벽면 미용 스테이션(거울·의자), 샴푸대, 입구 쪽 안내 데스크와 대기 소파'],conv:['편의점','양면 진열 곤돌라, 벽면 진열대, 음료 냉장고, 계산대와 아이스크림 냉동고'],study:['스터디카페','1인 칸막이 좌석, 키오스크, 사물함, 정수기·복합기'],holdem:['홀덤펍','9인 홀덤 테이블과 딜러석, 뒷벽 바 카운터, 칩 교환 데스크, TV'],nail:['네일샵','창가 쪽 네일 테이블, 벽면 컬러 진열대, 안쪽 페디큐어 의자, 입구 옆 계산대·대기석'],academy:['학원','칸막이로 나눈 강의실 2~3개와 앞쪽 화이트보드, 입구 쪽 상담·안내 데스크와 대기석'],pub:['치킨·호프','안쪽 주방 라인과 튀김기, 바 카운터, 4인 테이블과 양쪽 벽걸이 TV'],pilates:['필라테스','리포머 기구를 줄 맞춰 배치하고 한쪽 벽은 전신 거울, 입구 쪽 상담 데스크·사물함'],apt:['아파트','거실·주방 오픈형, 안방과 침실, 현관 옆 욕실, 방마다 가구 배치'],house:['단독주택','넓은 거실, 안방 전용 샤워실, 다용도실, 큰 주방·식당']};
 const RES=new Set(['apt','house']);
-const UNIT={office:'데스크 묶음',holdem:'게임 테이블',salon:'시술석',conv:'진열대',study:'좌석'};
+const UNIT={office:'데스크 묶음',holdem:'게임 테이블',salon:'시술석',conv:'진열대',study:'좌석',nail:'시술석',academy:'좌석',pilates:'기구'};
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v)),snap=v=>Math.round(v*10)/10,num=v=>typeof v==='number'&&isFinite(v)&&v>0;
 
 /* ---------- 3D ---------- */
@@ -338,7 +338,7 @@ function floorMat(kind,w,d){const fk=FB[kind]||kind,t=texOf(fk).clone();t.needsU
   m.map=mkTex(a,1,rx,ry);if(n){m.normalMap=mkTex(n,0,rx,ry);m.normalScale=new THREE.Vector2(.7,.7)}if(r){m.roughnessMap=mkTex(r,0,rx,ry);m.roughness=kind==='ptile'?.9:woody?.85:.9}
   if(kind==='carpet'||kind==='ctile'){m.roughness=1;m.envMapIntensity=.1}else m.envMapIntensity=kind==='ptile'?.9:kind==='btile'||kind==='tile'||kind==='conc'?.6:.45;m.needsUpdate=true}).catch(()=>{});
  return m}
-const floorKind=()=>S.floor&&S.floor!=='auto'?S.floor:({apt:'oak',house:'oak',cafe:'oak',holdem:'dwood',office:'ctile',salon:'ptile',conv:'ptile',study:'oak',bbq:'conc',pizza:'ptile'})[S.concept]||'ptile';
+const floorKind=()=>S.floor&&S.floor!=='auto'?S.floor:({apt:'oak',house:'oak',cafe:'oak',holdem:'dwood',office:'ctile',salon:'ptile',conv:'ptile',study:'oak',bbq:'conc',pizza:'ptile',nail:'ptile',academy:'ctile',pub:'dwood',pilates:'oak'})[S.concept]||'ptile';
 const STEEL={metalness:.55,roughness:.35},GLASS={transparent:true,opacity:.25,roughness:.1};
 const LOWH=1.45;/* 낮춘 벽 높이: 창문(0.9m부터)이 보이도록 */
 /* 상자 면마다 실제 크기만큼 재질이 반복되게(1m=재질 1장): 늘어난 나뭇결·천 무늬 방지 */
@@ -570,7 +570,7 @@ function studyDeskMk(g){const W=.9,PN='#c7c9cc',zD=-.34;box(g,W-.04,.03,.6,'#d8c
  chair(g,0,.2,Math.PI,'#3b3f46')}
 /* ---------- 실사 가구 (Poly Haven, CC0) : space/pm/<이름>/ — 쓰는 것만 그때 받는다 ---------- */
 const PM={proto:{},busy:{},fail:{}};
-const PM_CHAIR={cafe:'basic',pizza:'dining_chair_02',bbq:'dining_chair_02',holdem:'dining_chair_02',office:'office',study:'basic',apt:'basic',house:'basic'};
+const PM_CHAIR={cafe:'basic',pizza:'dining_chair_02',bbq:'dining_chair_02',holdem:'dining_chair_02',office:'office',study:'basic',apt:'basic',house:'basic',nail:'basic',academy:'SchoolChair_01',pub:'dining_chair_02',pilates:'basic'};
 const CHAIRS=[['auto','업종 추천'],['office','사무용 의자'],['dining_chair_02','나무 의자'],['SchoolChair_01','철제 의자'],['plastic_monobloc_chair_01','플라스틱 의자'],['modern_arm_chair_01','암체어'],['basic','기본']];
 let PM_T=null;function pmRebuild(){clearTimeout(PM_T);PM_T=setTimeout(()=>{if(furnG.children.length)restore(serial())},60)}
 function pmGet(k){if(PM.proto[k])return PM.proto[k];if(PM.fail[k]||PM.busy[k]||!THREE.GLTFLoader||location.protocol==='file:')return null;PM.busy[k]=1;
@@ -687,6 +687,11 @@ const CAT={
  waterdisp:{n:'정수기',w:.35,d:.4,s:0,mk(g){box(g,.32,1.2,.38,'#f2f2f2',0,0,0);box(g,.2,.1,.05,'#2980b9',0,.85,.2)}},
  printer:{n:'복합기',w:.6,d:.6,s:0,mk(g){box(g,.58,1,.55,'#e3e3e3',0,0,0);box(g,.5,.12,.4,'#cfcfcf',0,1,0)}},
  locker:{n:'사물함',w:.9,d:.45,s:0,mk(g){cabMk(g,.9,1.8,.45,'#8f9cbd',.3,{rows:3,door:'#a3afcc',handle:'#4d5874',plinth:.05})}},
+ nailtable:{n:'네일 테이블',w:1.1,d:1.6,s:1,mk(g){box(g,1,.04,.45,'#f4f1ec',0,.72,-.1,{roughness:.35});box(g,.96,.66,.04,'#e9e4dc',0,.04,-.3,{plain:1});for(const x of[-.46,.46])box(g,.04,.72,.42,'#d9d3c8',x,0,-.1,{plain:1});box(g,.26,.1,.2,'#cfd5dc',.2,.76,-.12,{plain:1});cyl(g,.012,.012,.42,'#2b2d31',-.38,.76,-.25,{},8);box(g,.22,.03,.08,'#2b2d31',-.3,1.18,-.18,{emissive:'#fff6df'});box(g,.3,.02,.14,'#fafafa',0,.765,.02,{plain:1});chair(g,0,.5,Math.PI,'#d7c7b8');chair(g,0,-.62,0,'#3b3f46')}},
+ pedicure:{n:'페디큐어 의자',w:.9,d:1.7,s:1,mk(g){box(g,.8,.42,.7,'#e2ddd5',0,0,-.45,{plain:1});const c=new THREE.Group();c.position.set(0,.42,-.45);sofaMk(c,.8,fab('#c9b7a3',.7),fab('#d3c2ae',.6),null);c.scale.set(1,.9,.85);g.add(c);box(g,.52,.18,.5,'#f2f2f2',0,0,.45,{roughness:.3});box(g,.44,.02,.42,'#9fc6d8',0,.17,.45,{roughness:.1});chair(g,0,.85,Math.PI,'#3b3f46')}},
+ reformer:{n:'리포머(필라테스)',w:.75,d:2.5,s:1,mk(g){for(const x of[-.3,.3])box(g,.06,.22,2.4,'#c8ccd2',x,.06,0,STEEL);box(g,.66,.05,2.4,'#e7e1d6',0,.28,0,{plain:1});for(const z of[-1.1,1.1])for(const x of[-.3,.3])box(g,.07,.08,.07,'#2b2d31',x,0,z);box(g,.58,.1,.72,'#3a4a5c',0,.33,.25,{roughness:.8});box(g,.5,.06,.24,'#3a4a5c',0,.43,.7,{roughness:.8});for(const x of[-.18,.18])box(g,.08,.16,.1,'#3a4a5c',x,.43,.48);box(g,.6,.03,.03,'#9aa0a8',0,.68,-1.05,STEEL);for(const x of[-.3,.3])box(g,.03,.4,.03,'#9aa0a8',x,.3,-1.05,STEEL);for(let i=0;i<4;i++)cyl(g,.012,.012,.3,'#d0a030',-.15+i*.1,.36,-.55,{metalness:.6,roughness:.3},6).rotation.x=Math.PI/2}},
+ mirror:{n:'벽 거울',w:2,d:.06,s:0,mk(g){box(g,2,1.9,.04,'#d7e3ea',0,.25,0,{metalness:.9,roughness:.06});box(g,2.04,.03,.06,'#8a8f96',0,.23,0);box(g,2.04,.03,.06,'#8a8f96',0,2.15,0)}},
+ classdesk:{n:'강의실 책상(2인)',w:1.2,d:1.1,s:2,mk(g){box(g,1.2,.04,.5,'#e8e1d4',0,.72,-.2,{roughness:.5});for(const x of[-.56,.56])box(g,.04,.72,.46,'#7c828c',x,0,-.2);box(g,1.12,.26,.02,'#c9ced6',0,.44,-.44,{plain:1});for(const x of[-.3,.3])chair(g,x,.32,Math.PI,'#2f3a55')}},
  whiteboard:{n:'화이트보드',w:1.8,d:.1,s:0,mk(g){box(g,1.8,1.1,.04,'#fafafa',0,.9,0,{roughness:.2});box(g,1.8,.04,.1,'#999',0,.88,.03)}},
  pooltable:{n:'당구대',w:2.9,d:1.6,s:0,mk(g){box(g,2.84,.68,1.42,'#5b3b26',0,0,0);box(g,2.6,.05,1.2,'#1f7a4d',0,.68,0,{roughness:.95});for(const x of[-1.3,1.3])for(const z of[-.6,.6])box(g,.18,.68,.18,'#3a2417',x,0,z)}},
  dart:{n:'다트 기계',w:.7,d:.4,s:0,mk(g){box(g,.7,2.1,.35,'#222',0,0,0);cyl(g,.22,.22,.03,'#c0392b',0,1.5,.18,{},24).rotation.x=Math.PI/2}},
@@ -704,7 +709,7 @@ function cabMk(g,L,H,D,col,dw,o={}){const n=Math.max(1,Math.round(L/dw)),u=L/n,p
   else{box(g,u-.012,H-pl-.02,.018,dc,x,pl+.01,D/2-.01);const hx=i%2?x-u/2+.06:x+u/2-.06;box(g,.018,Math.min(.32,(H-pl)*.3),.02,hc,hx,pl+(H-pl)*(o.hy??.45),D/2+.01)}}}
 function bedMk(g,w){bedReal(g,w)}
 const TABLES=new Set(['salonst','gondola','studydesk','bbq4','table4','table2','poker','desk4','table6','round4','booth','hightable']);
-const FCAT=[['seat','테이블·좌석',['bbq4','table4','table2','table6','round4','booth','hightable','bench']],['kit','주방',['kitchen','range','worktable','ksink','fridge','dishwasher','fryer','icemaker','handsink','oven','grillbooth','espresso']],['store','카운터·진열',['counter','convcounter','gondola','wallshelf','walkin','icebox','cafecounter','bar','showcase','shelf','selfbar','displaytable','glasscase','hanger','kiosk','waterdisp']],['office','사무·학습',['studydesk','desk4','desk1','meeting','cabinet','locker','printer','whiteboard']],['living','거실·현관',['sofa','sofaL','armchair','coffee','tvset','rug','lamp','homefridge','shoes']],['bed','침실',['bed2','bed1','kingbed','wardrobe','dresser','nightstand','bookshelf']],['bath','욕실·세탁',['toilet','sink','bath','shower','urinal','toiletbooth','washer','dryer']],['beauty','미용',['salonst','shampoo']],['fun','여가·홀덤',['poker','pooltable','dart','tv']],['deco','벽·장식',['plant','bigplant','partition','glasspart','aircon']]];
+const FCAT=[['seat','테이블·좌석',['bbq4','table4','table2','table6','round4','booth','hightable','bench']],['kit','주방',['kitchen','range','worktable','ksink','fridge','dishwasher','fryer','icemaker','handsink','oven','grillbooth','espresso']],['store','카운터·진열',['counter','convcounter','gondola','wallshelf','walkin','icebox','cafecounter','bar','showcase','shelf','selfbar','displaytable','glasscase','hanger','kiosk','waterdisp']],['office','사무·학습',['studydesk','classdesk','desk4','desk1','meeting','cabinet','locker','printer','whiteboard']],['living','거실·현관',['sofa','sofaL','armchair','coffee','tvset','rug','lamp','homefridge','shoes']],['bed','침실',['bed2','bed1','kingbed','wardrobe','dresser','nightstand','bookshelf']],['bath','욕실·세탁',['toilet','sink','bath','shower','urinal','toiletbooth','washer','dryer']],['beauty','미용·네일',['salonst','shampoo','nailtable','pedicure']],['fit','운동',['reformer','mirror','locker','bench']],['fun','여가·홀덤',['poker','pooltable','dart','tv']],['deco','벽·장식',['plant','bigplant','partition','glasspart','aircon']]];
 const seatOf=i=>{const c=CAT[i.t];return c.seats?c.seats(i.o):c.s};
 const sizeOf=(t,o,r=0)=>{const c=CAT[t];const w=c.w??o.len,d=c.d;return Math.abs(Math.sin(r))>.5?[d,w]:[w,d]};
 
@@ -833,6 +838,12 @@ function autoPlan(extra){const{Wl,Dl,dx}=frame(),it=[],res=RES.has(S.concept)&&!
  else if(c==='conv'){const wl=snap(clamp(Wl*.6,2.2,Wl-1.4));add('walkin',Wl-.3-wl/2,.42,0,{len:wl});const sl=snap(clamp(Dl-3.6,1.6,Dl-1.2));add('wallshelf',.27,1.0+sl/2,Math.PI/2,{len:sl});add('wallshelf',Wl-.27,1.6+sl/2,-Math.PI/2,{len:Math.max(1.2,sl-.6)});add('convcounter',cashX,Dl-.8);add('icebox',clamp(cashX+side*1.9,.8,Wl-.8),Dl-.8);G([1.3,1.9,Wl-1.3,Dl-2.2],'gondola',1.1,1.15,blk)}
  else if(c==='study'){add('kiosk',clamp(dx+side*1.2,.5,Wl-.5),Dl-.6);add('waterdisp',clamp(dx-side*1.3,.4,Wl-.4),Dl-.35);add('printer',clamp(dx-side*2,.4,Wl-.4),Dl-.4);for(let x=.6;x<Math.min(Wl-.5,3.4);x+=.95)add('locker',x,Dl-.25,Math.PI);for(let x=.5;x<Wl-.4;x+=.9)add('studydesk',x,.68);aisle(1.6);G([.4,2.2,Wl-.4,Dl-1.6],'studydesk',0,.75,blk)}
  else if(c==='holdem'){const bl=snap(clamp(Wl*.55,2.6,Wl-1.2));add('bar',Wl/2,1.2,0,{len:bl});add('counter',cashX,Dl-.6);G([.4,3,Wl-.4,Dl-.25],'poker',1,.9,blk);add('tv',.1,Dl*.55,Math.PI/2,null,1);add('tv',Wl-.1,Dl*.55,-Math.PI/2,null,1);add('plant',.45,Dl-.45)}
+ else if(c==='nail'){const sl=snap(clamp(Wl*.5,1.6,Wl-2.4));add('wallshelf',Wl/2,.27,0,{len:sl});const np=Dl>=6?Math.min(3,Math.floor((Dl-3.6)/1)):0;for(let i=0;i<np;i++)add('pedicure',.9,1.3+i*1.05,Math.PI/2,null,0,.1);add('counter',cashX,Dl-.6);add('sofa',clamp(dx-side*2.6,1.1,Wl-1.1),Dl-.5,Math.PI);add('handsink',Wl-.35,1.1,-Math.PI/2);aisle(Dl-1.6);G([np?2.2:.4,.9,Wl-.4,Dl-1.9],'nailtable',.45,.35,blk);add('plant',Wl-.45,Dl-.45)}
+ else if(c==='academy'){/* 아래쪽 2.6m는 상담·대기, 위쪽을 강의실로 나눔 (방마다 앞쪽 화이트보드, 아래쪽 칸막이에 1m 문) */const lob=Dl>=7?2.6:Math.max(1.8,Dl*.3),dep=Dl-lob,n=Wl>=6?Math.max(1,Math.min(4,Math.round(Wl/4.6))):1,cw=Wl/n;
+  for(let i=0;i<n;i++){const x0=i*cw,x1=x0+cw;if(i)add('partition',x0,dep/2,Math.PI/2,{len:snap(dep)},1);const dl=snap(cw-1.3);if(dl>.6)add('partition',x0+.15+dl/2,dep,0,{len:dl},1);add('whiteboard',(x0+x1)/2,.06,0,null,1);G([x0+.35,1.0,x1-.35,dep-.45],'classdesk',.35,.35,blk)}
+  add('counter',cashX,Dl-.6);add('sofa',clamp(dx-side*2.6,1.1,Wl-1.1),Dl-.5,Math.PI);for(let x=.6;x<Math.min(Wl/2-1.4,3.2);x+=.95)add('locker',x,Dl-.25,Math.PI);add('waterdisp',Wl-.4,Dl-.35);add('plant',Wl-.45,dep+.5)}
+ else if(c==='pub'){const K=clamp(Dl*.28,2.4,3),kl=snap(clamp(Wl*.5,2.4,Wl-2.4));(add('kitchen',.3+kl/2,.42,0,{len:kl})||add('kitchen',Wl-.3-kl/2,.42,0,{len:kl}));add('fryer',.3+kl+.35,.42,0,null,0,.05);add('fryer',.3+kl+.8,.42,0,null,0,.05);const bl=snap(clamp(Wl-kl-2.6,1.6,4));if(bl>=1.6)add('bar',Wl-.35-bl/2,1.25,0,{len:bl});const pl=snap(Math.min(kl+1.2,Wl-1.3));if(pl>1)add('partition',pl/2,K,0,{len:pl},(S.cut||[]).length?0:1);add('counter',cashX,Dl-.6);if(Wl>=10)aisle(K);G([.35,K+.6,Wl-.35,Dl-.25],Wl>=6?'table4':'table2',.75,.85,blk);add('tv',.1,Dl*.6,Math.PI/2,null,1);add('tv',Wl-.1,Dl*.6,-Math.PI/2,null,1)}
+ else if(c==='pilates'){const nm=Math.max(1,Math.floor((Wl-.8)/2.05));for(let i=0;i<nm;i++)add('mirror',.4+1.025+i*2.05,.05,0,null,1);add('counter',cashX,Dl-.6);for(let x=.6;x<Math.min(Wl/2-1.4,3.2);x+=.95)add('locker',x,Dl-.25,Math.PI);add('bench',clamp(dx-side*2.6,1.1,Wl-1.1),Dl-.5,Math.PI);aisle(Dl-2);G([.6,1.0,Wl-.6,Dl-2.2],'reformer',.75,.7,blk);add('plant',Wl-.45,Dl-.45)}
  return it}
 
 function resRooms(house,Wl,Dl,dx,v){let usedCorr=0;
@@ -928,12 +939,12 @@ const serial=()=>furnG.children.map(g=>({t:g.userData.t,o:g.userData.o,x:g.posit
 function restore(L){select(null);clearG(furnG);L.forEach(place);stats()}
 let hist=[];const pushHist=()=>{hist.push(serial());if(hist.length>60)hist.shift();$('#undo').disabled=false};
 /* 앞면 통유리(쇼윈도) 업종 */
-const SHOPFRONT=new Set(['cafe','pizza','salon','conv','study']);
+const SHOPFRONT=new Set(['cafe','pizza','salon','conv','study','nail']);
 /* 업종별 안쪽 포인트 벽 */
 /* 통유리가 아닌 업종의 앞면: 허리벽(마감) + 위 유리 */
-const FRONT={bbq:{base:'dslat',door:'glassdoor'},holdem:{base:'dslat',door:'door'},office:{door:'glassdoor'}};
+const FRONT={bbq:{base:'dslat',door:'glassdoor'},holdem:{base:'dslat',door:'door'},office:{door:'glassdoor'},pub:{base:'dslat',door:'glassdoor'},academy:{door:'glassdoor'},pilates:{door:'glassdoor'}};
 const ARCHC=new Set(['cafe','study','salon','pizza']);
-const ACCENT={cafe:'vpanel',study:'vpanel',salon:'vpanel',pizza:'brick',bbq:'dslat',holdem:'dslat'};
+const ACCENT={cafe:'vpanel',study:'vpanel',salon:'vpanel',pizza:'brick',bbq:'dslat',holdem:'dslat',nail:'vpanel',pub:'brick',pilates:'vpanel'};
 function autoOps(){if(!S.opsAuto)return;const o={top:[],bottom:[],left:[],right:[]};frame();
  if(S.res){const back={bottom:'top',top:'bottom',left:'right',right:'left'}[S.door],hz=back==='top'||back==='bottom';
   for(const r of S.res.rooms.filter(r=>r.z0<.01&&!r.opensTo&&!r.bath)){const ww=snap(Math.min(r.x1-r.x0-.8,/거실/.test(r.n)?3.2:2));if(ww<.8)continue;const p=furnG.localToWorld(new THREE.Vector3((r.x0+r.x1)/2,0,0));o[back].push({t:'window',w:ww,s:snap(hz?p.x:p.z)})}}
@@ -1063,7 +1074,7 @@ function syncChips(){syncChairs();$$('#chips button').forEach(b=>{const on=b.dat
    (12-31 점검: 도면을 읽은 뒤 업종을 바꾸면 도면 배치를 버리고 기본 방 배치(침실·드레스룸…)를 새로 만들어 도면과 전혀 안 맞았음) */
 $$('#chips button').forEach(b=>b.onclick=()=>{S.concept=b.dataset.c;S.guess=null;if(S.design&&(S.design.rooms.length||S.design.items.length||(S.dWalls||[]).length)){syncChips();refresh();fCat=null;paintFurn();const st=$('#aiStatus');if(st)st.textContent='업종을 바꿨어요. 도면에서 읽은 방·벽·가구는 그대로 두고 빈 곳만 새 업종에 맞게 채웠어요.';return}S.design=null;S.dWalls=[];syncChips();buildRoom();layout();fCat=null;paintFurn()});
 let fCat=null;const fDim=c=>c.w?`${c.w}×${c.d} m`:`길이 조절 · 깊이 ${c.d} m`;
-function paintFurn(){if(!fCat)fCat=RES.has(S.concept)?'living':({office:'office',study:'office',salon:'beauty',conv:'store'})[S.concept]||'seat';
+function paintFurn(){if(!fCat)fCat=RES.has(S.concept)?'living':({office:'office',study:'office',salon:'beauty',conv:'store',nail:'beauty',academy:'office',pilates:'fit'})[S.concept]||'seat';
  $('#fCats').innerHTML=FCAT.map(([k,n])=>`<button role="tab" data-fc="${k}" aria-selected="${k===fCat}" class="${k===fCat?'on':''}">${n}</button>`).join('');
  const g=FCAT.find(x=>x[0]===fCat);$('#fGrid').innerHTML=g[2].filter(k=>CAT[k]).map(k=>`<button data-ft="${k}"><b>${CAT[k].n}</b><span>${fDim(CAT[k])}</span></button>`).join('')}
 $('#fCats').onclick=e=>{const b=e.target.closest('[data-fc]');if(!b)return;fCat=b.dataset.fc;paintFurn()};
@@ -1316,7 +1327,7 @@ const _syncInputs=syncInputs;syncInputs=function(){_syncInputs();const u=$('#cut
 $('#drawCut').onclick=()=>setDraw(drawMode==='cut'?null:'cut');
 
 /* --- 예상 매출·수익성 --- */
-const REVDEF={bbq:{price:25000,turn:1.5,use:60,days:26,cost:40,fix:600},pizza:{price:18000,turn:2,use:55,days:26,cost:35,fix:450},cafe:{price:7000,turn:3,use:45,days:28,cost:30,fix:350},holdem:{price:30000,turn:1,use:50,days:28,cost:15,fix:500},office:null,salon:{price:35000,turn:3,use:55,days:26,cost:12,fix:450},conv:null,study:{price:9000,turn:1.4,use:55,days:30,cost:5,fix:400}};
+const REVDEF={bbq:{price:25000,turn:1.5,use:60,days:26,cost:40,fix:600},pizza:{price:18000,turn:2,use:55,days:26,cost:35,fix:450},cafe:{price:7000,turn:3,use:45,days:28,cost:30,fix:350},holdem:{price:30000,turn:1,use:50,days:28,cost:15,fix:500},office:null,salon:{price:35000,turn:3,use:55,days:26,cost:12,fix:450},conv:null,study:{price:9000,turn:1.4,use:55,days:30,cost:5,fix:400},nail:{price:50000,turn:2.5,use:55,days:26,cost:15,fix:400},academy:{price:12000,turn:2,use:60,days:22,cost:10,fix:500},pub:{price:22000,turn:1.5,use:55,days:28,cost:38,fix:500},pilates:{price:25000,turn:5,use:60,days:26,cost:5,fix:600}};
 const RVF={price:'rvPrice',turn:'rvTurn',use:'rvUse',days:'rvDays',cost:'rvCost',rent:'rvRent',fix:'rvFix',init:'rvInit'};
 function revDefaults(){const d=REVDEF[S.concept];const py=netArea()/3.3058;return d?{...d,rent:S.rev&&S.rev.rent||Math.round(py*7),init:Math.round(py*150/10)*10,custom:false,concept:S.concept}:null}
 function syncRev(){if(!S.rev)return;for(const[k,id]of Object.entries(RVF)){const el=$('#'+id);if(el&&document.activeElement!==el)el.value=S.rev[k]??''}}
