@@ -5036,6 +5036,16 @@ fieldset.sub.err {
   gap: 6px;
   flex-wrap: wrap;
 }
+/* 마이페이지 요금제 배지: 고정폭 글꼴(--mono)은 한글 기준선이 위로 떠서 글자가 위로 쏠려 보임 → 본문 글꼴 + 세로 가운데 */
+.dday.plan-badge {
+  font-family: inherit;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: center;
+  line-height: 1;
+  padding: 7px 12px 5px; /* 한글은 글자 몸통이 위로 쏠려 위를 1px 더 */
+}
 .note-in {
   margin-top: 6px;
   padding: 6px 8px;
