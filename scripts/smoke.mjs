@@ -1,7 +1,7 @@
 // 자동 점검: 올릴 때마다 주요 화면이 깨지지 않았는지 확인 (GitHub Actions에서 실행)
 // - 파일 위치(리얼픽 메인 / 스토어핏)가 바뀌지 않았는지
 // - 데이터 파일이 제대로 된 JSON인지
-// - 리얼픽 주요 화면과 스토어핏 업종 9가지가 오류 없이 열리는지, 주거 배치에 문 없는 방이 없는지
+// - 리얼픽 주요 화면과 스토어핏 업종 12가지가 오류 없이 열리는지, 주거 배치에 문 없는 방이 없는지
 import { chromium } from "playwright";
 import { createServer } from "node:http";
 import { readFile } from "node:fs/promises";
@@ -73,7 +73,7 @@ async function page(url, w = 1280, h = 900) {
   }
 }
 
-// 4) 스토어핏: 업종 9가지 + 주거 배치 문 점검
+// 4) 스토어핏: 업종 12가지 + 주거 배치 문 점검
 {
   const { pg, errs, ctx } = await page(BASE + "/space/?area=90&c=cafe&debug=1", 1400, 900);
   await pg.waitForFunction(() => window.__sf, null, { timeout: 60000 }).catch(() => {});
@@ -82,7 +82,7 @@ async function page(url, w = 1280, h = 900) {
   if (started) {
   const res = await pg.evaluate(() => {
     const f = window.__sf, S = f.S, out = {};
-    for (const c of ["bbq", "pizza", "cafe", "office", "salon", "conv", "study", "holdem", "apt", "house"]) {
+    for (const c of ["bbq", "pizza", "cafe", "office", "salon", "conv", "study", "holdem", "nail", "academy", "pub", "pilates", "apt", "house"]) {
       S.concept = c; S.design = null; S.dWalls = []; S.uWalls = []; S.uRooms = []; S.cut = [];
       try { f.refresh(); out[c] = f.furnG.children.length; } catch (e) { out[c] = "오류: " + e.message; }
     }
